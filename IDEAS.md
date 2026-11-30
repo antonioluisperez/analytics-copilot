@@ -22,9 +22,12 @@ esa semana no hay PR.
 | Idea | De dónde sale | Impacto | Encaje | Prueba | Riesgo | Total |
 |---|---|---|---|---|---|---|
 | Tag Scanner: avisar de «instalación no soportada»: un ID G-/AW-/DC- cargado por gtm.js (gtm.js?id=G-…) o gtag('config') sueltos junto a gtm.js. Google actualiza los snippets para que GTM deje de esperar esos config (anunciado 17-11 para enero de 2027, «pronto» en la ayuda) y avisó por correo a los contenedores afectados | Pista del 18-11 + noticia [Ext] del 18-11 (Antonio la marcó útil en la encuesta) + support.google.com/tagmanager/answer/17231523, confirmado el 23-11 | 3 | 3 | 3 | 2 | 11 |
-| Cookie Audit > Conversiones: avisar si una conversión de Google Ads sale sin transaction_id (oid): si se recarga la página de gracias se cuenta dos veces. Hoy se enseña cuando está, pero no se avisa cuando falta | Investigación 23-11 (Google Ads y atribución); Google Ads recomienda el transaction ID para deduplicar | 2 | 3 | 3 | 3 | 11 |
+| Conversiones: avisar si dos compras distintas (value u hora distintos) llevan el mismo transaction_id en la misma auditoría: ID fijo, Google las junta en una y se cuentan de menos. Sigue a v1.8.0 | Investigación 30-11 (otras herramientas de QA + ayuda de GA4 answer/12313109: «the same transaction ID shouldn't be used» / «undercount») | 2 | 3 | 3 | 3 | 11 |
+| Conversiones GA4: avisar si un purchase lleva value pero no currency (GA4 no calcula ingresos sin currency). Hoy solo se omite la moneda | Investigación 30-11 (eventos ecommerce de GA4: currency obligatorio si hay value) | 2 | 3 | 3 | 3 | 11 |
+| Visor del dataLayer: lista de cada push en orden (evento, claves, de qué dataLayer o contenedor), como dataslayer o el resumen de Tag Assistant. Hoy la extensión solo enseña el historial de consentimiento. Grande: herramienta nueva → propuesta 7 | Investigación 30-11 (otras herramientas de QA: dataslayer 2.0, Omnibug 2.1, Tag Assistant unificado) | 3 | 2 | 3 | 1 | 9 |
+| Consent: leer el estado que cree la propia etiqueta de Google (google_tag_data.ics.entries) y compararlo con lo que dice el dataLayer, para ver un update que no llega a la etiqueta. Estructura interna, no documentada | Noticia [Ext] 24-11 (Stape, CMP en Shopify) | 2 | 3 | 1 | 2 | 8 |
 | «Desde dónde se sirven» (v1.7.0): cubrir también los hits de Google Ads (/pagead/conversion, /ccm/collect) además de los de GA4, para ver si la conversión de Ads pasa por el gateway | Investigación 23-11, sigue a v1.7.0 | 2 | 3 | 2 | 3 | 10 |
-| Consent > Pings: mostrar el gcd decodificado de cada hit (al tocarlo) y avisar si un hit sale con Consent Mode inactivo (bandera de la posición 9 del gcd) o con GPC; sigue a v1.6.1 | Investigación 16-11 (Consent, librería consent-string) | 2 | 3 | 2 | 2 | 9 |
+| Consent > Pings: mostrar el gcd decodificado de cada hit (al tocarlo) y avisar si un hit sale con Consent Mode inactivo (bandera de la posición 9 del gcd) o con GPC; sigue a v1.6.1. 30-11: la pista del 24-11 (TAGGRS) propone el mismo estado por hit en cinco clases (concedido, denegado activo, denegado por defecto, parcial, sin señal); el propio informe dice que Google no publica la tabla, así que la prueba sigue en 2 | Investigación 16-11 (Consent, librería consent-string) + pista 24-11 | 2 | 3 | 2 | 2 | 9 |
 | GTM: avisar si el mismo contenedor GTM-XXXX se carga dos veces en la página (comprobar antes si el Tag Scanner ya lo hace) | Investigación 16-11 (GTM) | 2 | 3 | 2 | 3 | 10 |
 | Consent: aviso cuando un hit de Google (GA4/Ads) sale antes del `consent default` (sin gcs o con hora anterior). Google pide el default antes de cualquier config/event. (09-11: repuntuada, depende de leer `gcd`, cuyo formato Google no documenta → riesgo de avisos falsos) | Investigación 03-11 (Consent Mode) | 3 | 3 | 2 | 1 | 9 |
 | Tag Scanner: sacar también los IDs de GA4 (`tid`) de los hits /g/collect reales; hoy no salen si gtag se sirve desde un dominio propio o un sGTM con cargador personalizado | Investigación 09-11 (GA4) | 2 | 3 | 2 | 3 | 10 |
@@ -41,6 +44,7 @@ esa semana no hay PR.
 
 | Idea | Versión |
 |---|---|
+| Cookie Audit > Conversiones avisa de las compras sin transaction_id, vacío o de relleno (GA4 purchase/refund y Ads con value) | v1.8.0 (PR #5, abierta 30-11) |
 | Tag Scanner dice desde dónde se sirven las etiquetas de Google: ruta propia (gateway / server-side) o directo a Google, y avisa si hay hits de GA4 que se saltan la ruta propia (propuesta 5, «sí 5» del 16-11) | v1.7.0 (PR #4, fusionada 24-11) |
 | Consent lee el gcd por bits: mayúsculas con declare y delegación, sin estados falsos (idea de Antonio, 12-11) | v1.6.1 (PR #3, fusionada 16-11) |
 | Tag Scanner avisa del `page_view` de GA4 duplicado (mismo ID y URL, ≤ 3 s) | v1.6.0 (PR #2, fusionada 09-11) |
@@ -63,4 +67,5 @@ esa semana no hay PR.
 | Geolocalización de google_tag_data.xcd (Thyngster, 10-11) | No documentada por Google y no cambia una comprobación de QA hoy (16-11) |
 | Conversion Lift, ValueTrack de AI Max, EDPB interés legítimo (semana 10-16/11) | No se ven desde el navegador (16-11) |
 | Safari arregla los beacons de pagehide (Technology Preview 257, 20-11) | La extensión solo corre en Chrome: no se ve desde ella (23-11) |
+| GPC en WebKit (18-11), Cloudflare Search for Agents, Meta Muse, ChatGPT Ads, informes de empleo (semana 24-30/11) | Safari no es Chrome; el resto no se ve desde el navegador o no cambia una comprobación de QA (30-11) |
 | Search Journey Awareness, Ads Decoded A/B, Business Hub de ChatGPT, Shopify network_access y abandonedCheckoutUrl (semana 17-23/11) | No se ven desde el navegador o no cambian una comprobación de QA en la web (23-11) |

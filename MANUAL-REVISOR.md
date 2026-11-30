@@ -19,7 +19,8 @@ pie de Inicio, a las plantillas de issue idea/fallo (v1.5.0). Aviso de page_view
 duplicado en la tarjeta de GA4 del Tag Scanner (v1.6.0). Consent decodifica el gcd por bits,
 con declare y delegación (v1.6.1), y tiene «Copiar informe». El Tag Scanner dice desde dónde se
 sirven las etiquetas de Google: ruta propia (gateway / server-side) o directo, y si hay hits de GA4
-que se saltan la ruta propia (v1.7.0). Todo local. Detalle en
+que se saltan la ruta propia (v1.7.0). Cookie Audit > Conversiones avisa de las compras sin
+transaction_id, vacío o de relleno (v1.8.0). Todo local. Detalle en
 ARQUITECTURA.md del repo. **Mantén esta sección al día** cuando una PR tuya añada algo.
 
 ## 🟢 Paso 0. Antes de nada
@@ -64,7 +65,7 @@ Apúntalas TODAS en IDEAS.md con su puntuación.
 3. **Tu investigación.** Un tema por semana, en rotación: Consent Mode · GA4 y sus
    parámetros · GTM y server-side · Google Ads y atribución · otras herramientas de QA
    (Tag Assistant, Omnibug, dataslayer, dataLayer Inspector) · flujos de trabajo de un
-   analista. Apunta en el Registro cuál tocaste para seguir la rotación (23-11: Google Ads y atribución → toca otras herramientas de QA). Pregunta guía:
+   analista. Apunta en el Registro cuál tocaste para seguir la rotación (30-11: otras herramientas de QA → toca flujos de trabajo de un analista). Pregunta guía:
    ¿qué comprueba a mano un analista que la extensión podría enseñarle en un clic?
 4. **Fallos en el código** que puedas reproducir: datos mal leídos, avisos falsos,
    estados perdidos cuando Chrome duerme el service worker, carreras, errores en consola.
@@ -123,6 +124,8 @@ Apúntalas TODAS en IDEAS.md con su puntuación.
   comprueba que la descripción no dice "Claude" en ningún sitio.
   Ojo (09-11): editarla con `gh api` (PATCH) vuelve a añadir el pie; usa la herramienta de
   GitHub `update_pull_request`, que no lo añade, y vuelve a leer la descripción para confirmarlo.
+  Si esa herramienta no está (30-11), no insistas con `gh api`: dilo en una línea del parte
+  («al revisarla, borra la última línea de la descripción») y apúntalo en el Registro.
 
 ## 🟢 Paso 5. El parte (PARTE.md)
 

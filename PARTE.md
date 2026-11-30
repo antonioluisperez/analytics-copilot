@@ -1,13 +1,14 @@
-2026-11-23
-🔧 <b>REVISOR · Analytics Copilot</b> · 23 nov
+2026-11-30
+🔧 <b>REVISOR · Analytics Copilot</b> · 30 nov
 ━━━━━━━━━━
 <b>Esta semana</b>
-He hecho lo que aprobaste («sí 5»): el escáner dice si las etiquetas de Google salen desde el dominio de la web (Google tag gateway o server-side) y por qué ruta, o si van directas a Google. Y avisa si parte de los datos se salta esa ruta. Antes se miraba a mano.
+Cookie Audit avisa si una compra de GA4 o de Google Ads sale sin número de pedido, vacío o de relleno. Sin él, recargar la página de gracias la cuenta dos veces.
 
 <b>Lo que tienes que hacer</b>
-1. Si te parece bien, abre el enlace y pulsa «Merge pull request»: se publica sola. Si no, no hagas nada. https://github.com/antonioluisperez/analytics-copilot/pull/4
-2. 💡 6. Para la extensión: avisar de las instalaciones que Google dejará de admitir en enero (un ID de Analytics o Ads metido por el código de GTM), para arreglarlas antes de que fallen → «sí 6» o «no 6»
+1. Si te parece bien, abre el enlace, borra la última línea de la descripción (firma automática) y pulsa «Merge pull request»: se publica sola. Si no, no hagas nada. https://github.com/antonioluisperez/analytics-copilot/pull/5
+2. 💡 7. Para la extensión: un visor del dataLayer con cada envío en orden sin abrir otra extensión → «sí 7» o «no 7»
+3. Sigue pendiente la 6: avisar de instalaciones que Google dejará de admitir en enero → «sí 6» o «no 6»
 
 <b>Me he ajustado</b>
-Lo público en GitHub dice solo qué cambia y la fuente oficial, sin nada de nuestras charlas.
+Si no puedo quitar esa firma, te aviso aquí en vez de reintentarlo.
 ━━━━━━━━━━
