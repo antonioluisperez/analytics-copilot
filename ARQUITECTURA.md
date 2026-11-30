@@ -80,6 +80,9 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
   Conversion Linker (_gcl_au), wbraid; roturas de atribución en el banner de estado
 - Conversiones: captura los pings de compra (GA4 purchase con value/currency/transaction_id
   y Google Ads /pagead/conversion con value, currency_code, label y gclid) vía performance entries
+- Aviso de transaction_id (`caTxIdIssue`): GA4 `purchase`/`refund` y conversiones de Ads con value
+  que salen sin él, vacío o con un valor de relleno (`undefined`, `null`, `{{…}}`, `0`…). Sin ID la
+  compra se cuenta dos veces al recargar; con uno fijo Google junta todas en una
 - Motor en background: snapshot + chrome.cookies.onChanged + detección cross-domain
 
 ### 7. Lab (Inyectar & Bloquear)

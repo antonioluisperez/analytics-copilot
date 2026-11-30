@@ -42,7 +42,7 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 1. **Cookie Audit → Iniciar Audit** antes de hacer clic en el anuncio
 2. Haz clic en el anuncio — el audit se re-ancla al dominio de destino y marca el aterrizaje con su `gclid`
 3. Verifica en **Sesión** que el gclid se guardó en `_gcl_aw` ("coincide con la URL ✓") y que el Conversion Linker está activo
-4. Completa la compra — la sección **Conversiones** muestra cada objetivo con su value, currency, label, si viajó el gclid y si lleva enhanced conversions
+4. Completa la compra — la sección **Conversiones** muestra cada objetivo con su value, currency, label, si viajó el gclid y si lleva enhanced conversions, y avisa si una compra sale sin transaction_id válido
 
 Todo sin abrir la pestaña Network.
 
