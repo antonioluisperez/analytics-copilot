@@ -1260,7 +1260,40 @@ function scanPageTags() {
     }
   } catch (e) {}
 
+  // page_view de GA4 que ya han salido en esta carga (performance entries: ven
+  // también los hits anteriores a abrir el popup). Los eventos agrupados en el
+  // cuerpo de un POST no se ven aquí; el page_view inicial va en la URL.
+  var ga4PageViews = [];
+  try {
+    performance.getEntriesByType("resource").forEach(function (e) {
+      if (e.name.indexOf("/g/collect") === -1) return;
+      try {
+        var u = new URL(e.name);
+        if (u.pathname.indexOf("/g/collect") === -1 || u.searchParams.get("en") !== "page_view") return;
+        ga4PageViews.push({
+          url: e.name,
+          tid: u.searchParams.get("tid") || "",
+          dl: u.searchParams.get("dl") || "",
+          ts: Math.round(e.startTime),
+        });
+      } catch (e1) {}
+    });
+  } catch (e) {}
+
+  // Cargadores de Google y hits de GA4 que ha pedido la página, para saber desde
+  // qué dominio se sirven (Google tag gateway, server-side o directo a Google)
+  var googleResources = [];
+  try {
+    performance.getEntriesByType("resource").forEach(function (e) {
+      if (/\/g\/collect|gtm\.js|gtag\/js|[?&]id=(GTM|GT|G|AW|DC)-/.test(e.name)) {
+        googleResources.push({ url: e.name, type: e.initiatorType });
+      }
+    });
+  } catch (e) {}
+
   return {
+    ga4PageViews: ga4PageViews,
+    googleResources: googleResources,
     scripts: scriptSrcs,
     iframes: iframeSrcs,
     inline: inlineScripts,
@@ -1273,6 +1306,102 @@ function scanPageTags() {
     ttqPixelIds: ttqPixelIds,
     url: location.href,
   };
+}
+
+// Desde dónde se sirven las etiquetas de Google. Con Google tag gateway la web carga
+// la etiqueta desde una ruta propia (example.com/metrics/?id=GTM-…) y los hits salen
+// a esa ruta (example.com/metrics/g/collect); con server-side GTM, normalmente desde
+// un subdominio (sgtm.example.com/g/collect). Es lo que Google manda comprobar en
+// Tag Assistant > Hits Sent. Se mira la URL de los cargadores (gtm.js, gtag/js o un
+// script con ?id=GTM-/G-/AW-…) y de los hits de GA4 (/g/collect).
+const GOOGLE_TAG_DOMAINS = /(^|\.)(googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|google\.com|googleadservices\.com|googlesyndication\.com)$/i;
+function googleTagRoutes(pageUrl, scripts, resources) {
+  let pageHost = "";
+  try { pageHost = new URL(pageUrl).hostname; } catch (e) {}
+  const propias = new Map();
+  const directo = { carga: false, hits: false };
+  const items = (scripts || []).map((url) => ({ url, type: "script" })).concat(resources || []);
+  for (const it of items) {
+    let u;
+    try { u = new URL(it.url); } catch (e) { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const p = u.pathname;
+    const idParam = u.searchParams.get("id") || "";
+    const hit = /\/g\/collect$/.test(p);
+    const cargador = !hit && (/\/(gtm\.js|gtag\/js)$/.test(p) ||
+      (it.type === "script" && /^(GTM|GT|G|AW|DC)-[A-Z0-9]+$/i.test(idParam)));
+    if (!hit && !cargador) continue;
+    if (GOOGLE_TAG_DOMAINS.test(u.hostname)) { directo[hit ? "hits" : "carga"] = true; continue; }
+    const ruta = (hit ? p.slice(0, -"/g/collect".length) : p.replace(/\/(gtm\.js|gtag\/js)$/, "")).replace(/\/$/, "");
+    const clave = u.hostname + ruta;
+    if (!propias.has(clave)) {
+      const mismo = caGetETLDplus1(u.hostname) === caGetETLDplus1(pageHost);
+      propias.set(clave, {
+        ruta: clave + "/",
+        tipo: u.hostname === pageHost ? "misma" : mismo ? "subdominio" : "externo",
+        carga: false, hits: false, ids: new Set(),
+      });
+    }
+    const r = propias.get(clave);
+    if (hit) { r.hits = true; if (u.searchParams.get("tid")) r.ids.add(u.searchParams.get("tid")); }
+    else { r.carga = true; if (idParam) r.ids.add(idParam); }
+  }
+  return { propias: [...propias.values()].map((r) => ({ ...r, ids: [...r.ids] })), directo };
+}
+
+function googleTagRoutesHtml(rutas) {
+  const d = rutas.directo;
+  if (!rutas.propias.length && !d.carga && !d.hits) return "";
+  const TIPOS = {
+    misma: t("en la propia web: Google tag gateway o server-side en una ruta"),
+    subdominio: t("en un subdominio propio: lo típico de server-side (sGTM)"),
+    externo: t("en otro dominio: un servidor intermedio (proxy o server-side de un proveedor)"),
+  };
+  let h = `<div class="tags-route"><div class="tags-route-title">${t("Desde dónde se sirven las etiquetas de Google")}</div>`;
+  for (const r of rutas.propias) {
+    const que = r.carga && r.hits ? t("carga la etiqueta y recibe los hits de GA4")
+      : r.carga ? t("carga la etiqueta") : r.hits ? t("recibe los hits de GA4") : "";
+    h += `<div class="tags-route-item">🛡 <code>${escapeHtml(r.ruta)}</code> ${escapeHtml(que)}${r.ids.length ? " (" + escapeHtml(r.ids.join(", ")) + ")" : ""}, ${escapeHtml(TIPOS[r.tipo])}.</div>`;
+  }
+  if (rutas.propias.length && d.hits) {
+    h += `<div class="tags-route-item">↗ ${t("También salen hits de GA4 directos a Google: alguna etiqueta no pasa por la ruta propia.")}</div>`;
+  } else if (rutas.propias.length && d.carga) {
+    h += `<div class="tags-route-item">↗ ${t("La etiqueta se descarga de googletagmanager.com; los hits pasan por la ruta propia.")}</div>`;
+  } else if (!rutas.propias.length) {
+    h += `<div class="tags-route-item">↗ ${t("Directo a Google (googletagmanager.com, google-analytics.com): sin Google tag gateway ni server-side.")}</div>`;
+  }
+  return h + `</div>`;
+}
+
+// page_view de GA4 duplicados: el mismo ID de medición manda page_view para la
+// misma URL varias veces en pocos segundos. Suele ser GTM y gtag a la vez, dos
+// etiquetas de configuración o un page_view manual sin send_page_view: false.
+// Dos IDs distintos (dos propiedades) o la misma URL visitada otra vez más tarde
+// en una SPA no cuentan. URLs idénticas son el mismo hit, no un duplicado.
+const GA4_DUP_WINDOW_MS = 3000;
+function ga4DuplicatePageViews(hits) {
+  const grupos = new Map();
+  for (const h of hits || []) {
+    if (!h || !h.tid) continue;
+    const k = h.tid + "|" + h.dl;
+    if (!grupos.has(k)) grupos.set(k, new Map());
+    const urls = grupos.get(k);
+    if (!urls.has(h.url)) urls.set(h.url, h.ts);
+  }
+  const dups = [];
+  for (const [k, urls] of grupos) {
+    const ts = [...urls.values()].sort((a, b) => a - b);
+    let racha = 1, max = 1;
+    for (let i = 1; i < ts.length; i++) {
+      racha = ts[i] - ts[i - 1] <= GA4_DUP_WINDOW_MS ? racha + 1 : 1;
+      if (racha > max) max = racha;
+    }
+    if (max > 1) {
+      const sep = k.indexOf("|");
+      dups.push({ tid: k.slice(0, sep), dl: k.slice(sep + 1), count: max });
+    }
+  }
+  return dups;
 }
 
 async function runTagScan() {
@@ -1418,6 +1547,8 @@ async function runTagScan() {
       return;
     }
 
+    const ga4DupWarnings = ga4DuplicatePageViews(ctx.ga4PageViews);
+
     // ID badge color class
     function idColorClass(id) {
       if (/^G-|^GT-/.test(id)) return "tags-id-ga4";
@@ -1484,9 +1615,15 @@ async function runTagScan() {
           <div class="tags-item-ids">
             ${item.ids.map((id) => `<span class="tags-id ${idColorClass(id)}">${escapeHtml(id)}</span>`).join("")}
           </div>
+          ${item.name === "Google Analytics 4" ? ga4DupWarnings.map((d) => {
+            let ruta = d.dl;
+            try { const u = new URL(d.dl); ruta = u.pathname + u.search; } catch (e) {}
+            return `<div class="tags-warn" title="${escapeHtml(d.dl)}">⚠ <strong>${t("page_view duplicado")}</strong>. ${escapeHtml(t("{id} lo ha enviado {n} veces seguidas para {ruta}.", { id: d.tid, n: d.count, ruta: ruta || t("esta página") }))} ${t("Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin")} <code>send_page_view: false</code>.</div>`;
+          }).join("") : ""}
         </div>`;
       }
 
+      if (catKey === "google") html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
       html += `</div>`;
     }
 
@@ -3514,26 +3651,73 @@ let consentInterceptorInjected = false;
 let lastConsentData = null;
 let lastConsentHost = "";
 
-// Decode GCD string: format is 1[3x][3x][3x][3x]5
-// Formato real: 1<d><L><d><L><d><L><d><L>… (p.ej. 13p3p3p3p5l1). Los dígitos son
-// opacos y Google avisa de que los campos pueden cambiar: extraemos solo las 4 letras.
+// Decodificar un gcd. Formato (no documentado por Google; descrito por Thyngster y la
+// librería analytics-debugger/consent-string): "1" + un par de caracteres por señal
+// (ad_storage, analytics_storage, ad_user_data, ad_personalization) + banderas…
+// Cada carácter es un número de 0 a 63 en GCD_ALPHABET:
+//   1.º del par = (delegación << 2) | implícito
+//   2.º del par = (declare << 4) | (default << 2) | update
+// Cada valor ocupa 2 bits: 1 sin fijar, 2 denegado, 3 permitido. Las minúsculas
+// habituales (p, q, r, t, u, v, m, n, l) son los casos sin declare: GCD_CHARS.
+// Las mayúsculas llevan declare o delegación: no se pueden pasar a minúscula.
+const GCD_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+const GCD_TYPES = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"];
+const GCD_RE = /^1[0-9A-Za-z_-]{8}/;
+
+function gcdState(bits) { return bits === 2 ? "denied" : bits === 3 ? "granted" : null; }
+function gcdWord(state) { return state === "granted" ? t("permitido") : t("denegado"); }
+
 function decodeGCDString(gcd) {
-  if (!gcd) return null;
-  var m = String(gcd).match(/^1\d([a-z])\d([a-z])\d([a-z])\d([a-z])/i);
-  if (!m) return null;
-  var gcdTypes = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"];
-  var decoded = {};
-  for (var i = 0; i < gcdTypes.length; i++) {
-    var ch = m[i + 1].toLowerCase();
-    decoded[gcdTypes[i]] = { char: ch, info: GCD_CHARS[ch] || { label: t("Desconocido ({c})", { c: ch }), cls: "muted" } };
+  var s = String(gcd || "");
+  if (!GCD_RE.test(s)) return null;
+  var raw = {};
+  GCD_TYPES.forEach(function (type, i) {
+    var a = GCD_ALPHABET.indexOf(s[1 + 2 * i]), b = GCD_ALPHABET.indexOf(s[2 + 2 * i]);
+    var del = a >> 2;
+    raw[type] = {
+      first: s[1 + 2 * i], ch: s[2 + 2 * i],
+      implicit: gcdState(a & 3), declare: gcdState((b >> 4) & 3),
+      defBits: (b >> 2) & 3, updBits: b & 3,
+      delegatedTo: del >= 12 ? GCD_TYPES[del - 12] : del === 8 ? "other" : null,
+    };
+  });
+  // Estado efectivo: se sigue la delegación y manda update > default > declare > implícito
+  function effective(type) {
+    var t = type, seen = [type];
+    while (raw[t].delegatedTo && raw[t].delegatedTo !== "other" && seen.indexOf(raw[t].delegatedTo) < 0) {
+      t = raw[t].delegatedTo; seen.push(t);
+    }
+    var r = raw[t];
+    return gcdState(r.updBits) || gcdState(r.defBits) || r.declare || r.implicit;
   }
+  var decoded = {};
+  GCD_TYPES.forEach(function (type) {
+    var r = raw[type];
+    var info;
+    if (r.delegatedTo) {
+      var eff = effective(type);
+      info = {
+        label: t("Delegado en {senal}", { senal: r.delegatedTo === "other" ? t("otra señal") : r.delegatedTo }) + (eff ? " \u2192 " + gcdWord(eff) : ""),
+        cls: eff ? (eff === "granted" ? "granted" : "denied") : "muted",
+      };
+    } else {
+      var key = GCD_ALPHABET[16 | (r.defBits << 2) | r.updBits];
+      info = GCD_CHARS[key] || { label: t("Desconocido ({c})", { c: r.ch }), cls: "muted" };
+      if (r.declare && key === "l") {
+        info = { label: t("Declarado: {estado} (sin default ni update)", { estado: gcdWord(r.declare) }), cls: r.declare === "granted" ? "granted" : "denied" };
+      } else if (r.declare) {
+        info = { label: info.label + ", " + t("declarado: {estado}", { estado: gcdWord(r.declare) }), cls: info.cls };
+      }
+    }
+    decoded[type] = { char: r.delegatedTo ? r.first + r.ch : r.ch, info: info };
+  });
   return decoded;
 }
 
-// Las 4 letras de un gcd, para comparar códigos sin depender de la cola variable
+// Los 4 caracteres de estado de un gcd, para comparar códigos sin depender de la cola variable
 function gcdLetters(gcd) {
-  var m = String(gcd || "").match(/^1\d([a-z])\d([a-z])\d([a-z])\d([a-z])/i);
-  return m ? (m[1] + m[2] + m[3] + m[4]).toLowerCase() : null;
+  var s = String(gcd || "");
+  return GCD_RE.test(s) ? s[2] + s[4] + s[6] + s[8] : null;
 }
 
 // =============================================
@@ -4252,7 +4436,7 @@ function renderGcdCalc() {
   if (!raw) return;
   var decoded = decodeGCDString(raw);
   if (!decoded) {
-    consentGcdCalcOut.innerHTML = '<div class="cm-calc-invalid">' + t("Formato no reconocido. Un gcd válido empieza por 1 y alterna dígito y letra, p. ej. 13p3p3p3p5l1") + '</div>';
+    consentGcdCalcOut.innerHTML = '<div class="cm-calc-invalid">' + t("Formato no reconocido. Un gcd válido empieza por 1 y sigue con un par de caracteres por señal, p. ej. 13p3p3p3p5l1") + '</div>';
     return;
   }
   Object.keys(decoded).forEach(function (type) {

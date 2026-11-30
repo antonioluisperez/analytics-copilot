@@ -123,7 +123,62 @@ Versión de correcciones, sin permisos nuevos.
 
 ---
 
-## Actualización v1.5.0 (diciembre 2026)
+## Actualización v1.5.0 (noviembre 2026)
+
+Enlace para proponer mejoras, sin permisos nuevos.
+
+- El enlace "Proponer una mejora" de la pantalla de Inicio es un `<a>` normal que abre GitHub
+  en una pestaña nueva. La extensión no envía ni recoge ningún dato.
+
+**Texto para "Qué hay de nuevo"**:
+> Nuevo enlace "Proponer una mejora" en Inicio: cuéntanos qué compruebas a mano y te gustaría ver
+> en un clic, o avisa de un fallo, con un formulario corto en GitHub.
+
+---
+
+## Actualización v1.6.0 (noviembre 2026)
+
+Aviso de page_view duplicado en el Tag Scanner, sin permisos nuevos.
+
+- Lee las peticiones de GA4 que la página ya ha hecho (Performance API, en la pestaña activa y
+  con los permisos de host ya concedidos). No envía ni guarda nada.
+
+**Texto para "Qué hay de nuevo"**:
+> El Tag Scanner avisa si GA4 manda el page_view dos veces para la misma página (GTM y gtag a la
+> vez, dos configuraciones o un page_view manual sin send_page_view: false), con el ID que lo hace.
+
+---
+
+## Actualización v1.6.1 (noviembre 2026)
+
+Arreglo en la lectura del gcd de Consent Mode, sin permisos nuevos.
+
+- Solo cambia cómo se decodifica un texto (el parámetro gcd) que la extensión ya leía. No envía
+  ni guarda nada.
+
+**Texto para "Qué hay de nuevo"**:
+> La calculadora GCD de Consent lee bien los códigos con mayúsculas: señales declaradas o delegadas
+> en otra (por ejemplo ad_user_data que sigue a ad_storage) ya no salen con un estado falso ni como
+> formato no reconocido.
+
+---
+
+## Actualización v1.7.0 (noviembre 2026)
+
+El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos nuevos.
+
+- Lee las direcciones de los scripts de la página y de las peticiones que ya ha hecho
+  (Performance API, en la pestaña activa y con los permisos de host ya concedidos). No envía
+  ni guarda nada.
+
+**Texto para "Qué hay de nuevo"**:
+> El Tag Scanner dice si las etiquetas de Google se sirven desde el propio dominio (Google tag
+> gateway o server-side) y por qué ruta, o si van directas a Google. También avisa si parte de
+> los hits de GA4 se salta la ruta propia.
+
+---
+
+## Actualización v1.8.0 (diciembre 2026)
 
 **Novedades**: el Cookie Audit pasa a ser el Recorrido de compra, la extensión está en inglés y tiene logo nuevo.
 

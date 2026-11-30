@@ -578,5 +578,30 @@ const I18N_EN = {
   "logs": "logs",
   "Esperando mensajes. Recarga la página para capturarla desde el inicio.": "Waiting for messages. Reload the page to capture it from the start.",
 
+  // ---- Novedades de main (v1.5.0 a v1.7.0) ----
+  "Formato no reconocido. Un gcd válido empieza por 1 y sigue con un par de caracteres por señal, p. ej. 13p3p3p3p5l1": "Unrecognised format. A valid gcd starts with 1 and continues with a pair of characters per signal, e.g. 13p3p3p3p5l1",
+  "en la propia web: Google tag gateway o server-side en una ruta": "on the site itself: Google tag gateway or server-side on a path",
+  "en un subdominio propio: lo típico de server-side (sGTM)": "on its own subdomain: the usual server-side setup (sGTM)",
+  "en otro dominio: un servidor intermedio (proxy o server-side de un proveedor)": "on another domain: an intermediate server (a proxy or a vendor's server-side)",
+  "Desde dónde se sirven las etiquetas de Google": "Where the Google tags are served from",
+  "carga la etiqueta y recibe los hits de GA4": "loads the tag and receives the GA4 hits",
+  "carga la etiqueta": "loads the tag",
+  "recibe los hits de GA4": "receives the GA4 hits",
+  "También salen hits de GA4 directos a Google: alguna etiqueta no pasa por la ruta propia.": "Some GA4 hits also go straight to Google: a tag is skipping the first-party path.",
+  "La etiqueta se descarga de googletagmanager.com; los hits pasan por la ruta propia.": "The tag is downloaded from googletagmanager.com; the hits go through the first-party path.",
+  "Directo a Google (googletagmanager.com, google-analytics.com): sin Google tag gateway ni server-side.": "Straight to Google (googletagmanager.com, google-analytics.com): no Google tag gateway or server-side.",
+  "page_view duplicado": "Duplicate page_view",
+  "{id} lo ha enviado {n} veces seguidas para {ruta}.": "{id} sent it {n} times in a row for {ruta}.",
+  "esta página": "this page",
+  "Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin": "It is usually GTM and gtag at once, two configuration tags or a manual page_view without",
+  "permitido": "granted",
+  "denegado": "denied",
+  "Delegado en {senal}": "Delegated to {senal}",
+  "otra señal": "another signal",
+  "Declarado: {estado} (sin default ni update)": "Declared: {estado} (no default or update)",
+  "declarado: {estado}": "declared: {estado}",
+  "Proponer una mejora": "Suggest an improvement",
+  "Abre GitHub para proponer una mejora o avisar de un fallo": "Opens GitHub to suggest an improvement or report a bug",
+
 //@@FIN
 };

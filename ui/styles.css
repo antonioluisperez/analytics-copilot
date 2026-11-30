@@ -750,6 +750,33 @@ h1 {
   border-top: 1px solid hsla(200, 15%, 75%, 0.5);
 }
 
+/* Aviso dentro de una herramienta (p. ej. page_view de GA4 duplicado) */
+.tags-warn {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: var(--warning-bg, rgba(255, 193, 7, 0.1));
+  border: 1px solid var(--warning, #ffc107);
+  border-radius: 6px;
+}
+.tags-warn code { font-size: 11px; }
+
+/* Desde dónde se sirven las etiquetas de Google (gateway, server-side o directo) */
+.tags-route {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 6px;
+}
+.tags-route-title { font-weight: 600; margin-bottom: 4px; }
+.tags-route-item + .tags-route-item { margin-top: 4px; }
+.tags-route code { font-size: 11px; word-break: break-all; }
+
 /* ID badges with platform-specific colors */
 .tags-id {
   font-size: 12px;
@@ -1448,9 +1475,8 @@ h1 {
 .cm-gcd-meaning {
   font-size: 10px;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cm-gcd-granted { color: var(--success); }
@@ -3273,6 +3299,23 @@ body.panel-mode .tab-content {
 .home-credit-in:hover {
   color: #0a66c2;
   background: var(--primary-light);
+}
+
+.home-credit-sep {
+  font-size: 10.5px;
+  color: var(--text-hint);
+}
+
+.home-credit-feedback {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.home-credit-feedback:hover {
+  color: var(--primary);
+  text-decoration: underline;
 }
 
 /* Chip de elección del usuario (separa "vigente" de "ya eligió") */

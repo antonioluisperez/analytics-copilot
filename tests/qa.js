@@ -232,6 +232,26 @@ const CASOS = [
         if (r.feed !== 'con-ev-log con-ev-error con-ev-log con-ev-warn') return 'últimos: ' + r.feed;
         return r.primero.includes('add_to_cart') ? null : 'el más reciente no va arriba: ' + r.primero;
     }],
+    ['La calculadora gcd lee las mayúsculas (declare y delegación) sin inventar estados', async () => {
+        // Ejemplos de la librería analytics-debugger/consent-string (Thyngster, nov 2026)
+        const leer = (gcd) => ev(`(() => { navigateTo('consent'); consentGcdCalcInput.value = '${gcd}';
+            consentGcdCalcInput.dispatchEvent(new Event('input'));
+            return [...consentGcdCalcOut.querySelectorAll('.cm-gcd-meaning')].map(e => e.textContent); })()`);
+        const clasico = await leer('13p3p3p3p5l1');
+        if (clasico.length !== 4 || clasico.some((t) => t !== 'Denegado (default, sin update)')) return '13p3p3p3p5l1 cambia: ' + JSON.stringify(clasico);
+        const declare = await leer('13l3l3R2l5l1');
+        if (declare.length !== 4) return '13l3l3R2l5l1 no se decodifica';
+        if (/Denegado/.test(declare[2]) || !/eclarado: permitido/.test(declare[2])) return 'ad_user_data con R: ' + declare[2];
+        const conUpdate = await leer('13q3q3W2q5l1');
+        if (!/Denegado → Denegado/.test(conUpdate[2]) || !/declarado: permitido/.test(conUpdate[2])) return 'ad_user_data con W: ' + conUpdate[2];
+        const delegado = await leer('13p3lPR2l5l1');
+        if (delegado.length !== 4) return '13p3lPR2l5l1 sale como formato no reconocido';
+        const cortadas = await ev(`(() => { document.querySelector('details.cm-details').open = true; consentGcdCalcInput.scrollIntoView();
+            return [...consentGcdCalcOut.querySelectorAll('.cm-gcd-meaning')].filter(e => e.scrollWidth > e.clientWidth + 1).length; })()`);
+        await foto('consent-gcd');
+        if (cortadas) return cortadas + ' etiquetas cortadas en la calculadora';
+        return /ad_storage/.test(delegado[2]) && /denegado/i.test(delegado[2]) ? null : 'ad_user_data delegado: ' + delegado[2];
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
@@ -310,6 +330,42 @@ const CASOS = [
         return comparar(filas(r), {
             'navegacion.sesion': 'err ses-reinicio [ses-anuncio]', 'navegacion.salto': 'err salto-sin-gl',
         }) || (r.veredicto.code !== 'v-fallo' ? 'veredicto ' + r.veredicto.code : null);
+    }],
+    ['Inicio enlaza a "Proponer una mejora" con plantillas de issue en el repo', async () => {
+        const url = 'https://github.com/antonioluisperez/analytics-copilot/issues/new/choose';
+        const enlaces = ['popup.html', 'panel.html'].map((f) => {
+            const a = fs.readFileSync(path.join(RAIZ, 'ui', f), 'utf8').match(/<a id="feedbackLink"[^>]*>/);
+            return a && a[0].includes(`href="${url}"`) && a[0].includes('target="_blank"');
+        });
+        if (!enlaces[0] || !enlaces[1]) return 'falta el enlace en ' + ['popup.html', 'panel.html'].filter((f, i) => !enlaces[i]).join(' y ');
+        const visible = await ev("navigateHome(); (() => { const a = document.getElementById('feedbackLink'); return !!a && a.offsetWidth > 0 && a.textContent.trim(); })()");
+        if (!visible) return 'el enlace no se ve en Inicio';
+        const faltan = ['idea.yml', 'fallo.yml'].filter((f) => !fs.existsSync(path.join(RAIZ, '.github', 'ISSUE_TEMPLATE', f)));
+        return faltan.length ? 'faltan plantillas: ' + faltan.join(', ') : null;
+    }],
+    ['Tag Scanner avisa del page_view de GA4 duplicado (y solo de ese ID)', async () => {
+        await navegar(WEB + 'pageview-doble.html');
+        await ev("navigateTo('tags'); runTagScan()"); await espera(1000); await foto('tags-pageview-doble');
+        const avisos = await ev("[...document.querySelectorAll('#tagsResults .tags-warn')].map(e => e.textContent)");
+        await navegar(WEB);
+        if (!avisos.some((a) => a.includes('G-DUPLI1234') && a.includes('2 veces'))) return 'sin aviso para G-DUPLI1234: ' + JSON.stringify(avisos);
+        return avisos.some((a) => a.includes('G-UNICO5678')) ? 'aviso falso para G-UNICO5678' : null;
+    }],
+    ['Tag Scanner dice si las etiquetas de Google salen por una ruta propia (gateway) o directas a Google', async () => {
+        await navegar(WEB + 'gateway.html');
+        await ev("navigateTo('tags'); runTagScan()"); await espera(1000);
+        await ev("document.querySelector('#tagsResults .tags-route')?.scrollIntoView(); 1");
+        await foto('tags-gateway');
+        const propia = await ev("document.querySelector('#tagsResults .tags-route')?.textContent || ''");
+        const cortado = await ev("[...document.querySelectorAll('#tagsResults .tags-route *')].some(e => e.scrollWidth > e.clientWidth + 1)");
+        await navegar(WEB);
+        await ev("runTagScan()"); await espera(1000);
+        const directa = await ev("document.querySelector('#tagsResults .tags-route')?.textContent || ''");
+        if (!/localhost\/metrics\//.test(propia) || !/carga la etiqueta y recibe los hits/.test(propia)) return 'sin ruta propia: ' + JSON.stringify(propia);
+        if (!/GTM-QAGATE1/.test(propia) || !/G-QAGATE1234/.test(propia) || !/propia web/.test(propia)) return 'ruta sin IDs o sin tipo: ' + propia;
+        if (/Directo a Google/.test(propia)) return 'dice «directo» con gateway';
+        if (cortado) return 'texto cortado en la caja de la ruta';
+        return /Directo a Google/.test(directa) && !/🛡/.test(directa) ? null : 'la web normal no sale como directa: ' + JSON.stringify(directa);
     }],
     ['El recorrido registra el salto cross-domain aunque Chrome duerma el worker', async () => {
         await navegar(WEB);
