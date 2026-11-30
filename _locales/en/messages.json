@@ -1,4 +1,5 @@
 {
-  "appName": { "message": "Analytics Copilot" },
-  "appDesc": { "message": "Web analytics toolkit. Tag Scanner, Consent Mode, purchase journey, Lab and more." }
+  "appName": { "message": "Analytics Copilot - All your web tracking in one extension" },
+  "appShortName": { "message": "Analytics Copilot" },
+  "appDesc": { "message": "GA4, GTM, Consent Mode and Google Ads and Meta attribution in one click. The only extension you need to audit a website." }
 }

@@ -2,44 +2,69 @@
 
 ## Propósito único (single purpose)
 
-> ES: Analytics Copilot tiene un único propósito: **depurar y auditar la implementación de analítica web** (GA4, Google Tag Manager, Google Ads, Consent Mode) de las páginas que el usuario decide inspeccionar. Todas las funciones — inspección de consentimiento, auditoría de cookies y sesión, verificación de atribución y conversiones, generación de eventos de prueba, captura de logs y captura de pantalla para documentar hallazgos — sirven a ese único fin de QA de medición.
+> ES: Analytics Copilot tiene un único propósito: **depurar y auditar la implementación de analítica web** (GA4, Google Tag Manager, Google Ads, Consent Mode) de las páginas que el usuario decide inspeccionar. Todas las funciones (inspección de consentimiento, recorrido de compra para verificar la atribución y las conversiones, generación de eventos de prueba, captura de logs y captura de pantalla para documentar hallazgos) sirven a ese único fin de QA de medición.
 
-> EN: Analytics Copilot has a single purpose: **debugging and auditing the web-analytics implementation** (GA4, Google Tag Manager, Google Ads, Consent Mode) of pages the user chooses to inspect. Every feature — consent inspection, cookie/session auditing, attribution and conversion verification, test-event generation, console capture and screenshots to document findings — serves that single measurement-QA goal.
+> EN: Analytics Copilot has a single purpose: **debugging and auditing the web-analytics implementation** (GA4, Google Tag Manager, Google Ads, Consent Mode) of pages the user chooses to inspect. Every feature (consent inspection, a purchase journey that verifies attribution and conversions, test-event generation, console capture and screenshots to document findings) serves that single measurement-QA goal.
 
 ## Justificación de permisos (pestaña "Prácticas de privacidad")
 
 | Permiso | Justificación (EN, para el formulario) |
 |---|---|
 | `activeTab` | Used to run one-off, user-initiated scans (tag detection, HTML capture, full-page screenshot) on the tab the user is currently inspecting. |
-| `storage` | Stores only the user's own extension settings locally (Time Travel date, Lab blocking rules, UI state). No personal data, nothing is transmitted. |
+| `storage` | Stores only the user's own extension settings locally (Time Travel date, Lab blocking rules, language, icon colour, UI state). No personal data, nothing is transmitted. |
 | `scripting` | Injects read-only inspection snippets into the page the user chose to audit (read dataLayer/consent state, list cookies, capture console logs) and the small floating status widget. All injections are user-initiated. |
 | `browsingData` | Powers the user-initiated "clear site data" tool (cookies/cache/storage of the current site) used to test tracking from a clean state. |
-| `webNavigation` | Detects page loads during an active cookie/session audit so cross-domain hops and session breaks can be attributed to the right navigation. |
+| `webNavigation` | Detects page loads during an active purchase journey so cross-domain hops and session breaks can be attributed to the right navigation. |
 | `declarativeNetRequest` | Implements the user-configured request blocking (e.g. block GTM/GA4) used to test how the site behaves without a given tag. Rules are created only by the user. |
-| `cookies` (opcional) | Requested only when the user starts a Cookie Audit; needed to read cookie metadata (HttpOnly, domain, expiry) and observe changes to diagnose GA4 session loss. |
+| `cookies` (opcional) | Requested only when the user starts a purchase journey; needed to read cookie metadata (HttpOnly, domain, expiry) and observe changes to diagnose GA4 session loss and lost ad clicks (_gcl_aw, _fbc). |
+| `webRequest` (opcional) | Requested only when the user starts a purchase journey. Reads the URL and body of the requests the page sends to GA4, Google Ads and Meta, only on the tab being recorded, to check that each platform receives the click and the purchase. Read-only: nothing is blocked, modified, stored outside the browser or transmitted. |
 | Host permissions `http/https` (opcional) | Requested on first use, because the user may need to audit analytics on any site they work on. The extension only ever reads; nothing is collected or transmitted. |
+
+## Nombre y resumen (ES y EN)
+
+| | ES | EN |
+|---|---|---|
+| Nombre (75 máx.) | Analytics Copilot - Toda tu medición web en una extensión | Analytics Copilot - All your web tracking in one extension |
+| Resumen (132 máx.) | GA4, GTM, Consent Mode y la atribución de Google Ads y Meta en un clic. La única extensión que necesitas para auditar una web. | GA4, GTM, Consent Mode and Google Ads and Meta attribution in one click. The only extension you need to audit a website. |
+
+El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el que toca según el idioma del usuario.
 
 ## Descripción para la ficha (ES)
 
-**Analytics Copilot — QA de analítica web en un clic**
+**Toda tu medición web en una extensión**
 
-9 herramientas para implementadores y auditores de GA4 / GTM / Google Ads:
+10 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
 
-🔒 Consent Mode v2: señales default→update, GCS/GCD decodificado, modo Básico vs Avanzado, hits con su estado de consentimiento, calculadora GCD y auditoría con 18 reglas.
-🍪 Cookie Audit: vigila la sesión de GA4 en vivo (client_id, countdown de inactividad), la atribución de Google Ads (gclid → _gcl_aw, Conversion Linker) y las conversiones (value, currency, label, enhanced conversions).
+🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
+🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD y auditoría con 18 reglas.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
 📈 Eventos GA4: genera dataLayer.push() del funnel ecommerce completo.
-📸 Captura de página completa: hace scroll y cose la página entera en una imagen, y la abre en un editor para señalar con flechas, cajas y texto y difuminar datos sensibles antes de compartirla.
-⏩ Time Travel, 🔄 limpieza de caché por sitio, 📄 captura de HTML, 📟 captura de consola y 🧪 Lab de inyección/bloqueo.
+📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
+⏩ Time Travel, 🔄 limpieza de caché por sitio, 📄 captura de HTML, 📟 captura de consola y 🧪 Lab de inyección y bloqueo.
 
-Sin cuentas, sin telemetría: todo ocurre en tu navegador.
+En español e inglés. Sin cuentas ni telemetría: todo ocurre en tu navegador.
+
+## Descripción para la ficha (EN)
+
+**All your web tracking in one extension**
+
+10 tools for anyone who implements and audits GA4, GTM, Google Ads and Meta, on your own site or a client's:
+
+🍪 Purchase journey: walk the customer's path, from the ad to the thank you page, and see whether GA4, Google Ads and Meta get what they need to attribute the sale. The click stored in _gcl_aw and _fbc, the session holding up across domains and the purchase with value, currency, transaction_id, enhanced conversions, fbc and eventID.
+🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator and an audit with 18 rules.
+🏷 Tag Scanner: detects 40+ tracking tools with their IDs and lets you block them for testing.
+📈 GA4 events: builds dataLayer.push() for the whole ecommerce funnel.
+📸 Full page screenshot with an editor: arrows, boxes, text and blur for sensitive data before you share it.
+⏩ Time Travel, 🔄 per-site cache clearing, 📄 HTML capture, 📟 console capture and 🧪 a Lab to inject and block.
+
+In English and Spanish. No accounts, no telemetry: everything happens in your browser.
 
 ## Checklist de envío
 
 1. ZIP del build (sin .git, sin docs/) — `manifest.json` en la raíz
-2. Capturas 1280×800 (mínimo 1, ideal 4-5): home, Consent, Cookie Audit con conversión, Tags
+2. Capturas 1280×800 (mínimo 1, ideal 4-5) en ES y EN: home, Consent, Recorrido de compra con compra, Tags
 3. Icono de ficha 128×128 ✓ (ya en el ZIP)
-4. Categoría: **Developer Tools** · Idioma: Español
+4. Categoría **Developer Tools**. Idiomas español e inglés: la ficha en inglés se rellena aparte con la descripción EN y sus capturas
 5. Privacy practices: propósito único + tabla de arriba + "no recoge datos" + URL de PRIVACY.md
 6. URL de política de privacidad: enlace a PRIVACY.md del repo (público) o página en antonioluisperez.com
 
@@ -95,3 +120,22 @@ Versión de correcciones, sin permisos nuevos.
 > Corrige varios fallos: Consent Mode ya lee el snippet estándar de gtag (wait_for_update, region,
 > url_passthrough y ads_data_redaction), el Tag Scanner deja de detectar IDs falsos y el Cookie Audit
 > no pierde los saltos entre dominios. El Lab ahora solo actúa en la web donde lo guardas.
+
+---
+
+## Actualización v1.5.0 (diciembre 2026)
+
+**Novedades**: el Cookie Audit pasa a ser el Recorrido de compra, la extensión está en inglés y tiene logo nuevo.
+
+- **Permiso nuevo opcional `webRequest`.** No se pide al instalar ni al actualizar: se pide junto a `cookies` al empezar un recorrido, dentro del clic del usuario. Así Chrome no desactiva la extensión a los usuarios actuales.
+- Solo lee las peticiones a GA4, Google Ads y Meta de la pestaña que se graba. No bloquea ni modifica nada y no sale nada del navegador.
+- Idioma y color del icono se guardan en `chrome.storage.local`.
+- Hay que rellenar la ficha en inglés (nombre, resumen y descripción EN de arriba).
+
+**Qué contestar si preguntan por `webRequest`**: GA4 manda varios eventos en un solo POST y la página navega justo después de enviar la compra. La única forma fiable de ver qué recibió cada plataforma es leer la petición al salir. Es la función principal de la herramienta (verificar la atribución de una venta) y es solo lectura.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Nuevo Recorrido de compra: haz el camino de un cliente del anuncio a la compra y comprueba si GA4, Google Ads y Meta reciben la venta. Ahora en inglés, con logo nuevo y color del icono a elegir.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Now in English, with a new logo and a choice of icon colours.

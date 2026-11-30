@@ -1,4 +1,5 @@
 {
-  "appName": { "message": "Analytics Copilot" },
-  "appDesc": { "message": "Herramientas de analítica web. Tag Scanner, Consent Mode, recorrido de compra, Lab y más." }
+  "appName": { "message": "Analytics Copilot - Toda tu medición web en una extensión" },
+  "appShortName": { "message": "Analytics Copilot" },
+  "appDesc": { "message": "GA4, GTM, Consent Mode y la atribución de Google Ads y Meta en un clic. La única extensión que necesitas para auditar una web." }
 }
