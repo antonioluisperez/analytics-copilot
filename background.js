@@ -782,6 +782,23 @@ const auditListo = restoreAuditState();
 
 // Recorrido de compra: lectura de hits y veredicto
 importScripts("recorrido.js");
+
+// Color del icono elegido en Ajustes. Chrome olvida el icono dinámico al
+// reiniciarse o actualizar la extensión, así que se vuelve a poner al arrancar.
+importScripts("ui/icono.js");
+function restaurarIcono() {
+  chrome.storage.local.get("iconColor").then((r) => {
+    if (r.iconColor && r.iconColor !== ICONO_OFICIAL) return aplicarIcono(r.iconColor);
+  }).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
+}
+restaurarIcono();
+chrome.runtime.onStartup.addListener(restaurarIcono);
+chrome.runtime.onInstalled.addListener(restaurarIcono);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.iconColor) {
+    aplicarIcono(changes.iconColor.newValue).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
+  }
+});
 rcRegistrarColector();
 chrome.permissions.onAdded.addListener((perms) => {
   if (perms.permissions?.includes("webRequest")) rcRegistrarColector();

@@ -23,7 +23,7 @@ Analytics Copilot es una extensión de Chrome (Manifest V3) con **10 herramienta
 
 Base: `https://raw.githubusercontent.com/antonioluisperez/analytics-copilot/main/`
 
-- `icons/logo.svg` — logo vectorial (pulso sobre badge slate `#1F2937`, punto azul `#38BDF8`)
+- `icons/logo.svg`, logo vectorial "Hojas en A" (dos hojas blancas que forman una A y un punto, sobre insignia negra `#1C1B19`). El usuario puede cambiar el color del icono en Ajustes
 - `docs/screenshots/menu.jpg` — **hero/principal**: la parrilla de herramientas (1280×800)
 - `docs/screenshots/editor.jpg` — editor de anotaciones sobre una captura de página completa (1280×800)
 - `docs/screenshots/consent-mode.jpg` — inspector de Consent Mode

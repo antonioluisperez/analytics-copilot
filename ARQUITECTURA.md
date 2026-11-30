@@ -7,11 +7,16 @@
 ```
 manifest.json          Manifest V3. Permisos mínimos al instalar, opcionales bajo demanda
 background.js          Service Worker. Hub central: mensajes, inyección, auditoría, Lab
-icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/48/128 + icons.svg sprite fuente)
+recorrido.js           Motor del recorrido de compra (lo carga background.js)
+_locales/              Nombre y descripción en español e inglés
+icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/128 + icons.svg sprite fuente)
 ui/
   popup.html           UI del popup (Inicio + 10 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
   popup.js             Lógica de todas las herramientas (popup y panel)
+  i18n.js              Idiomas: t(), tDom() y setLang(). El texto en español es la clave
+  en.js                Traducciones al inglés (I18N_EN)
+  icono.js             Color del icono de la barra (también lo carga background.js)
   shot.html            Visor/editor de la última captura (pestaña propia)
   shot.js              Anotaciones sobre la captura (flechas, cajas, texto, difuminado)
   styles.css           Estilos del popup y panel

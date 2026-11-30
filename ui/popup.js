@@ -26,6 +26,33 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     if (!pop.classList.contains("hidden") && !pop.contains(e.target) && !btn.contains(e.target)) cerrar();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
+
+  // Color del icono: la muestra elegida cambia el icono de la barra y el de la cabecera
+  const caja = document.getElementById("ajustesColores");
+  const logos = document.querySelectorAll(".header-logo");
+  const marcar = (id) => {
+    caja.querySelectorAll("[data-color-icono]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.colorIcono === id)));
+    logos.forEach((l) => { l.src = id === ICONO_OFICIAL ? "../icons/icon48.png" : iconoDataUrl(id); });
+  };
+  if (caja) {
+    for (const c of ICONO_COLORES) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ajustes-color";
+      b.dataset.colorIcono = c.id;
+      b.setAttribute("role", "radio");
+      b.title = t(c.nombre);
+      b.setAttribute("aria-label", t(c.nombre));
+      b.innerHTML = iconoSvg(c.id);
+      b.addEventListener("click", () => {
+        marcar(c.id);
+        chrome.storage.local.set({ iconColor: c.id });
+        aplicarIcono(c.id).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
+      });
+      caja.appendChild(b);
+    }
+    chrome.storage.local.get("iconColor").then((r) => marcar(iconoColor(r.iconColor).id)).catch(() => marcar(ICONO_OFICIAL));
+  }
 })();
 
 const status = document.getElementById("status");

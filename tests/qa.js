@@ -230,6 +230,31 @@ const CASOS = [
         await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('recorrido-worker');
         return tl.includes('xdomain') ? null : 'timeline: ' + tl.join(', ');
     }],
+    ['El color del icono elegido en Ajustes se aplica y se guarda', async () => {
+        await ev("document.getElementById('ajustesBtn').click(); document.querySelector('[data-color-icono=terracota]').click(); 1");
+        await espera(800);
+        await foto('ajustes-color');
+        const r = await ev(`(async () => {
+            const px = iconoImageData('terracota', 16).data;
+            let err = null;
+            try { await aplicarIcono('terracota'); } catch (e) { err = e.message; }
+            return {
+                guardado: (await chrome.storage.local.get('iconColor')).iconColor,
+                cabecera: document.querySelector('.header-logo').src.slice(0, 40),
+                marcado: document.querySelector('[aria-checked=true][data-color-icono]')?.dataset.colorIcono,
+                fondo: [px[(8 * 16 + 2) * 4], px[(8 * 16 + 2) * 4 + 1], px[(8 * 16 + 2) * 4 + 2]].join(','),
+                err };
+        })()`);
+        await ev("document.querySelector('[data-color-icono=negro]').click(); document.getElementById('ajustesBtn').click(); 1");
+        await espera(500);
+        if (r.err) return 'setIcon falla: ' + r.err;
+        if (r.guardado !== 'terracota') return 'no se guarda: ' + r.guardado;
+        if (r.marcado !== 'terracota') return 'la muestra no queda marcada';
+        if (!r.cabecera.startsWith('data:image/svg+xml')) return 'la cabecera no cambia: ' + r.cabecera;
+        if (r.fondo !== '180,85,58') return 'el icono no sale terracota: ' + r.fondo;
+        const vuelta = await ev("(async () => (await chrome.storage.local.get('iconColor')).iconColor)()");
+        return vuelta === 'negro' ? null : 'no vuelve al oficial: ' + vuelta;
+    }],
     ['En inglés no queda ningún texto sin traducir', async () => {
         // 1. Estática: toda clave t("...") del código tiene su traducción en en.js
         const sinClave = await ev(`(async () => {

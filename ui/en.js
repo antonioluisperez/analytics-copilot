@@ -542,5 +542,14 @@ const I18N_EN = {
 
   "Inicio": "Home",
 
+  // ---- Color del icono ----
+  "Color del icono": "Icon colour",
+  "Negro": "Black",
+  "Terracota": "Terracotta",
+  "Salvia": "Sage",
+  "Ciruela": "Plum",
+  "Ocre": "Ochre",
+  "Azul noche": "Night blue",
+
 //@@FIN
 };

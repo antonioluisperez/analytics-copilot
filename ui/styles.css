@@ -3690,6 +3690,19 @@ body.panel-mode .tab-content {
   cursor: pointer;
 }
 .ajustes-op:hover { color: var(--text-primary); }
+.ajustes-titulo-sep { margin-top: 12px; }
+.ajustes-colores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.ajustes-color {
+  padding: 2px;
+  line-height: 0;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.ajustes-color svg { width: 100%; height: auto; display: block; }
+.ajustes-color:hover { border-color: var(--border); }
+.ajustes-color[aria-checked="true"] { border-color: var(--primary); }
 .ajustes-op[aria-checked="true"] {
   color: var(--primary);
   border-color: var(--primary);
