@@ -3398,8 +3398,9 @@ const consentScanBtn = document.getElementById("consentScanBtn");
 const consentResults = document.getElementById("consentResults");
 const consentBanner = document.getElementById("consentBanner");
 const consentBadge = document.getElementById("consentBadge");
-const consentCMPRow = document.getElementById("consentCMPRow");
-const consentCMPName = document.getElementById("consentCMPName");
+const consentLead = document.getElementById("consentLead");
+const consentTimeline = document.getElementById("consentTimeline");
+const consentModoLinea = document.getElementById("consentModoLinea");
 const consentGCS = document.getElementById("consentGCS");
 const consentGCSDesc = document.getElementById("consentGCSDesc");
 const consentGCD = document.getElementById("consentGCD");
@@ -3413,8 +3414,6 @@ const consentHistorySection = document.getElementById("consentHistorySection");
 const consentHistoryBody = document.getElementById("consentHistoryBody");
 const consentNetworkSection = document.getElementById("consentNetworkSection");
 const consentNetworkBody = document.getElementById("consentNetworkBody");
-const consentVersionChip = document.getElementById("consentVersionChip");
-const consentChoiceChip = document.getElementById("consentChoiceChip");
 const consentModeInfo = document.getElementById("consentModeInfo");
 const consentModeType = document.getElementById("consentModeType");
 const consentModeExtras = document.getElementById("consentModeExtras");
@@ -3809,6 +3808,97 @@ function auditConsent(data) {
   return findings;
 }
 
+// ---- Vista de Consent: titular, quién eligió y barras de antes y después ----
+// Las 4 señales que deciden qué recibe Google van arriba con su nombre de
+// negocio; las otras 3 debajo, más finas. Una señal SIN declarar no es
+// "denied": los tags actúan como si fuese granted, por eso va rayada en ocre.
+var CMV_SENALES = [
+  { key: "analytics_storage", nombre: "Analítica", clave: true },
+  { key: "ad_storage", nombre: "Cookies de anuncios", clave: true },
+  { key: "ad_user_data", nombre: "Datos a Google Ads", clave: true },
+  { key: "ad_personalization", nombre: "Remarketing", clave: true },
+  { key: "personalization_storage", nombre: "Personalización" },
+  { key: "functionality_storage", nombre: "Funcionalidad" },
+  { key: "security_storage", nombre: "Seguridad" },
+];
+
+function cmvClase(v) { return v === "granted" ? "si" : v === "denied" ? "no" : "nd"; }
+function cmvValor(v) { return v === "granted" ? t("Concedido") : v === "denied" ? t("Denegado") : t("Sin definir"); }
+
+function cmvTitular(data, est) {
+  if (est.pageUnreadable) return t("Recarga la página.");
+  if (est.noGoogleTag) return t("Sin Google Tag.");
+  if (est.notConfigured) return t("Sin Consent Mode.");
+  var cur = function (k) { var sg = data.signals[k]; return sg ? sg.current : null; };
+  var an = cur("analytics_storage");
+  var ads = ["ad_storage", "ad_user_data", "ad_personalization"].map(cur);
+  if (!an || ads.indexOf(null) !== -1 || ads.indexOf(undefined) !== -1) return t("Faltan señales por definir.");
+  var adsSi = ads.every(function (v) { return v === "granted"; });
+  var adsNo = ads.every(function (v) { return v === "denied"; });
+  if (an === "granted" && adsSi) return t("Todo concedido.");
+  if (an === "denied" && adsNo) return t("Todo denegado.");
+  if (an === "granted" && adsNo) return t("Analítica sí, anuncios no.");
+  if (an === "denied" && adsSi) return t("Anuncios sí, analítica no.");
+  return t("Consentimiento parcial.");
+}
+
+function renderConsentVista(data, est) {
+  var sinDatos = est.pageUnreadable || est.noGoogleTag || est.notConfigured;
+  consentBadge.textContent = cmvTitular(data, est);
+
+  if (sinDatos) {
+    consentLead.textContent = est.diagText;
+  } else if (est.hasAnyUpdate) {
+    consentLead.textContent = data.cmp ? t("El usuario eligió en {cmp}.", { cmp: data.cmp }) : t("El usuario ya eligió.");
+  } else {
+    consentLead.textContent = data.cmp
+      ? t("Aún no ha elegido en {cmp}. Rige el estado por defecto.", { cmp: data.cmp })
+      : t("Aún no ha elegido. Rige el estado por defecto.");
+  }
+
+  consentTimeline.classList.toggle("hidden", sinDatos);
+  consentSignalsBody.innerHTML = "";
+  if (sinDatos) return;
+
+  var cab = document.createElement("div");
+  cab.className = "cmv-ejes";
+  cab.innerHTML = "<span></span><span>" + t("Al cargar") + "</span>" +
+    '<span class="' + (est.hasAnyUpdate ? "cmv-eje-on" : "") + '">' + (est.hasAnyUpdate ? t("Tras elegir") : t("Sin elegir aún")) + "</span>";
+  consentSignalsBody.appendChild(cab);
+
+  CMV_SENALES.forEach(function (sn, idx) {
+    var sg = data.signals[sn.key] || {};
+    var def = sg.default || null;
+    // Si hubo update pero no tocó esta señal, sigue valiendo el default
+    var tras = sg.update || def;
+    var fila = document.createElement("div");
+    fila.className = "cmv-r" + (sn.clave ? "" : " cmv-r-sec") + (idx === 4 ? " cmv-r-sep" : "");
+    fila.title = CONSENT_SIGNAL_INFO[sn.key] || "";
+
+    var nom = document.createElement("span");
+    nom.className = "cmv-nombre";
+    nom.innerHTML = "<b></b><small></small>";
+    nom.querySelector("b").textContent = t(sn.nombre);
+    nom.querySelector("small").textContent = sn.key;
+
+    var barra = document.createElement("span");
+    barra.className = "cmv-barra" + (est.hasAnyUpdate ? "" : " cmv-espera");
+    var iz = document.createElement("i");
+    iz.className = "cmv-" + cmvClase(def);
+    iz.title = t("Al cargar") + ": " + cmvValor(def) +
+      (!def && sn.clave ? ". " + t("Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.") : "");
+    var de = document.createElement("i");
+    de.className = "cmv-" + cmvClase(tras);
+    de.title = (est.hasAnyUpdate ? t("Tras elegir") : t("Sin elegir aún")) + ": " + cmvValor(tras);
+    barra.appendChild(iz);
+    barra.appendChild(de);
+
+    fila.appendChild(nom);
+    fila.appendChild(barra);
+    consentSignalsBody.appendChild(fila);
+  });
+}
+
 function renderConsentResults(data) {
   if (!data) return;
   lastConsentData = data;
@@ -3846,101 +3936,45 @@ function renderConsentResults(data) {
   var diagText = "";
   var diagTone = "neutral";
   if (pageUnreadable) {
-    consentBanner.className = "cm-banner cm-banner-pending";
-    consentBadge.textContent = t("Recarga la página");
-    consentBadge.className = "cm-badge cm-badge-pending";
     diagText = hitsWithGcs.length
       ? t("Se detectan hits con parámetro gcs ({gcs}), así que Consent Mode está activo, pero no se puede leer su estado: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear.", { gcs: escapeHtml(hitsWithGcs[hitsWithGcs.length - 1].gcs) })
       : t("Hay gtag/GTM en la página pero no se puede leer su estado de consentimiento: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear.");
     diagTone = "pending";
   } else if (noGoogleTag) {
-    consentBanner.className = "cm-banner cm-banner-unknown";
-    consentBadge.textContent = t("Sin gtag/GTM");
-    consentBadge.className = "cm-badge cm-badge-inactive";
     diagText = t("No se detecta Google Tag ni GTM en esta página, así que no hay Consent Mode que auditar.");
     diagTone = "neutral";
   } else if (notConfigured) {
-    consentBanner.className = "cm-banner cm-banner-alert";
-    consentBadge.textContent = t("No configurado");
-    consentBadge.className = "cm-badge cm-badge-alert";
     diagText = t("Sin Consent Mode: GA4 y Ads reciben datos sin control del usuario.");
     diagTone = "alert";
   } else if (data.gcsCode === "G111") {
-    consentBanner.className = "cm-banner cm-banner-granted";
-    consentBadge.textContent = t("Aceptado");
-    consentBadge.className = "cm-badge cm-badge-granted";
     diagText = t("Todo aceptado: GA4 y Ads reciben datos completos.");
     diagTone = "ok";
   } else if (data.gcsCode === "G100") {
-    consentBanner.className = "cm-banner cm-banner-denied";
-    consentBadge.textContent = t("Denegado");
-    consentBadge.className = "cm-badge cm-badge-denied";
     diagText = t("Todo denegado: como mucho, pings anónimos sin cookies.");
     diagTone = "neutral";
   } else if (data.gcsCode === "G110") {
-    consentBanner.className = "cm-banner cm-banner-partial";
-    consentBadge.textContent = t("Parcial");
-    consentBadge.className = "cm-badge cm-badge-partial";
     diagText = t("Consentimiento parcial: publicidad aceptada, analítica denegada.");
     diagTone = "partial";
   } else if (data.gcsCode === "G101") {
-    consentBanner.className = "cm-banner cm-banner-partial";
-    consentBadge.textContent = t("Parcial");
-    consentBadge.className = "cm-badge cm-badge-partial";
     diagText = t("Consentimiento parcial: analítica aceptada, publicidad denegada.");
     diagTone = "partial";
   } else {
-    consentBanner.className = "cm-banner cm-banner-active";
-    consentBadge.textContent = t("Implementado");
-    consentBadge.className = "cm-badge cm-badge-active";
     diagText = t("Consent Mode implementado, con estado personalizado o en transición.");
     diagTone = "neutral";
   }
 
-  // Chip de elección del usuario. El badge dice qué está VIGENTE ahora mismo;
-  // esto dice si el usuario ya decidió o si sigue aplicándose el default.
-  // Son dos preguntas distintas: una web cuyo CMP reemite el update al cargar y
-  // otra que espera al clic pueden tener el mismo estado vigente.
-  if (consentChoiceChip) {
-    if (notConfigured || pageUnreadable || noGoogleTag) {
-      consentChoiceChip.classList.add("hidden");
-    } else {
-      consentChoiceChip.classList.remove("hidden");
-      if (hasAnyUpdate) {
-        consentChoiceChip.textContent = t("elección registrada");
-        consentChoiceChip.className = "cm-choice-chip cm-choice-done";
-        consentChoiceChip.title = t("Se ha ejecutado gtag('consent','update',…): el usuario ya decidió (ahora o en una visita anterior recordada por el CMP).");
-        diagText += " " + t("El usuario ya ha decidido (hay update).");
-      } else {
-        consentChoiceChip.textContent = t("sin elección aún");
-        consentChoiceChip.className = "cm-choice-chip cm-choice-pending";
-        consentChoiceChip.title = t("No se ha ejecutado ningún gtag('consent','update',…): lo que ves es el estado por defecto, en vigor mientras el usuario no interactúe con el banner.");
-        diagText += " " + t("Aún sin decisión del usuario: es el estado por defecto, que está en vigor igualmente.");
-      }
-    }
+  if (!(notConfigured || pageUnreadable || noGoogleTag)) {
+    diagText += " " + (hasAnyUpdate
+      ? t("El usuario ya ha decidido (hay update).")
+      : t("Aún sin decisión del usuario: es el estado por defecto, que está en vigor igualmente."));
   }
-
-  // El diagnóstico ya no ocupa espacio: va como tooltip del banner
   consentBanner.title = diagText;
 
-  // CMP
-  if (data.cmp) {
-    consentCMPRow.classList.remove("hidden");
-    consentCMPName.textContent = data.cmp;
-  } else {
-    consentCMPRow.classList.add("hidden");
-  }
-
-  // Versión v1/v2 (chip en el banner)
-  if (consentVersionChip) {
-    if (data.detected) {
-      consentVersionChip.textContent = data.v2 ? "v2" : "v1";
-      consentVersionChip.className = "cm-version-chip " + (data.v2 ? "cm-version-v2" : "cm-version-v1");
-      consentVersionChip.classList.remove("hidden");
-    } else {
-      consentVersionChip.classList.add("hidden");
-    }
-  }
+  // Titular, frase de quién eligió y barras de antes y después
+  renderConsentVista(data, {
+    pageUnreadable: pageUnreadable, noGoogleTag: noGoogleTag, notConfigured: notConfigured,
+    hasAnyUpdate: hasAnyUpdate, diagText: diagText
+  });
 
   // Implementación: un chip (Avanzado/Básico) + extras sólo si existen
   if (consentModeInfo) {
@@ -3967,8 +4001,13 @@ function renderConsentResults(data) {
       if (data.urlPassthrough) extras.push("url_passthrough");
       if (data.regions.length > 0) extras.push("region " + data.regions.join(","));
       consentModeExtras.textContent = extras.join(" · ");
+      if (consentModoLinea) {
+        consentModoLinea.textContent = consentModeType.textContent + ", Consent Mode " + (data.v2 ? "v2" : "v1");
+        consentModoLinea.title = consentModeType.title + (extras.length ? "\n" + extras.join(", ") : "");
+      }
     } else {
       consentModeInfo.classList.add("hidden");
+      if (consentModoLinea) { consentModoLinea.textContent = ""; consentModoLinea.title = ""; }
     }
   }
 
@@ -4021,44 +4060,6 @@ function renderConsentResults(data) {
     consentGCD.textContent = data.detected ? t("Sin datos") : "\u2014";
     consentGCDDesc.textContent = "";
   }
-
-  // Señales — tabla grande estilo inspector: Señal | Default | Actual
-  consentSignalsBody.innerHTML = "";
-  var sigHead = document.createElement("div");
-  sigHead.className = "cm-sig-row cm-sig-head";
-  sigHead.innerHTML = "<span>" + t("Señal") + "</span><span>Default</span><span>" + t("Actual") + "</span>";
-  consentSignalsBody.appendChild(sigHead);
-  // Ojo con la semántica: una señal SIN declarar no es "denied" — los tags de
-  // Google actúan como si fuese granted. Para las señales sensibles eso es un
-  // fallo de configuración y se marca en ámbar.
-  var SENSITIVE_SIGNALS = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization", "personalization_storage"];
-  var pill = function (v, opts) {
-    opts = opts || {};
-    if (!v) {
-      if (opts.updateCol) {
-        return '<span class="cm-pill cm-pill-unset" title="' + t("Sin update todavía. El usuario no ha interactuado con el banner") + '">—</span>';
-      }
-      if (opts.sensitive) {
-        return '<span class="cm-pill cm-pill-missing" title="' + t("Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.") + '">' + t("sin definir") + ' ⚠</span>';
-      }
-      return '<span class="cm-pill cm-pill-unset" title="' + t("Sin configurar. Para esta señal suele ser aceptable (por defecto se comporta como granted)") + '">' + t("sin definir") + '</span>';
-    }
-    return '<span class="cm-pill cm-pill-' + v + '">' + v + '</span>';
-  };
-  CONSENT_TYPES.forEach(function (ct) {
-    var sig = data.signals[ct.key];
-    var defVal = sig ? sig.default : null;
-    var updVal = sig ? sig.update : null;
-    var row = document.createElement("div");
-    row.className = "cm-sig-row";
-    row.title = CONSENT_SIGNAL_INFO[ct.key] || "";
-    row.innerHTML =
-      // <wbr> tras cada "_": los nombres largos parten ahí en vez de cortarse
-      '<span class="cm-sig-name">' + ct.label.replace(/_/g, "_<wbr>") + '</span>' +
-      pill(defVal, { sensitive: SENSITIVE_SIGNALS.indexOf(ct.key) !== -1 }) +
-      pill(updVal, { updateCol: true });
-    consentSignalsBody.appendChild(row);
-  });
 
   // GCD decoded — always from CALCULATED code (matches current signals)
   var gcdData = decodeGCDString(gcdCalc);

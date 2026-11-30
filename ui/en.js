@@ -551,5 +551,32 @@ const I18N_EN = {
   "Ocre": "Ochre",
   "Azul noche": "Night blue",
 
+  // ---- Consent, vista de antes y después ----
+  "Analítica": "Analytics",
+  "Cookies de anuncios": "Ad cookies",
+  "Datos a Google Ads": "Data to Google Ads",
+  "Remarketing": "Remarketing",
+  "Personalización": "Personalisation",
+  "Funcionalidad": "Functionality",
+  "Seguridad": "Security",
+  "Concedido": "Granted",
+  "Sin definir": "Not set",
+  "Recarga la página.": "Reload the page.",
+  "Sin Google Tag.": "No Google Tag.",
+  "Sin Consent Mode.": "No Consent Mode.",
+  "Faltan señales por definir.": "Some signals are not set.",
+  "Todo concedido.": "Everything granted.",
+  "Todo denegado.": "Everything denied.",
+  "Analítica sí, anuncios no.": "Analytics yes, ads no.",
+  "Anuncios sí, analítica no.": "Ads yes, analytics no.",
+  "Consentimiento parcial.": "Partial consent.",
+  "El usuario eligió en {cmp}.": "The user chose in {cmp}.",
+  "El usuario ya eligió.": "The user has already chosen.",
+  "Aún no ha elegido en {cmp}. Rige el estado por defecto.": "No choice yet in {cmp}. The default state applies.",
+  "Aún no ha elegido. Rige el estado por defecto.": "No choice yet. The default state applies.",
+  "Al cargar": "On load",
+  "Tras elegir": "After choosing",
+  "Sin elegir aún": "No choice yet",
+
 //@@FIN
 };

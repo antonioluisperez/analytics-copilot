@@ -137,6 +137,40 @@ const CASOS = [
         const falsos = d.reglas.filter((r) => ['wait-for-update-missing', 'url-passthrough-hint', 'ads-data-redaction-recommended'].includes(r));
         return falsos.length ? 'avisos falsos: ' + falsos.join(', ') : null;
     }],
+    ['Consent resume el estado en una frase y pinta el antes y el después', async () => {
+        const r = await ev(`(() => {
+            const orig = lastConsentData;
+            const d = JSON.parse(JSON.stringify(orig));
+            const s = (def, upd) => ({ default: def, update: upd, current: upd || def });
+            d.signals.analytics_storage = s('denied', 'granted');
+            d.signals.ad_storage = s('denied', 'denied');
+            d.signals.ad_user_data = s('denied', 'denied');
+            d.signals.ad_personalization = s('denied', null);
+            d.cmp = 'Cookiebot';
+            renderConsentResults(d);
+            const tl = document.getElementById('consentTimeline');
+            const fila = (k) => [...tl.querySelectorAll('.cmv-r')].find((f) => f.querySelector('small').textContent === k);
+            const segs = (k) => [...fila(k).querySelectorAll('.cmv-barra i')].map((i) => i.className).join(' ');
+            const out = {
+                titular: document.getElementById('consentBadge').textContent,
+                lead: document.getElementById('consentLead').textContent,
+                oculto: tl.classList.contains('hidden'),
+                espera: !!tl.querySelector('.cmv-espera'),
+                an: segs('analytics_storage'),
+                rmk: segs('ad_personalization'),
+                filas: tl.querySelectorAll('.cmv-r').length };
+            return out;
+        })()`);
+        await foto('consent-elegido');
+        await ev('runConsentScan().then(() => 1)');
+        if (r.titular !== 'Analítica sí, anuncios no.') return 'titular: ' + r.titular;
+        if (r.lead !== 'El usuario eligió en Cookiebot.') return 'frase: ' + r.lead;
+        if (r.oculto || r.filas !== 7) return 'barras: oculto=' + r.oculto + ' filas=' + r.filas;
+        if (r.espera) return 'con update no debería salir como pendiente';
+        if (r.an !== 'cmv-no cmv-si') return 'analítica: ' + r.an;
+        // ad_personalization no viene en el update: sigue el default
+        return r.rmk === 'cmv-no cmv-no' ? null : 'remarketing: ' + r.rmk;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

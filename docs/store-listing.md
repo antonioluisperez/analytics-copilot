@@ -135,7 +135,7 @@ Versión de correcciones, sin permisos nuevos.
 **Qué contestar si preguntan por `webRequest`**: GA4 manda varios eventos en un solo POST y la página navega justo después de enviar la compra. La única forma fiable de ver qué recibió cada plataforma es leer la petición al salir. Es la función principal de la herramienta (verificar la atribución de una venta) y es solo lectura.
 
 **Texto para "Qué hay de nuevo" (ES)**:
-> Nuevo Recorrido de compra: haz el camino de un cliente del anuncio a la compra y comprueba si GA4, Google Ads y Meta reciben la venta. Ahora en inglés, con logo nuevo y color del icono a elegir.
+> Nuevo Recorrido de compra: haz el camino de un cliente del anuncio a la compra y comprueba si GA4, Google Ads y Meta reciben la venta. Consent rediseñado para ver el estado de un vistazo. Ahora en inglés, con logo nuevo y color del icono a elegir.
 
 **Texto para "Qué hay de nuevo" (EN)**:
-> New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Now in English, with a new logo and a choice of icon colours.
+> New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Consent redesigned so you see the state at a glance. Now in English, with a new logo and a choice of icon colours.

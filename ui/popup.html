@@ -453,33 +453,30 @@
       <div id="consentPermPrompt" class="hidden"></div>
       <div id="consentResults" class="cm-results">
 
-        <!-- Status banner with inline info + refresh -->
-        <div id="consentBanner" class="cm-banner cm-banner-unknown">
-          <div class="cm-banner-left">
-            <span class="cm-banner-icon"><svg><use href="#i-lock"/></svg></span>
-            <span class="cm-banner-label">Consentimiento:</span>
+        <!-- Veredicto: una frase que se entiende de un vistazo -->
+        <div id="consentBanner" class="cmv-hero">
+          <h2 id="consentBadge" class="cmv-titular">…</h2>
+          <p id="consentLead" class="cmv-lead"></p>
+        </div>
+
+        <!-- Antes y después: cada señal al cargar y tras la elección del usuario -->
+        <div id="consentTimeline" class="cmv-card hidden">
+          <div id="consentSignalsBody" class="cmv-tl"></div>
+          <div class="cmv-ley">
+            <span><i class="cmv-si"></i>Concedido</span>
+            <span><i class="cmv-no"></i>Denegado</span>
+            <span><i class="cmv-nd"></i>Sin definir</span>
           </div>
-          <div class="cm-banner-right">
-            <span id="consentVersionChip" class="cm-version-chip hidden"></span>
-            <span id="consentBadge" class="cm-badge">—</span>
-            <span id="consentChoiceChip" class="cm-choice-chip hidden"></span>
+        </div>
+
+        <div class="cmv-pie">
+          <span id="consentModoLinea" class="cmv-modo"></span>
+          <span class="cmv-tools">
             <button id="consentRulesBtn" class="cm-rules-btn" title="Ver reglas de auditoría" aria-expanded="false"><svg><use href="#i-info"/></svg></button>
             <button id="consentCopyBtn" class="cm-refresh-btn" title="Copiar informe"><svg><use href="#i-clipboard"/></svg></button>
             <button id="consentScanBtn" class="cm-refresh-btn" title="Re-escanear"><svg><use href="#i-refresh"/></svg></button>
-          </div>
+          </span>
         </div>
-
-        <!-- CMP detection -->
-        <div id="consentCMPRow" class="cm-cmp hidden">
-          <span class="cm-cmp-label">CMP detectado:</span>
-          <span id="consentCMPName" class="cm-cmp-name"></span>
-        </div>
-
-        <!-- Implementación y ajustes (estilo Consent Mode Inspector) -->
-        
-
-        <!-- Audit findings (plegable) -->
-        
 
         <!-- Sub-pestañas -->
         <div class="cm-tabs">
@@ -488,10 +485,6 @@
         </div>
 
         <div id="cmTabEstado">
-          <!-- Señales: tabla grande, solo estados -->
-          <div class="cm-section">
-            <div id="consentSignalsBody" class="cm-sig-table"></div>
-          </div>
 <div id="consentAuditSection" class="cm-audit hidden">
           <details id="consentAuditDetails" class="cm-audit-details">
             <summary id="consentAuditSummary" class="cm-audit-summary">Auditoría</summary>
