@@ -216,6 +216,36 @@ const CASOS = [
         if (cortado) return 'texto cortado en la caja de la ruta';
         return /Directo a Google/.test(directa) && !/🛡/.test(directa) ? null : 'la web normal no sale como directa: ' + JSON.stringify(directa);
     }],
+    ['Cookie Audit avisa de las compras sin transaction_id válido (sin él, vacío o de relleno)', async () => {
+        await navegar(WEB + 'conversion.html');
+        const ga4 = await ev(`(${await ev('caPageConversionScan.toString()')})()`, web);
+        await navegar(WEB);
+        // Google Ads solo se lee de sus dominios: sus pings se simulan con lo que devolvería el escaneo
+        const ads = (label, value, oid) => ({ kind: 'ads', url: 'https://www.googleadservices.com/pagead/conversion/123456789/?label=' + label,
+            ts: Date.now(), awId: 'AW-123456789', label, value, currency: value ? 'EUR' : null,
+            transactionId: oid || null, hasTransactionId: oid !== undefined, hasClickId: true, clickIdParam: 'gclaw', enhanced: true });
+        const hits = ga4.concat([ads('venta', '49.9'), ads('lead', null), ads('vacio', '10', ''), ads('buena', '20', 'T_QA_1002')]);
+        await ev("navigateTo('crossdomain'); 1"); await espera(1000);
+        const filas = await ev(`(() => { caConvHits = ${JSON.stringify(hits)};
+            caResults.innerHTML = caRenderSesion([], [], []);
+            const sec = [...caResults.querySelectorAll('.ca-sec-title')].find(e => e.textContent === 'Conversiones');
+            sec && sec.scrollIntoView();
+            const r = [...caResults.querySelectorAll('.ca-conv-row')].map(e => ({ t: e.title, aviso: e.querySelector('.ca-conv-txwarn')?.textContent || '',
+                cortado: [...e.querySelectorAll('.ca-conv-meta')].some(m => m.scrollWidth > m.clientWidth + 1) }));
+            return r; })()`);
+        await foto('cookie-audit-conversiones');
+        await ev("caConvHits = []; 1");
+        const aviso = (trozo) => (filas.find((f) => (trozo instanceof RegExp ? trozo.test(f.t) : f.t.includes(trozo))) || { aviso: 'FILA NO ENCONTRADA' }).aviso;
+        if (ga4.length !== 3) return 'GA4: ' + ga4.length + ' compras leídas en vez de 3';
+        if (!/sin transaction_id/.test(aviso(/ep\.currency=EUR$/))) return 'GA4 sin ID no avisa: ' + JSON.stringify(filas.map((f) => f.aviso));
+        if (!/de relleno/.test(aviso('transaction_id=undefined'))) return 'GA4 con «undefined» no avisa';
+        if (aviso('T_QA_1001')) return 'aviso falso en la compra buena de GA4';
+        if (!/sin transaction_id/.test(aviso('label=venta'))) return 'Ads con value y sin oid no avisa';
+        if (aviso('label=lead')) return 'aviso falso en un lead de Ads sin value';
+        if (!/vacío/.test(aviso('label=vacio'))) return 'Ads con oid vacío no avisa';
+        if (aviso('label=buena')) return 'aviso falso en la venta buena de Ads';
+        return filas.some((f) => f.cortado) ? 'texto cortado en una conversión' : null;
+    }],
     ['Cookie Audit registra el salto cross-domain aunque Chrome duerma el worker', async () => {
         await ev("navigateTo('crossdomain'); caStartAudit(); 1"); await espera(2500);
         await cdp('Target.closeTarget', { targetId: popT }); await espera(1500);
