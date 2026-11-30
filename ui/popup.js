@@ -1716,8 +1716,73 @@ const conPreview = document.getElementById("conPreview");
 const conEmpty = document.getElementById("conEmpty");
 const conStatus = document.getElementById("conStatus");
 
+const conLive = document.getElementById("conLive");
+const conLiveHost = document.getElementById("conLiveHost");
+const conLiveTime = document.getElementById("conLiveTime");
+const conLiveFeed = document.getElementById("conLiveFeed");
+const conLiveWait = document.getElementById("conLiveWait");
+const tabConsoleEl = document.getElementById("tabConsole");
+const CONSOLE_START_KEY = "acConsoleStart";
+
 let consoleLogsText = "";
 let consoleHostname = "";
+let consoleCapturing = false;
+let consoleStartTs = 0;
+let consoleTimer = null;
+let consoleLastTs = 0;
+
+// ---- Vista en vivo mientras se graba ----
+// Sin animaciones en bucle: lo que se mueve son datos reales (cronómetro,
+// contadores y los últimos mensajes), que se refrescan cada segundo.
+function consoleTick() {
+  if (!consoleCapturing || !tabConsoleEl || tabConsoleEl.classList.contains("hidden")) return;
+  var seg = Math.max(0, Math.floor((Date.now() - consoleStartTs) / 1000));
+  var h = Math.floor(seg / 3600), m = Math.floor(seg / 60) % 60, sg = seg % 60;
+  conLiveTime.textContent = (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(sg).padStart(2, "0");
+  if (seg % 2 === 0) refreshConsoleLogs(true);
+}
+
+function consoleLiveSync() {
+  if (conLive) conLive.classList.toggle("hidden", !consoleCapturing);
+  if (consoleCapturing && !consoleTimer) consoleTimer = setInterval(consoleTick, 1000);
+  if (!consoleCapturing && consoleTimer) { clearInterval(consoleTimer); consoleTimer = null; }
+}
+
+function renderConsoleLive(logs) {
+  if (!conLive) return;
+  var n = { error: 0, warn: 0, log: 0 };
+  logs.forEach(function (e) {
+    if (e.level === "error") n.error++;
+    else if (e.level === "warn") n.warn++;
+    else n.log++;
+  });
+  document.getElementById("conNumErr").textContent = n.error;
+  document.getElementById("conNumWarn").textContent = n.warn;
+  document.getElementById("conNumLog").textContent = n.log;
+  conLive.querySelector(".con-num-error").classList.toggle("is-on", n.error > 0);
+  conLive.querySelector(".con-num-warn").classList.toggle("is-on", n.warn > 0);
+  if (consoleHostname) conLiveHost.textContent = t("Grabando en {host}", { host: consoleHostname });
+
+  var ultimos = logs.slice(-4).reverse();
+  var previo = consoleLastTs;
+  conLiveFeed.innerHTML = "";
+  ultimos.forEach(function (e) {
+    var li = document.createElement("li");
+    li.className = "con-ev con-ev-" + (e.level === "error" || e.level === "warn" ? e.level : "log");
+    if (previo && (e.ts || 0) > previo) li.classList.add("is-new");
+    var hora = document.createElement("span");
+    hora.className = "con-ev-hora";
+    hora.textContent = new Date(e.ts || Date.now()).toLocaleTimeString(AC_LOCALE, { hour12: false });
+    var txt = document.createElement("span");
+    txt.className = "con-ev-txt";
+    txt.textContent = (e.text || "").replace(/\s+/g, " ").slice(0, 160);
+    li.appendChild(hora);
+    li.appendChild(txt);
+    conLiveFeed.appendChild(li);
+  });
+  consoleLastTs = logs.length ? (logs[logs.length - 1].ts || 0) : 0;
+  conLiveWait.classList.toggle("hidden", logs.length > 0);
+}
 
 function showConsoleStatus(text, type) {
   if (!conStatus) return;
@@ -1728,6 +1793,8 @@ function showConsoleStatus(text, type) {
 }
 
 function setConsoleToggleUI(capturing) {
+  consoleCapturing = !!capturing;
+  consoleLiveSync();
   if (!conToggleBtn) return;
   if (capturing) {
     conToggleBtn.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Detener captura") + '</span>';
@@ -1751,6 +1818,10 @@ async function consoleIsCapturing() {
 // Called when the Console tab opens — sync button state and load any logs.
 async function consoleOnOpen() {
   const capturing = await consoleIsCapturing();
+  if (capturing) {
+    const st = await chrome.storage.local.get(CONSOLE_START_KEY).catch(() => ({}));
+    consoleStartTs = (st && st[CONSOLE_START_KEY]) || Date.now();
+  }
   setConsoleToggleUI(capturing);
   await refreshConsoleLogs(true);
 }
@@ -1791,7 +1862,11 @@ async function startConsoleCapture() {
       }).catch(() => {});
     }
 
+    consoleStartTs = Date.now();
+    consoleLastTs = 0;
+    chrome.storage.local.set({ [CONSOLE_START_KEY]: consoleStartTs }).catch(() => {});
     setConsoleToggleUI(true);
+    refreshConsoleLogs(true);
     getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
       showConsoleStatus(t("Captura activa. Recarga la página para capturarla desde el inicio"), "success");
   } catch (e) {
@@ -1801,7 +1876,9 @@ async function startConsoleCapture() {
 
 async function stopConsoleCapture() {
   await chrome.scripting.unregisterContentScripts({ ids: [CONSOLE_CS_ID] }).catch(() => {});
+  chrome.storage.local.remove(CONSOLE_START_KEY).catch(() => {});
   setConsoleToggleUI(false);
+  refreshConsoleLogs(true);
   getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
   showConsoleStatus(t("Captura detenida"), "success");
 }
@@ -1844,12 +1921,13 @@ async function refreshConsoleLogs(silent) {
 }
 
 function renderConsoleLogs(logs) {
+  renderConsoleLive(logs);
   if (!logs.length) {
     consoleLogsText = "";
     conPreview.value = "";
     conPreview.classList.add("hidden");
     conMeta.classList.add("hidden");
-    conEmpty.classList.remove("hidden");
+    conEmpty.classList.toggle("hidden", consoleCapturing);
     return;
   }
 
@@ -1859,8 +1937,13 @@ function renderConsoleLogs(logs) {
     return "[" + hora + "] [" + lvl + "] " + (e.text || "");
   });
 
-  consoleLogsText = lines.join("\n");
-  conPreview.value = consoleLogsText;
+  const texto = lines.join("\n");
+  if (texto !== consoleLogsText) {
+    const alFinal = conPreview.scrollTop + conPreview.clientHeight >= conPreview.scrollHeight - 4;
+    consoleLogsText = texto;
+    conPreview.value = texto;
+    if (alFinal) conPreview.scrollTop = conPreview.scrollHeight;
+  }
   conCount.textContent = logs.length === 1 ? t("1 mensaje") : t("{n} mensajes", { n: logs.length });
 
   conPreview.classList.remove("hidden");

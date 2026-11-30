@@ -197,6 +197,41 @@ const CASOS = [
         if (!r.arriba) return 'no sale la sombra con contenido debajo';
         return r.abajo ? 'la sombra sigue al llegar al final' : null;
     }],
+    ['La Consola en vivo cuenta errores, avisos y logs y enseña los últimos mensajes', async () => {
+        await ev("navigateTo('console'); 1"); await espera(1500);
+        const r = await ev(`(() => {
+            consoleHostname = 'tienda.test';
+            consoleCapturing = true; consoleLiveSync(); clearInterval(consoleTimer); consoleTimer = 1;
+            consoleStartTs = Date.now() - 83000;
+            setConsoleToggleUI(true);
+            const ahora = Date.now();
+            const logs = [
+                { level: 'log', ts: ahora - 9000, text: 'GTM cargado' },
+                { level: 'warn', ts: ahora - 7000, text: 'gtag: consent default tardío' },
+                { level: 'log', ts: ahora - 5000, text: 'dataLayer.push view_item' },
+                { level: 'error', ts: ahora - 3000, text: 'Uncaught TypeError: fbq is not a function' },
+                { level: 'info', ts: ahora - 1000, text: 'add_to_cart enviado' } ];
+            renderConsoleLogs(logs);
+            consoleTick();
+            const q = (id) => document.getElementById(id);
+            return {
+                visible: !q('conLive').classList.contains('hidden'),
+                vacio: !q('conEmpty').classList.contains('hidden'),
+                nums: [q('conNumErr').textContent, q('conNumWarn').textContent, q('conNumLog').textContent].join('/'),
+                host: q('conLiveHost').textContent,
+                tiempo: q('conLiveTime').textContent,
+                feed: [...q('conLiveFeed').children].map((li) => li.className.split(' ')[1]).join(' '),
+                primero: q('conLiveFeed').firstElementChild.textContent };
+        })()`);
+        await foto('consola-en-vivo');
+        await ev(`(() => { consoleTimer = null; setConsoleToggleUI(false); renderConsoleLogs([]); return 1; })()`);
+        if (!r.visible || r.vacio) return 'vista: visible=' + r.visible + ' vacío=' + r.vacio;
+        if (r.nums !== '1/1/3') return 'contadores: ' + r.nums;
+        if (r.host !== 'Grabando en tienda.test') return 'host: ' + r.host;
+        if (r.tiempo !== '01:23') return 'cronómetro: ' + r.tiempo;
+        if (r.feed !== 'con-ev-log con-ev-error con-ev-log con-ev-warn') return 'últimos: ' + r.feed;
+        return r.primero.includes('add_to_cart') ? null : 'el más reciente no va arriba: ' + r.primero;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

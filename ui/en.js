@@ -571,5 +571,12 @@ const I18N_EN = {
   "Anuncios sí, analítica no": "Ads yes, analytics no",
   "Consentimiento parcial": "Partial consent",
 
+  // ---- Consola en vivo ----
+  "Grabando en {host}": "Recording on {host}",
+  "errores": "errors",
+  "avisos": "warnings",
+  "logs": "logs",
+  "Esperando mensajes. Recarga la página para capturarla desde el inicio.": "Waiting for messages. Reload the page to capture it from the start.",
+
 //@@FIN
 };

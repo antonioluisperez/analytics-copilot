@@ -3869,3 +3869,51 @@ body.shot-page {
 }
 .scroll-sombra.is-visible { opacity: 1; }
 body.shot-page .scroll-sombra { display: none; }
+
+/* =============================================
+   Consola: vista en vivo mientras se graba
+   ============================================= */
+.con-live {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.con-live-top { display: flex; align-items: center; gap: 8px; }
+.con-live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--error); box-shadow: 0 0 0 3px var(--error-bg); }
+.con-live-host { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con-live-time { font-size: 13px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.con-live-nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0 4px;
+}
+.con-num { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.con-num + .con-num { border-left: 1px solid var(--border); }
+.con-num b { font-size: 22px; font-weight: 700; line-height: 1.1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.con-num span { font-size: 11.5px; color: var(--text-secondary); }
+.con-num-error.is-on b { color: var(--error); }
+.con-num-warn.is-on b { color: hsl(35, 90%, 32%); }
+
+.con-live-feed { list-style: none; margin: 10px 0 0; padding: 0; }
+.con-live-feed:empty { display: none; }
+.con-ev {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.con-ev-hora { flex: none; color: var(--text-hint); font-variant-numeric: tabular-nums; }
+.con-ev-txt { min-width: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con-ev-error .con-ev-txt { color: var(--error); }
+.con-ev-warn .con-ev-txt { color: hsl(35, 90%, 32%); }
+.con-ev.is-new { animation: con-entra 0.35s ease-out; }
+@keyframes con-entra { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .con-ev.is-new { animation: none; } }
+
+.con-live-wait { margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); text-align: center; }

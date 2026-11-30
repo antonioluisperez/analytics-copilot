@@ -312,6 +312,22 @@
         <button id="conRefreshBtn" class="btn-icon" title="Actualizar"><svg><use href="#i-refresh"/></svg></button>
       </div>
 
+      <!-- Mientras graba: cronómetro, contadores y últimos mensajes en vivo -->
+      <div id="conLive" class="con-live hidden">
+        <div class="con-live-top">
+          <span class="con-live-dot" aria-hidden="true"></span>
+          <span id="conLiveHost" class="con-live-host">Grabando</span>
+          <span id="conLiveTime" class="con-live-time">00:00</span>
+        </div>
+        <div class="con-live-nums">
+          <div class="con-num con-num-error"><b id="conNumErr">0</b><span>errores</span></div>
+          <div class="con-num con-num-warn"><b id="conNumWarn">0</b><span>avisos</span></div>
+          <div class="con-num"><b id="conNumLog">0</b><span>logs</span></div>
+        </div>
+        <ol id="conLiveFeed" class="con-live-feed"></ol>
+        <p id="conLiveWait" class="con-live-wait">Esperando mensajes. Recarga la página para capturarla desde el inicio.</p>
+      </div>
+
       <div id="conMeta" class="con-meta hidden">
         <span id="conCount" class="con-count">0 mensajes</span>
         <div class="con-actions">
