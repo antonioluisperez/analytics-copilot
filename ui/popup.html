@@ -225,8 +225,8 @@
       </button>
       <button class="home-card" data-tab="crossdomain">
         <span class="home-icon"><svg><use href="#i-cookie"/></svg></span>
-        <span class="home-label">Cookie Audit</span>
-        <span class="home-desc">Monitoriza cookies y sesiones</span>
+        <span class="home-label">Recorrido de compra</span>
+        <span class="home-desc">Del anuncio a la venta</span>
       </button>
       <button class="home-card" data-tab="html">
         <span class="home-icon"><svg><use href="#i-code"/></svg></span>
@@ -554,30 +554,51 @@
     </div>
 
     <!-- ============================================= -->
-    <!-- TAB: Cookie Audit                              -->
+    <!-- TAB: Recorrido de compra                       -->
     <!-- ============================================= -->
     <div id="tabCrossDomain" class="tab-content hidden">
 
-      <div class="ca-controls">
-        <button id="caStartBtn" class="btn btn-primary"><svg class="icon"><use href="#i-link"/></svg><span>Iniciar Audit</span></button>
-        <button id="caStopBtn" class="btn ca-stop-btn hidden"><svg class="icon"><use href="#i-stop"/></svg><span>Detener Audit</span></button>
-        <button id="caCheckBtn" class="btn-icon hidden" title="Comprobar ahora"><svg><use href="#i-refresh"/></svg></button>
-        <button id="caClearBtn" class="btn-icon hidden" title="Borrar auditoría"><svg><use href="#i-trash"/></svg></button>
-        <button id="caHelpBtn" class="btn-icon" title="Ayuda — cómo funcionan las cookies"><svg><use href="#i-info"/></svg></button>
-        <span id="caStatus" class="ca-badge ca-badge-idle">Inactivo</span>
+      <div id="rcInicio" class="rc-inicio">
+        <div class="rc-intro-fila">
+          <p class="rc-intro">Haz el camino de un cliente, del anuncio a la compra. Te digo si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta.</p>
+          <button class="btn-icon" data-rc-ayuda title="Cómo funciona"><svg><use href="#i-info"/></svg></button>
+        </div>
+        <ol class="rc-pasos">
+          <li><span class="rc-num">1</span><div><strong>Entra como desde un anuncio</strong><span>Con los botones de abajo, o pegando tu URL con gclid o fbclid.</span></div></li>
+          <li><span class="rc-num">2</span><div><strong>Navega y paga</strong><span>Puedes cerrar esta ventana. Sigue grabando, también en la pasarela.</span></div></li>
+          <li><span class="rc-num">3</span><div><strong>Vuelve a abrirla en la página de gracias</strong><span>Verás qué recibió cada plataforma.</span></div></li>
+        </ol>
+        <button id="rcEmpezarBtn" class="btn btn-primary rc-empezar">Empezar a grabar</button>
+        <div class="rc-pruebas">
+          <button id="rcGclidBtn" type="button">Entrar con gclid de prueba</button>
+          <button id="rcFbclidBtn" type="button">Entrar con fbclid de prueba</button>
+        </div>
+        <p class="rc-nota">Solo ve lo que envía el navegador. Lo que mandes desde servidor (CAPI, sGTM) no aparece aquí.</p>
+        <div id="rcAviso" class="rc-aviso hidden"></div>
       </div>
 
-      <!-- Help / glossary popover -->
+      <div id="rcGrabando" class="hidden">
+        <div class="rc-rec">
+          <span id="rcPunto" class="rc-punto"></span>
+          <span id="rcRecTexto" class="rc-rec-texto"></span>
+          <button id="rcTerminarBtn" type="button" class="rc-rec-btn">Terminar</button>
+          <button id="rcNuevoBtn" type="button" class="rc-rec-btn hidden">Nuevo recorrido</button>
+          <button class="btn-icon" data-rc-ayuda title="Cómo funciona"><svg><use href="#i-info"/></svg></button>
+        </div>
+        <div id="rcInforme"></div>
+        <details class="rc-detalle">
+          <summary>Ver cookies y cronología</summary>
+          <div id="caResults" class="ca-results"></div>
+        </details>
+      </div>
+
+      <!-- Ayuda -->
       <div id="caHelpPopover" class="ca-help-popover hidden" role="dialog">
         <div class="ca-help-header">
-          <strong>Cómo funciona esta auditoría</strong>
+          <strong>Cómo funciona el recorrido</strong>
           <button id="caHelpClose" class="ca-help-close" aria-label="Cerrar">✕</button>
         </div>
         <div id="caHelpBody" class="ca-help-body"></div>
-      </div>
-
-      <div id="caResults" class="ca-results">
-        <div class="dl-empty">Pulsa "Iniciar Audit" para capturar las cookies actuales, monitorizar cambios en tiempo real y diagnosticar por qué se pierde la sesión de GA4.</div>
       </div>
 
     </div>

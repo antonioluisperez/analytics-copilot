@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tienda de prueba</title>
+</head>
+<body>
+<h1>Tienda de prueba</h1>
+<p>Imita lo que mandan gtag y el píxel de Meta, sin cargarlos: cookies de GA4,
+Google Ads y Meta, hits de GA4 a /g/collect y, en ?paso=gracias, la compra.</p>
+<p><a href="pasarela.html">Pagar</a></p>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var ahora = Math.floor(Date.now() / 1000);
+  function leer(n) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function poner(n, v) { document.cookie = n + '=' + v + '; path=/; max-age=7776000'; }
+
+  // Cookies como las dejan gtag y el píxel
+  if (!leer('_ga')) poner('_ga', 'GA1.1.' + Math.floor(Math.random() * 1e9) + '.' + ahora);
+  var cid = leer('_ga').split('.').slice(2).join('.');
+  var sesion = leer('_ga_QATEST1234');
+  var sid = q.get('sid') || (sesion && (sesion.match(/s(\d+)/) || [])[1]) || String(ahora);
+  poner('_ga_QATEST1234', 'GS2.1.s' + sid + '$o1$g1$t' + ahora + '$j0$l0$h0');
+  if (q.get('gclid')) poner('_gcl_aw', 'GCL.' + ahora + '.' + q.get('gclid'));
+  if (q.get('fbclid')) poner('_fbc', 'fb.1.' + Date.now() + '.' + q.get('fbclid'));
+  if (!leer('_fbp')) poner('_fbp', 'fb.1.' + Date.now() + '.' + Math.floor(Math.random() * 1e9));
+
+  var comun = 'v=2&tid=G-QATEST1234&gcs=G111&cid=' + cid + '&sid=' + sid +
+    '&dl=' + encodeURIComponent(location.href) + '&dr=' + encodeURIComponent(document.referrer);
+  var pixel = 'https://www.facebook.com/tr/?id=1234567890&dl=' + encodeURIComponent(location.href) +
+    '&fbp=' + encodeURIComponent(leer('_fbp')) + (leer('_fbc') ? '&fbc=' + encodeURIComponent(leer('_fbc')) : '');
+
+  if (q.get('paso') !== 'gracias') {
+    navigator.sendBeacon('/g/collect?' + comun + '&en=page_view');
+    new Image().src = pixel + '&ev=PageView';
+    return;
+  }
+
+  // Página de gracias: GA4 en lote (una línea por evento), Google Ads y Meta
+  navigator.sendBeacon('/g/collect?' + comun,
+    'en=page_view\r\nen=purchase&epn.value=89.9&cu=EUR&ep.transaction_id=A-1042');
+  var gcl = (leer('_gcl_aw') || '').split('.')[2];
+  fetch('https://www.googleadservices.com/pagead/conversion/123456789/?label=QAlabel1&value=89.9' +
+    '&currency_code=EUR&oid=A-1042' + (gcl ? '&gclaw=' + gcl : '') +
+    '&url=' + encodeURIComponent(location.href), { mode: 'no-cors' }).catch(function () {});
+  new Image().src = pixel + '&ev=Purchase&cd[value]=89.9&cd[currency]=EUR';
+})();
+</script>
+</body>
+</html>

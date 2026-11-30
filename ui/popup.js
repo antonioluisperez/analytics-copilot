@@ -4332,28 +4332,36 @@ consentScanBtn.addEventListener("click", async () => {
 })();
 
 // =============================================
-// COOKIE AUDIT — Cross-domain session monitoring
+// TAB: Recorrido de compra (antes Cookie Audit)
 // =============================================
+// El background graba cookies, navegación y hits (GA4, Google Ads, Meta) y
+// devuelve un informe en códigos (rcEvaluar en recorrido.js). Aquí solo se
+// pinta: cada código tiene su frase en RC_TEXTOS.
 
-const caStartBtn = document.getElementById("caStartBtn");
-const caStopBtn = document.getElementById("caStopBtn");
-const caCheckBtn = document.getElementById("caCheckBtn");
-const caClearBtn = document.getElementById("caClearBtn");
-const caStatus = document.getElementById("caStatus");
+const rcInicio = document.getElementById("rcInicio");
+const rcGrabando = document.getElementById("rcGrabando");
+const rcEmpezarBtn = document.getElementById("rcEmpezarBtn");
+const rcGclidBtn = document.getElementById("rcGclidBtn");
+const rcFbclidBtn = document.getElementById("rcFbclidBtn");
+const rcAviso = document.getElementById("rcAviso");
+const rcPunto = document.getElementById("rcPunto");
+const rcRecTexto = document.getElementById("rcRecTexto");
+const rcTerminarBtn = document.getElementById("rcTerminarBtn");
+const rcNuevoBtn = document.getElementById("rcNuevoBtn");
+const rcInforme = document.getElementById("rcInforme");
 const caResults = document.getElementById("caResults");
 
-let caAuditActive = false;
-let caInitialSnapshot = null;      // snapshot captured at audit-start
-let caCurrentSnapshot = null;      // latest snapshot from audit-check
-let caTimelineEvents = [];         // accumulated timeline (cookie/nav/xdomain events)
-let caLastTimelineTs = 0;          // last seen event ts for incremental fetches
-let caPollTimer = null;            // interval for timeline polling
-let caCountdownTimer = null;       // interval for GA4 inactivity countdown tick
-let caETLDplus1 = null;            // eTLD+1 of the audited origin
+let rcActivo = false;
+let rcPollTimer = null;
+let rcPollVueltas = 0;
+let rcRefrescoPendiente = null;
+let caInitialSnapshot = null;
+let caCurrentSnapshot = null;
+let caTimelineEvents = [];
+let caETLDplus1 = null;
+let caActiveSubTab = "cookies";
+let caShowAllCookies = false;
 
-// ------------------------------------------------------------
-//  Cross-domain Audit helpers (eTLD+1, GA4 parsing, validators)
-// ------------------------------------------------------------
 const CA_TWO_PART_TLDS = new Set([
   "co.uk","co.jp","co.kr","co.nz","co.za","co.in","co.il","co.id",
   "com.au","com.br","com.mx","com.ar","com.cn","com.tr","com.co","com.pe","com.ve",
@@ -4372,13 +4380,10 @@ function caGetETLDplus1(host) {
   return last2;
 }
 
-// GA4 session inactivity default (in seconds). The session resets after 30 min
-// with no engaged hits, which is by far the main cause of silent "session reset".
-const CA_GA_INACTIVITY_SEC = 30 * 60;
 
 // Format a "hace X" / "en X" relative string from a unix ts (seconds) or ms delta.
 function caRelTime(tsSec, now) {
-  if (!tsSec) return "—";
+  if (!tsSec) return "";
   now = now || (Date.now() / 1000);
   const diff = now - tsSec;
   const abs = Math.abs(diff);
@@ -4391,16 +4396,7 @@ function caRelTime(tsSec, now) {
   return label + text;
 }
 
-function caFormatCountdown(sec) {
-  if (sec <= 0) return "expirada";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  if (m > 0) return m + "m " + s + "s";
-  return s + "s";
-}
 
-// Validator rules for GA4 tracking cookies against common "session loss" misconfigs.
-// Returns array of { severity: 'error'|'warn'|'info', title, detail }.
 function caValidateCookieAttrs(cookie, eTLDplus1) {
   const issues = [];
   const isGA = cookie.name === "_ga" || /^_ga_/.test(cookie.name);
@@ -4447,771 +4443,18 @@ function caValidateCookieAttrs(cookie, eTLDplus1) {
     }
   }
 
-  // Session cookie (sin expires) — _ga y _ga_* deben persistir ~2 años.
+  // Session cookie (sin expires). _ga y _ga_* deben persistir ~2 años.
   if (cookie.session) {
     issues.push({
       severity: "warn",
       title: "Cookie de sesión (sin Expires)",
-      detail: `${cookie.name} se pierde al cerrar el navegador. GA4 configura 2 años por defecto — revisa quién la está sobreescribiendo.`,
+      detail: `${cookie.name} se pierde al cerrar el navegador. GA4 configura 2 años por defecto. Revisa quién la está sobreescribiendo.`,
     });
   }
 
   return issues;
 }
 
-// Parse all attributes we can learn about `_ga` from a live cookie record.
-function caExtractClientIdInfo(cookies) {
-  const ga = cookies.find(c => c.name === "_ga");
-  if (!ga) return null;
-  const parts = (ga.value || "").split(".");
-  const clientId = parts.length >= 4 ? parts[2] + "." + parts[3] : ga.value;
-  const firstVisitSec = parts.length >= 4 ? parseInt(parts[3], 10) : null;
-  return {
-    clientId,
-    firstVisitSec: isNaN(firstVisitSec) ? null : firstVisitSec,
-    cookie: ga,
-  };
-}
-
-// Parse _ga_<MID>. Timestamps ABSOLUTOS (unix seg). El session id ES el inicio de sesión.
-//   GS1.1.<sessionId>.<sessionNumber>.<engaged 0|1>.<lastHitTs>.<joinTimer>.<loggedIn>.<hash>
-//   GS2.1.s<sessionId>$o<num>$g<engaged>$t<lastHitTs>$j<joinTimer>$l<loggedIn>$h<hash>
-// `$g` = session engaged (NO es consent). `$j` = countdown de Google Signals.
-function caExtractSessionInfo(cookies) {
-  const out = [];
-  for (const c of cookies) {
-    if (!/^_ga_[A-Z0-9]+$/i.test(c.name)) continue;
-    const measurementId = "G-" + c.name.replace(/^_ga_/, "");
-    const v = c.value || "";
-    const isGS2 = /^GS2\./.test(v);
-    const parts = v.split(".");
-    let sessStart = null, sessCount = null, engaged = null, lastHitAbsSec = null;
-    if (isGS2) {
-      const mS = v.match(/\$?s(\d{9,11})/), mO = v.match(/\$o(\d+)/),
-            mG = v.match(/\$g([01])/), mT = v.match(/\$t(\d+)/);
-      sessStart = mS ? parseInt(mS[1], 10) : null;
-      sessCount = mO ? parseInt(mO[1], 10) : null;
-      engaged = mG ? mG[1] === "1" : null;
-      if (mT) { const raw = parseInt(mT[1], 10); if (raw >= 1000000000) lastHitAbsSec = raw; }
-    } else if (parts.length >= 4) {
-      const ts = parseInt(parts[2], 10);
-      if (ts > 1000000000) sessStart = ts;
-      sessCount = parseInt(parts[3], 10) || null;
-      if (parts.length >= 5 && /^[01]$/.test(parts[4])) engaged = parts[4] === "1";
-      if (parts.length >= 6) { const lh = parseInt(parts[5], 10); if (lh >= 1000000000) lastHitAbsSec = lh; }
-    }
-    out.push({
-      cookieName: c.name, measurementId, raw: v,
-      sessionStart: sessStart, sessionCount: sessCount,
-      engaged, lastHitAbs: lastHitAbsSec, cookie: c,
-    });
-  }
-  return out;
-}
-
-// ---- Extractores de atribución Google Ads ----
-// Cookies de click ID: <prefijo>_aw|dc|gb|ag|gs (prefijo por defecto "_gcl", configurable
-// en el Conversion Linker) y sus equivalentes server-side FPGCLAW/DC/GB/GS.
-// _gcl_au / FPAU es el Conversion Linker (first-party ID), NO un click ID.
-const CA_CLICKID_SUFFIXES = {
-  aw: { label: "Google Ads (gclid)", param: "gclid" },
-  dc: { label: "Search Ads 360 / Display (dclid)", param: "dclid" },
-  gb: { label: "wbraid (iOS web-to-app)", param: "wbraid" },
-  ag: { label: "gbraid (iOS app-to-web)", param: "gbraid" },
-  gs: { label: "gad_source", param: "gad_source" },
-};
-
-function caParseClickCookie(c) {
-  // GCL.<timestamp>.<clickid>  (aw, dc, gb) · 2.<v>.k…$i<ts>…  (ag, gs)
-  const m = (c.value || "").match(/^GCL\.(\d+)\.(.+)$/);
-  if (m) return { id: m[2], capturedSec: parseInt(m[1], 10) };
-  const m2 = (c.value || "").match(/\$i(\d{9,11})/);
-  return { id: c.value || "", capturedSec: m2 ? parseInt(m2[1], 10) : null };
-}
-
-function caExtractAdsInfo(cookies) {
-  const out = { au: null, ids: {} };
-  for (const c of cookies) {
-    // Conversion Linker (first-party id)
-    if (c.name === "_gcl_au" || c.name === "FPAU") {
-      const parts = (c.value || "").split(".");
-      const ts = parts.length >= 4 ? parseInt(parts[3], 10) : null;
-      out.au = { createdSec: ts && ts > 1000000000 ? ts : null, cookie: c, name: c.name, sgtm: c.name === "FPAU" };
-      continue;
-    }
-    // Server-side: FPGCLAW / FPGCLDC / FPGCLGB / FPGCLGS
-    let mm = c.name.match(/^FPGCL(AW|DC|GB|GS)$/i);
-    if (mm) {
-      const suf = mm[1].toLowerCase();
-      if (!out.ids[suf]) out.ids[suf] = Object.assign({ cookie: c, name: c.name, sgtm: true }, caParseClickCookie(c));
-      continue;
-    }
-    // Client-side con prefijo configurable: <prefijo>_aw, _dc, _gb, _ag, _gs
-    mm = c.name.match(/^(.+)_(aw|dc|gb|ag|gs)$/i);
-    if (mm) {
-      const suf = mm[2].toLowerCase();
-      const valid = /^GCL\.\d+\./.test(c.value || "") || /^2\.\d+\.k/.test(c.value || "");
-      if (valid && !out.ids[suf]) {
-        out.ids[suf] = Object.assign({ cookie: c, name: c.name, prefix: mm[1], sgtm: false }, caParseClickCookie(c));
-      }
-    }
-  }
-  // compat: .aw sigue disponible como antes
-  out.aw = out.ids.aw || null;
-  out.gb = out.ids.gb || null;
-  return out;
-}
-
-// Click IDs vistos en las URLs de navegación del timeline (gclid, wbraid…)
-function caClickIdsFromTimeline(timeline) {
-  const found = [];
-  (timeline || []).forEach(function (e) {
-    if ((e.type === "nav" || e.type === "xdomain") && e.url) {
-      try {
-        const u = new URL(e.url);
-        const gclsrc = u.searchParams.get("gclsrc") || "";
-        ["gclid", "gbraid", "wbraid", "dclid", "gad_source"].forEach(function (k) {
-          const v = u.searchParams.get(k);
-          if (!v) return;
-          // Cookie que Google debería crear según el parámetro y gclsrc
-          let expect = null;
-          if (k === "gclid") expect = /^(ds|3p\.ds)$/.test(gclsrc) ? "dc" : "aw";
-          else if (k === "dclid") expect = "dc";
-          else if (k === "wbraid") expect = "gb";
-          else if (k === "gbraid") expect = "ag";
-          else if (k === "gad_source") expect = "gs";
-          found.push({ param: k, value: v, ts: e.ts, gclsrc: gclsrc, expect: expect });
-        });
-      } catch (err) {}
-    }
-  });
-  return found;
-}
-
-function caTruncId(v) {
-  if (!v) return "";
-  return v.length > 26 ? v.slice(0, 13) + "…" + v.slice(-8) : v;
-}
-
-// ---- Load audit state on tab open ----
-async function caLoadState() {
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    chrome.runtime.sendMessage({ type: "audit-get-state", tabId: tabId }, (resp) => {
-      if (chrome.runtime.lastError) return;
-      if (resp && resp.state && resp.state.active) {
-        caAuditActive = true;
-        caStartBtn.classList.add("hidden");
-        caStopBtn.classList.remove("hidden");
-        caCheckBtn.classList.remove("hidden");
-        caClearBtn.classList.remove("hidden");
-        caStatus.textContent = "Auditando";
-        caStatus.className = "ca-badge ca-badge-active";
-        caInitialSnapshot = resp.state.snapshot;
-        caETLDplus1 = resp.state.eTLDplus1 || caGetETLDplus1(resp.state.snapshot?.hostname);
-        caLastTimelineTs = 0;
-        caTimelineEvents = [];
-        caRenderAll(caInitialSnapshot, [], null);
-        // Fetch timeline + fresh snapshot in the background
-        caPollTimeline();
-        caManualCheck();
-        caStartPolling();
-      } else {
-        caStopPolling();
-        caAuditActive = false;
-        caInitialSnapshot = null;
-        caCurrentSnapshot = null;
-        caTimelineEvents = [];
-        caStartBtn.classList.remove("hidden");
-        caStopBtn.classList.add("hidden");
-        caCheckBtn.classList.add("hidden");
-        caClearBtn.classList.add("hidden");
-        caStatus.textContent = "Inactivo";
-        caStatus.className = "ca-badge ca-badge-idle";
-        caResults.innerHTML = '<div class="dl-empty">Pulsa "Iniciar Audit" para capturar las cookies actuales y monitorizar cambios mientras navegas.</div>';
-      }
-    });
-}
-
-// ---- Start audit ----
-async function caStartAudit() {
-  // Request the optional `cookies` permission so chrome.cookies.onChanged fires
-  // in the service worker. Without it we fall back to snapshot-diff only.
-  try {
-    const granted = await chrome.permissions.request({ permissions: ["cookies"] });
-    if (!granted) {
-      caResults.innerHTML = '<div class="dl-empty">Se necesita permiso de cookies para monitorizar cambios en tiempo real. Puedes concederlo y pulsar Iniciar de nuevo.</div>';
-      return;
-    }
-  } catch (e) {}
-  // Host perms para inyectar los lectores (conversiones, hits GA4) en la página
-  if (!await ensureHostPermissions()) {
-    caResults.innerHTML = '<div class="dl-empty">Se necesitan permisos de acceso a la página para capturar conversiones. Concédelos y pulsa Iniciar de nuevo.</div>';
-    return;
-  }
-
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    caStatus.textContent = "Iniciando...";
-    caStatus.className = "ca-badge ca-badge-active";
-    chrome.runtime.sendMessage({ type: "audit-start", tabId: tabId }, (resp) => {
-      if (chrome.runtime.lastError || !resp?.ok) {
-        caStatus.textContent = "Error";
-        caStatus.className = "ca-badge ca-badge-error";
-        caResults.innerHTML = '<div class="dl-empty">Error al iniciar audit: ' + (resp?.error || 'desconocido') + '</div>';
-        return;
-      }
-      caAuditActive = true;
-      caStartBtn.classList.add("hidden");
-      caStopBtn.classList.remove("hidden");
-      caCheckBtn.classList.remove("hidden");
-      caClearBtn.classList.remove("hidden");
-      caStatus.textContent = "Auditando";
-      caStatus.className = "ca-badge ca-badge-active";
-      caInitialSnapshot = resp.snapshot;
-      caETLDplus1 = caGetETLDplus1(resp.snapshot && resp.snapshot.hostname);
-      caLastTimelineTs = 0;
-      caConvHits = [];
-      caLastAlerts = null;
-      caRenderAll(resp.snapshot, [], null);
-      caStartPolling();
-    });
-}
-
-// ---- Stop audit ----
-async function caStopAudit() {
-  caStopPolling();
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    chrome.runtime.sendMessage({ type: "audit-stop", tabId: tabId }, () => {
-      caAuditActive = false;
-      caStartBtn.classList.remove("hidden");
-      caStopBtn.classList.add("hidden");
-      caCheckBtn.classList.add("hidden");
-      caClearBtn.classList.add("hidden");
-      caStatus.textContent = "Inactivo";
-      caStatus.className = "ca-badge ca-badge-idle";
-    });
-}
-
-// ---- Clear audit (borrar resultados) ----
-async function caClearAudit() {
-  caStopPolling();
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    chrome.runtime.sendMessage({ type: "audit-stop", tabId: tabId }, () => {
-      caAuditActive = false;
-      caInitialSnapshot = null;
-      caCurrentSnapshot = null;
-      caTimelineEvents = [];
-      caConvHits = [];
-      caLastAlerts = null;
-      caStartBtn.classList.remove("hidden");
-      caStopBtn.classList.add("hidden");
-      caCheckBtn.classList.add("hidden");
-      caClearBtn.classList.add("hidden");
-      caStatus.textContent = "Inactivo";
-      caStatus.className = "ca-badge ca-badge-idle";
-      caResults.innerHTML = '<div class="dl-empty">Pulsa "Iniciar Audit" para capturar las cookies actuales y monitorizar cambios mientras navegas.</div>';
-    });
-}
-
-// ---- Manual check (fetch fresh snapshot + timeline) ----
-async function caManualCheck() {
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    caCheckBtn.innerHTML = '<svg><use href="#i-clock"/></svg>';
-    caFetchConversions(tabId);
-    chrome.runtime.sendMessage({ type: "audit-check", tabId: tabId }, (resp) => {
-      caCheckBtn.innerHTML = '<svg><use href="#i-refresh"/></svg>';
-      if (chrome.runtime.lastError || !resp?.ok) return;
-      caCurrentSnapshot = resp.current;
-      caRenderAll(caInitialSnapshot, caTimelineEvents, resp.current, resp.alerts);
-      caPollTimeline();
-    });
-}
-
-// ---- Polling: timeline + periodic snapshot refresh + GA4 countdown ----
-let caPollCounter = 0;
-function caStartPolling() {
-  caStopPolling();
-  caPollCounter = 0;
-  // Poll the timeline every 3s (push notifications handle most updates,
-  // this is a safety net for when the service worker sleeps or messages are lost).
-  // Every 5th poll (~15s) we also refresh the current snapshot so the GA4
-  // panel (client_id, last hit timestamps) stays fresh even without navigation.
-  caPollTimer = setInterval(() => {
-    if (!caAuditActive) return;
-    caPollTimeline();
-    caPollCounter++;
-    if (caPollCounter >= 5) {
-      caPollCounter = 0;
-      caManualCheck();
-    }
-  }, 3000);
-  // Tick the countdown every second for the GA4 panel.
-  caCountdownTimer = setInterval(() => {
-    if (!caAuditActive) return;
-    caUpdateCountdowns();
-  }, 1000);
-}
-
-function caStopPolling() {
-  if (caPollTimer) { clearInterval(caPollTimer); caPollTimer = null; }
-  if (caCountdownTimer) { clearInterval(caCountdownTimer); caCountdownTimer = null; }
-}
-
-async function caPollTimeline() {
-  const tabId = await getActiveTabId();
-  if (!tabId) return;
-    chrome.runtime.sendMessage({
-      type: "audit-get-timeline",
-      tabId: tabId,
-      since: caLastTimelineTs,
-    }, (resp) => {
-      if (chrome.runtime.lastError || !resp?.ok) return;
-      if (resp.eTLDplus1) caETLDplus1 = resp.eTLDplus1;
-      if (resp.items && resp.items.length > 0) {
-        caTimelineEvents = caTimelineEvents.concat(resp.items);
-        caLastTimelineTs = resp.items[resp.items.length - 1].ts;
-        // Re-render to show new events; alerts come from last manual check
-        caRenderAll(caInitialSnapshot, caTimelineEvents, caCurrentSnapshot);
-      }
-    });
-}
-
-// Lightweight countdown update — mutates DOM text without a full re-render
-function caUpdateCountdowns() {
-  if (!caCurrentSnapshot) return;
-  const now = Date.now() / 1000;
-  document.querySelectorAll("[data-ca-expires-ts]").forEach(el => {
-    const tsSec = parseFloat(el.getAttribute("data-ca-expires-ts"));
-    if (!tsSec) return;
-    const remain = tsSec - now;
-    el.textContent = caFormatCountdown(remain);
-    el.classList.toggle("ca-countdown-warn", remain > 0 && remain < 300);
-    el.classList.toggle("ca-countdown-expired", remain <= 0);
-  });
-  document.querySelectorAll("[data-ca-since-ts]").forEach(el => {
-    const tsSec = parseFloat(el.getAttribute("data-ca-since-ts"));
-    if (!tsSec) return;
-    el.textContent = caRelTime(tsSec, now);
-  });
-}
-
-// =============================================
-// Cookie Audit — vista simple (banner + sub-pestañas)
-// =============================================
-
-let caActiveSubTab = "sesion";
-let caLastAlerts = null;
-let caShowAllCookies = false;
-
-// Espejo del filtro de background (para la vista de cookies)
-function caIsTrackingName(name) {
-  if (["_ga", "_gid", "_fbp", "_fbc", "_ttp", "FPID", "ttclid"].indexOf(name) !== -1) return true;
-  return /^_ga_[A-Z0-9]+$/.test(name) || /^_gcl_/.test(name) || /^FPGCL/.test(name);
-}
-let caConvHits = [];               // conversiones (GA4 purchase + Google Ads) vistas en red
-
-// Lee de la página los pings de conversión (GA4 purchase / Google Ads) usando
-// las performance entries — sin interceptor y robusto aunque el popup se abra tarde.
-function caPageConversionScan() {
-  var out = [];
-  try {
-    var entries = performance.getEntriesByType("resource");
-    for (var i = 0; i < entries.length; i++) {
-      var name = entries[i].name;
-      var u;
-      try { u = new URL(name); } catch (e0) { continue; }
-      var host = u.hostname, path = u.pathname;
-      var isGa4 = path.indexOf("/g/collect") !== -1;
-      var isCcm = path.indexOf("/ccm/collect") !== -1;
-      // Incluye google.com/pagead/1p-conversion (Safari/Firefox) y pagead2.googlesyndication
-      var isAds = /(^|\.)(googleadservices\.com|googleads\.g\.doubleclick\.net|pagead2\.googlesyndication\.com)$/.test(host) ||
-                  (/(^|\.)google\.[a-z.]{2,6}$/.test(host) && path.indexOf("/pagead/") !== -1);
-      isAds = isAds && /\/pagead\/(1p-)?(view.?through)?conversion\//.test(path);
-      if (!isGa4 && !isAds && !isCcm) continue;
-      try {
-        var ts = Math.round((performance.timeOrigin || 0) + entries[i].startTime);
-        if (isGa4) {
-          var en = u.searchParams.get("en");
-          var val = u.searchParams.get("epn.value");
-          if (en !== "purchase" && en !== "refund" && !(val && en)) continue;
-          out.push({
-            kind: "ga4", url: name, ts: ts, en: en,
-            value: val, currency: u.searchParams.get("ep.currency"),
-            tid: u.searchParams.get("tid"),
-            txid: u.searchParams.get("ep.transaction_id"),
-          });
-        } else {
-          // Solo eventos de conversión reales: llevan conversion label.
-          // Los pings sin label son remarketing/config de página — ruido.
-          var label = u.searchParams.get("label");
-          if (!label) continue;
-          var m = path.match(/\/(?:1p-)?(?:view.?through)?conversion\/(\d{6,})/);
-          var em = u.searchParams.get("em") || "";
-          // Cualquier click ID reconocido por Ads: gclid/gclaw, wbraid/gclgb, gbraid, dclid/gcldc
-          var clickParams = ["gclaw", "gclid", "gclgb", "wbraid", "gbraid", "gcldc", "dclid"];
-          var clickFound = null;
-          for (var ci = 0; ci < clickParams.length; ci++) {
-            if (u.searchParams.get(clickParams[ci])) { clickFound = clickParams[ci]; break; }
-          }
-          out.push({
-            kind: "ads", url: name, ts: ts,
-            awId: m ? "AW-" + m[1] : null,
-            value: u.searchParams.get("value"),
-            currency: u.searchParams.get("currency_code"),
-            label: label,
-            transactionId: u.searchParams.get("oid") || u.searchParams.get("transaction_id"),
-            hasClickId: !!clickFound,
-            clickIdParam: clickFound,
-            enhanced: em.length > 8,
-            ccm: isCcm,
-          });
-        }
-      } catch (e2) {}
-    }
-  } catch (e) {}
-  return out;
-}
-
-// Pide a la pestaña las conversiones y las acumula (dedupe por URL)
-function caFetchConversions(tabId) {
-  chrome.scripting.executeScript({ target: { tabId: tabId }, func: caPageConversionScan, world: "MAIN" })
-    .then(function (res) {
-      var hits = (res && res[0] && res[0].result) || [];
-      var seen = new Set(caConvHits.map(function (h) { return h.url; }));
-      var added = false;
-      hits.forEach(function (h) {
-        if (!seen.has(h.url)) { caConvHits.push(h); seen.add(h.url); added = true; }
-      });
-      if (added && caAuditActive) {
-        caRenderAll(caInitialSnapshot, caTimelineEvents, caCurrentSnapshot);
-      }
-    })
-    .catch(function () {});
-}
-
-// Importe legible: corrige la basura de coma flotante (173.90999999999997 → 173,91)
-function caFormatValue(v, currency) {
-  if (v == null || v === "") return null;
-  var n = parseFloat(v);
-  var txt = isFinite(n)
-    ? (Math.round(n * 100) / 100).toLocaleString("es-ES", { maximumFractionDigits: 2 })
-    : String(v);
-  return txt + (currency ? " " + currency : "");
-}
-
-// La misma conversión dispara a varios endpoints (googleadservices + doubleclick
-// + ccm) casi simultáneamente — se agrupan por label+value+ventana de 3s.
-function caGroupConversions(hits) {
-  const groups = [];
-  hits.forEach(function (h) {
-    if (h.kind !== "ads") { groups.push(h); return; }
-    const g = groups.find(function (x) {
-      return x.kind === "ads" && x.label === h.label &&
-             (x.value || "") === (h.value || "") && Math.abs(x.ts - h.ts) < 5000;
-    });
-    if (!g) {
-      groups.push(Object.assign({ endpoints: 1 }, h));
-    } else {
-      g.endpoints++;
-      if (!g.enhanced && h.enhanced) g.enhanced = true;
-      if (!g.hasClickId && h.hasClickId) g.hasClickId = true;
-      if (!g.awId && h.awId) g.awId = h.awId;
-    }
-  });
-  return groups;
-}
-
-// ¿Es ruido? — updates de _ga_* donde sólo cambió el timestamp interno
-function caIsNoiseEvent(e) {
-  if (e.type !== "cookie") return false;
-  if (e.removed || e.oldValue == null) return false; // creada/borrada: siempre relevante
-  if (/^_ga_/.test(e.name || "") && e.oldValue && e.newValue) {
-    var norm = function (v) { return v.replace(/\$t\d+/g, "$t0").replace(/(\$j)\d*/g, "$j0"); };
-    if (norm(e.oldValue) === norm(e.newValue)) return true;
-  }
-  return false;
-}
-
-// La respuesta de un vistazo: ¿la sesión GA4 está bien?
-function caComputeStatus(cookies, alerts, timeline) {
-  const hasGa = cookies.some(c => c.name === "_ga");
-  const hasSess = cookies.some(c => /^_ga_/i.test(c.name));
-  const errors = alerts.filter(a => a.type === "error");
-  const warns = alerts.filter(a => a.type === "warn");
-  const gaLost = timeline.some(e => e.type === "cookie" && e.removed && (e.name === "_ga" || /^_ga_/.test(e.name)));
-  const xdBad = timeline.some(e => e.type === "xdomain" && !e.hasLinker && !e.adClick);
-
-  // Problemas de atribución Google Ads
-  const ads = caExtractAdsInfo(cookies);
-  const clickIds = caClickIdsFromTimeline(timeline);
-  const gclLost = timeline.some(e => e.type === "cookie" && e.removed &&
-    /^(_\w+_(aw|dc|gb|ag|gs)|FPGCL|FPAU|_gcl_au)$/i.test(e.name || ""));
-  // ¿El consentimiento publicitario está denegado? Entonces que no se cree la cookie
-  // es el comportamiento DOCUMENTADO de Consent Mode, no un fallo de implementación.
-  const adsDenied = !!(lastConsentData && lastConsentData.signals &&
-    ((lastConsentData.signals.ad_storage && lastConsentData.signals.ad_storage.current === "denied") ||
-     (lastConsentData.signals.ad_user_data && lastConsentData.signals.ad_user_data.current === "denied")));
-  const adsProblems = [], adsWarnings = [];
-  if (gclLost) adsProblems.push("se ha borrado una cookie de atribución de Ads");
-  // Por cada click ID visto, comprobar que existe su cookie esperada
-  const missing = [];
-  clickIds.forEach(function (f) {
-    if (!f.expect) return;
-    if (!ads.ids[f.expect]) missing.push(f.param);
-  });
-  if (missing.length) {
-    const uniq = missing.filter((v, i, a) => a.indexOf(v) === i).join(", ");
-    if (adsDenied) adsWarnings.push(uniq + " en la URL sin cookie de atribución: el consentimiento publicitario está denegado (comportamiento esperado de Consent Mode)");
-    else adsProblems.push(uniq + " en la URL pero no se creó su cookie de atribución");
-  }
-
-  const gaProblems = [];
-  if (gaLost) gaProblems.push("se ha borrado una cookie de GA4");
-  if (xdBad) gaProblems.push("salto cross-domain sin linker (_gl)");
-  errors.forEach(a => gaProblems.push(a.title));
-
-  if (gaProblems.length && adsProblems.length) {
-    return { cls: "ca-status-err", text: "Sesión y atribución en riesgo", reason: gaProblems[0] + " · " + adsProblems[0] };
-  }
-  if (gaProblems.length) return { cls: "ca-status-err", text: "Sesión GA4 en riesgo", reason: gaProblems[0] };
-  if (adsProblems.length) return { cls: "ca-status-err", text: "Atribución Ads en riesgo", reason: adsProblems[0] };
-  if (adsWarnings.length) return { cls: "ca-status-warn", text: "Atribución pendiente de consentimiento", reason: adsWarnings[0] };
-  if (warns.length) return { cls: "ca-status-warn", text: "Sesión con avisos", reason: warns[0].title };
-  if (hasGa && hasSess) return { cls: "ca-status-ok", text: "Sesión GA4 estable", reason: "" };
-  if (hasGa) return { cls: "ca-status-warn", text: "Sin sesión activa aún", reason: "hay _ga pero no _ga_* — interactúa con la web y re-escanea" };
-  return { cls: "ca-status-idle", text: "GA4 no detectado", reason: "sin cookie _ga — ¿consent denegado o bloqueador?" };
-}
-
-function caRenderAll(initial, timeline, current, alerts) {
-  try {
-    caRenderAllInner(initial, timeline, current, alerts);
-  } catch (e) {
-    console.error("[Copilot] Cookie Audit render error:", e);
-    caResults.innerHTML =
-      '<div class="ca-render-error"><strong>Error al renderizar el audit</strong><br>' +
-      escapeHtml(e.message) + '<br><span class="ca-render-error-hint">Recarga la extensión en chrome://extensions y pulsa Iniciar de nuevo. Si persiste, copia este mensaje.</span></div>';
-  }
-}
-
-function caRenderAllInner(initial, timeline, current, alerts) {
-  if (!initial) {
-    caResults.innerHTML = '<div class="dl-empty">Snapshot vacío — pulsa el botón de re-escanear o reinicia el audit.</div>';
-    return;
-  }
-  if (alerts != null) caLastAlerts = alerts;
-  const effAlerts = caLastAlerts || [];
-  const liveCookies = (current && current.cookies) || initial.cookies || [];
-  const eTLD = caETLDplus1 || caGetETLDplus1(initial.hostname);
-  const tl = (timeline || []).filter(e => !caIsNoiseEvent(e));
-
-  const prevScroll = (caResults.querySelector(".ca-tl2-body") || {}).scrollTop || 0;
-
-  const st = caComputeStatus(liveCookies, effAlerts, tl);
-  let html = '<div class="ca-status ' + st.cls + '">' +
-    '<span class="ca-status-text">' + escapeHtml(st.text) + '</span>' +
-    (st.reason ? '<span class="ca-status-reason">' + escapeHtml(st.reason) + '</span>' : '') +
-    '</div>';
-
-  const tabs = [["sesion", "Sesión"], ["cookies", "Cookies"], ["timeline", "Timeline (" + tl.length + ")"]];
-  html += '<div class="cm-tabs">' + tabs.map(function (t) {
-    return '<button type="button" class="cm-tab' + (caActiveSubTab === t[0] ? " is-active" : "") + '" data-catab="' + t[0] + '">' + t[1] + '</button>';
-  }).join("") + '</div>';
-
-  if (caActiveSubTab === "sesion") html += caRenderSesion(liveCookies, effAlerts, tl);
-  else if (caActiveSubTab === "cookies") html += caRenderCookies(initial, liveCookies, eTLD);
-  else html += caRenderTimeline2(tl);
-
-  caResults.innerHTML = html;
-  const tb = caResults.querySelector(".ca-tl2-body");
-  if (tb && prevScroll) tb.scrollTop = prevScroll;
-  caUpdateCountdowns();
-}
-
-// --- Sub-pestaña Sesión: client_id + sesiones + alertas reales ---
-function caRenderSesion(cookies, alerts, timeline) {
-  const cid = caExtractClientIdInfo(cookies);
-  const sessions = caExtractSessionInfo(cookies);
-  const nowSec = Date.now() / 1000;
-  let html = '<div class="ca-sec-title">Sesión GA4</div>';
-  html += '<div class="ca-cards">';
-
-  html += '<div class="ca-card">';
-  html += '<span class="ca-card-label">Client ID (_ga)</span>';
-  if (cid) {
-    html += '<span class="ca-card-value ca-mono">' + escapeHtml(cid.clientId) + '</span>';
-    if (cid.firstVisitSec) {
-      html += '<span class="ca-card-meta">primera visita <span data-ca-since-ts="' + cid.firstVisitSec + '">' + caRelTime(cid.firstVisitSec, nowSec) + '</span></span>';
-    }
-  } else {
-    html += '<span class="ca-card-value ca-muted">no detectado</span>';
-  }
-  html += '</div>';
-
-  // Activas primero (tarjeta completa); expiradas o sin datos, plegadas al final.
-  const fresh = [], stale = [];
-  sessions.forEach(function (sess) {
-    const lastHit = sess.lastHitAbs || sess.sessionStart;
-    const expiresAtSec = lastHit ? lastHit + CA_GA_INACTIVITY_SEC : null;
-    if (expiresAtSec && expiresAtSec > nowSec) fresh.push(sess); else stale.push(sess);
-  });
-  fresh.sort(function (a, b) { return (b.lastHitAbs || b.sessionStart || 0) - (a.lastHitAbs || a.sessionStart || 0); });
-
-  if (sessions.length === 0) {
-    html += '<div class="ca-card"><span class="ca-card-label">Sesión GA4</span><span class="ca-card-value ca-muted">sin cookie _ga_* todavía</span></div>';
-  } else if (fresh.length === 0) {
-    html += '<div class="ca-card"><span class="ca-card-label">Sesión GA4</span><span class="ca-card-value ca-muted">ninguna sesión activa</span><span class="ca-card-meta">todas las _ga_* del dominio están expiradas — interactúa con la web y re-escanea</span></div>';
-  }
-  fresh.forEach(function (sess) {
-    const lastHit = sess.lastHitAbs || sess.sessionStart;
-    const expiresAtSec = lastHit + CA_GA_INACTIVITY_SEC;
-    const remain = expiresAtSec - nowSec;
-    const cls = remain < 300 ? "ca-countdown-warn" : "";
-    html += '<div class="ca-card">';
-    html += '<span class="ca-card-label">' + escapeHtml(sess.measurementId) + (sess.sessionCount ? ' · sesión #' + sess.sessionCount : '') + '</span>';
-    html += '<span class="ca-card-value"><span class="ca-countdown ' + cls + '" data-ca-expires-ts="' + expiresAtSec + '">' + caFormatCountdown(remain) + '</span> <span class="ca-card-meta">para expirar por inactividad</span></span>';
-    const bits = [];
-    if (sess.sessionStart) bits.push('inicio <span data-ca-since-ts="' + sess.sessionStart + '">' + caRelTime(sess.sessionStart, nowSec) + '</span>');
-    if (sess.lastHitAbs) bits.push('último hit <span data-ca-since-ts="' + sess.lastHitAbs + '">' + caRelTime(sess.lastHitAbs, nowSec) + '</span>');
-    if (bits.length) html += '<span class="ca-card-meta">' + bits.join(" · ") + '</span>';
-    html += '</div>';
-  });
-  html += '</div>';
-
-  if (stale.length > 0) {
-    html += '<details class="ca-stale"><summary>' + stale.length + ' propiedad' + (stale.length > 1 ? 'es' : '') + ' sin sesión activa (expiradas)</summary>';
-    stale.forEach(function (sess) {
-      const lastHit = sess.lastHitAbs || sess.sessionStart;
-      html += '<div class="ca-stale-row"><span class="ca-mono">' + escapeHtml(sess.measurementId) + '</span>' +
-        (sess.sessionCount ? '<span>sesión #' + sess.sessionCount + '</span>' : '<span></span>') +
-        '<span>' + (lastHit ? 'último hit ' + caRelTime(lastHit, nowSec) : 'sin datos') + '</span></div>';
-    });
-    html += '</details>';
-  }
-
-  // --- Atribución Google Ads ---
-  const ads = caExtractAdsInfo(cookies);
-  const clickIds = caClickIdsFromTimeline(timeline || []);
-  const sufKeys = Object.keys(ads.ids);
-  const adsDeniedUi = !!(lastConsentData && lastConsentData.signals &&
-    ((lastConsentData.signals.ad_storage && lastConsentData.signals.ad_storage.current === "denied") ||
-     (lastConsentData.signals.ad_user_data && lastConsentData.signals.ad_user_data.current === "denied")));
-  html += '<div class="ca-sec-title">Atribución Google Ads</div>';
-  html += '<div class="ca-cards">';
-
-  if (!sufKeys.length && !ads.au && !clickIds.length) {
-    html += '<div class="ca-card"><span class="ca-card-label">Google Ads</span>' +
-      '<span class="ca-card-value ca-muted">sin señales</span>' +
-      '<span class="ca-card-meta">para probar: aterriza con <span class="ca-mono">?gclid=TEST123</span> (o wbraid/gbraid/dclid) y comprueba que se crea la cookie de atribución</span></div>';
-  } else {
-    const missUniq = [];
-    clickIds.forEach(function (f) {
-      if (!f.expect || ads.ids[f.expect]) return;
-      if (!missUniq.some(function (x) { return x.param === f.param; })) missUniq.push(f);
-    });
-    missUniq.forEach(function (f) {
-      const expName = (CA_CLICKID_SUFFIXES[f.expect] || {}).label || f.expect;
-      html += '<div class="ca-card ' + (adsDeniedUi ? "ca-card-warn" : "ca-card-err") + '">' +
-        '<span class="ca-card-label">Click ID (' + escapeHtml(f.param) + ')' + (f.gclsrc ? ' · gclsrc=' + escapeHtml(f.gclsrc) : '') + '</span>' +
-        '<span class="ca-card-value ca-mono">' + escapeHtml(caTruncId(f.value)) + '</span>' +
-        '<span class="ca-card-meta">' + (adsDeniedUi
-          ? 'visto en la URL y aún sin cookie <span class="ca-mono">_gcl_' + f.expect + '</span> — el consentimiento publicitario está denegado: es el comportamiento esperado de Consent Mode. Acepta el banner y re-escanea.'
-          : 'visto en la URL pero NO se guardó en <span class="ca-mono">_gcl_' + f.expect + '</span> (' + escapeHtml(expName) + ') — la conversión no se atribuirá. Revisa el Conversion Linker.') +
-        '</span></div>';
-    });
-    sufKeys.forEach(function (suf) {
-      const info = ads.ids[suf];
-      const meta = CA_CLICKID_SUFFIXES[suf] || { label: suf };
-      const seen = clickIds.filter(function (f) { return f.expect === suf; }).map(function (f) { return f.value; });
-      const uniq = seen.filter(function (v, i2, a) { return a.indexOf(v) === i2; });
-      let match = "";
-      if (uniq.length) {
-        match = uniq.indexOf(info.id) !== -1
-          ? (uniq.length > 1 ? " · coincide con un aterrizaje ✓ (" + uniq.length + " distintos en esta sesión)" : " · coincide con la URL ✓")
-          : " · no coincide con ningún click ID visto en este audit ⚠";
-      }
-      const bits = [];
-      if (info.capturedSec) bits.push('capturado <span data-ca-since-ts="' + info.capturedSec + '">' + caRelTime(info.capturedSec, nowSec) + '</span>');
-      if (info.cookie.expirationDate) bits.push("expira en " + formatCookieExpiry(info.cookie.expirationDate));
-      if (info.sgtm) bits.push("server-side");
-      html += '<div class="ca-card' + (match.indexOf("⚠") !== -1 ? " ca-card-warn" : "") + '">' +
-        '<span class="ca-card-label">' + escapeHtml(meta.label) + ' · ' + escapeHtml(info.name) + '</span>' +
-        '<span class="ca-card-value ca-mono" title="' + escapeHtml(info.id) + '">' + escapeHtml(caTruncId(info.id)) + '</span>' +
-        '<span class="ca-card-meta">' + bits.join(" · ") + escapeHtml(match) + '</span></div>';
-    });
-    if (ads.au) {
-      const auBits = [];
-      if (ads.au.createdSec) auBits.push('creado <span data-ca-since-ts="' + ads.au.createdSec + '">' + caRelTime(ads.au.createdSec, nowSec) + '</span>');
-      if (ads.au.cookie.expirationDate) auBits.push("expira en " + formatCookieExpiry(ads.au.cookie.expirationDate));
-      if (ads.au.sgtm) auBits.push("server-side");
-      html += '<div class="ca-card"><span class="ca-card-label">Conversion Linker · ' + escapeHtml(ads.au.name) + '</span>' +
-        '<span class="ca-card-value">activo</span>' +
-        (auBits.length ? '<span class="ca-card-meta">' + auBits.join(" · ") + '</span>' : '') + '</div>';
-    } else if (sufKeys.length || clickIds.length) {
-      html += '<div class="ca-card ca-card-warn"><span class="ca-card-label">Conversion Linker (_gcl_au)</span>' +
-        '<span class="ca-card-value ca-muted">no detectado</span>' +
-        '<span class="ca-card-meta">es la cookie first-party que enlaza el clic con la conversión — revisa el tag Conversion Linker en GTM</span></div>';
-    }
-  }
-  html += '</div>';
-
-  // --- Conversiones (GA4 purchase + objetivos de Google Ads con label) ---
-  html += '<div class="ca-sec-title">Conversiones</div>';
-  var convGroups = caGroupConversions(caConvHits);
-  if (convGroups.length === 0) {
-    html += '<div class="ca-cards"><div class="ca-card"><span class="ca-card-label">Conversiones</span>' +
-      '<span class="ca-card-value ca-muted">aún ninguna</span>' +
-      '<span class="ca-card-meta">completa una compra u objetivo — aquí verás cada conversión con su value, currency, gclid y enhanced conversions</span></div></div>';
-  } else {
-    html += '<div class="ca-conv-list">';
-    convGroups.slice().reverse().forEach(function (h) {
-      var time = new Date(h.ts).toLocaleTimeString("es-ES", { hour12: false });
-      var noValue = !h.value;
-      var fmtVal = caFormatValue(h.value, h.currency);
-      var rawTip = (h.value ? "value=" + h.value + " " : "") + h.url.slice(0, 280);
-      if (h.kind === "ga4") {
-        html += '<div class="ca-conv-row' + (noValue ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
-          '<span class="ca-tl2-time">' + time + '</span>' +
-          '<span class="ca-conv-badge ca-conv-ga4">GA4 ' + escapeHtml(h.en || "purchase") + '</span>' +
-          '<span class="ca-conv-value">' + (fmtVal ? escapeHtml(fmtVal) : "sin value ⚠") + '</span>' +
-          '<div class="ca-conv-l2">' +
-          (h.tid ? '<span class="ca-conv-meta">' + escapeHtml(h.tid) + '</span>' : '') +
-          (h.txid ? '<span class="ca-conv-meta ca-mono" title="transaction_id">' + escapeHtml(h.txid) + '</span>' : '') +
-          '</div>' +
-          '</div>';
-      } else {
-        html += '<div class="ca-conv-row' + (noValue ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
-          '<span class="ca-tl2-time">' + time + '</span>' +
-          '<span class="ca-conv-badge ca-conv-ads">Google Ads</span>' +
-          '<span class="ca-conv-value">' + (fmtVal ? escapeHtml(fmtVal) : "sin value") + '</span>' +
-          '<div class="ca-conv-l2">' +
-          '<span class="ca-conv-meta">' + escapeHtml(h.awId || "AW-?") + '</span>' +
-          '<span class="ca-conv-meta ca-mono" title="conversion label — identifica el objetivo en Google Ads">' + escapeHtml(h.label || "") + '</span>' +
-          '<span class="ca-conv-meta" title="' + (h.hasClickId ? "click ID presente: " + h.clickIdParam : "la conversión no lleva ningún click ID (gclid/wbraid/gbraid/dclid)") + '">' + (h.hasClickId ? (h.clickIdParam || "click ID") + " ✓" : "sin click ID") + '</span>' +
-          (h.transactionId ? '<span class="ca-conv-meta ca-mono" title="transaction_id / oid — usado para deduplicar">' + escapeHtml(h.transactionId) + '</span>' : '') +
-          '<span class="ca-conv-ec' + (h.enhanced ? "" : " ca-conv-ec-off") + '">' + (h.enhanced ? "enhanced ✓" : "sin enhanced") + '</span>' +
-          (h.endpoints > 1 ? '<span class="ca-conv-meta" title="endpoints que recibieron este mismo objetivo">×' + h.endpoints + '</span>' : '') +
-          '</div>' +
-          '</div>';
-      }
-    });
-    html += '</div>';
-  }
-
-  const relevant = (alerts || []).filter(a => a.type === "error" || a.type === "warn");
-  if (relevant.length) {
-    html += '<div class="ca-alerts">';
-    relevant.forEach(function (a) {
-      const cls = a.type === "error" ? "ca-alert-error" : "ca-alert-warn";
-      html += '<div class="ca-alert ' + cls + '"><div class="ca-alert-title">' + escapeHtml(a.title) + '</div><div class="ca-alert-detail">' + escapeHtml(a.detail) + '</div></div>';
-    });
-    html += '</div>';
-  }
-  return html;
-}
 
 // --- Sub-pestaña Cookies: tabla actual + perdidas; problemas como ⚠ con tooltip ---
 function caRenderCookies(initial, cookies, eTLDplus1) {
@@ -5232,7 +4475,7 @@ function caRenderCookies(initial, cookies, eTLDplus1) {
     html += '<div class="ca-ck-row ca-ck-lost" title="Estaba al iniciar el audit y ya no existe">' +
       '<span class="ca-mono">' + escapeHtml(c.name) + '</span>' +
       '<span>' + escapeHtml(c.domain || "") + '</span>' +
-      '<span>—</span>' +
+      '<span></span>' +
       '<span class="ca-ck-flag ca-ck-flag-lost">perdida</span></div>';
   });
   source.forEach(function (c) {
@@ -5281,13 +4524,12 @@ function caTl2Row(e) {
     if (e.adClick) {
       chip = "ad click"; chipCls = "ca-tl2-ok";
       main = (e.fromETLD || "") + " → " + (e.toETLD || "");
-      extra = "aterrizaje de anuncio (" + (e.clickParam || "gclid") + ") — audit re-anclado al destino";
+      extra = "aterrizaje de anuncio (" + (e.clickParam || "gclid") + ")";
       rowCls = " ca-tl2-adclick";
     } else {
-      chip = e.hasLinker ? "x-dom ✓" : "x-dom ✕";
-      chipCls = e.hasLinker ? "ca-tl2-ok" : "ca-tl2-err";
+      chip = "salto"; chipCls = "ca-tl2-nav";
       main = (e.fromETLD || "") + " → " + (e.toETLD || "");
-      if (!e.hasLinker) { extra = "sin _gl — el client_id no viaja"; rowCls = " ca-tl2-critical"; }
+      extra = e.hasLinker ? "con _gl" : "sin _gl";
     }
   } else if (e.type === "cookie") {
     const action = e.removed ? "borrada" : (e.oldValue == null ? "creada" : "cambiada");
@@ -5299,6 +4541,10 @@ function caTl2Row(e) {
       extra = ({ explicit: "borrada por la web", evicted: "desalojada por el navegador", expired: "expirada" })[e.cause] || "";
     }
     tip = (e.oldValue ? truncateValue(e.oldValue) : "∅") + " → " + (e.newValue ? truncateValue(e.newValue) : "∅");
+  } else if (e.type === "hit") {
+    chip = ({ ga4: "GA4", ads: "Ads", meta: "Meta" })[e.plat] || e.plat; chipCls = "ca-tl2-ok";
+    main = e.nombre || "";
+    extra = e.value != null ? rcValor(e.value, e.cu) : "sin importe";
   } else {
     chip = e.type || "?";
   }
@@ -5310,78 +4556,6 @@ function caTl2Row(e) {
     '</div>';
 }
 
-// ---- Help popover content: cookie fundamentals + glossary + how to read the audit ----
-const CA_HELP_CONTENT = `
-  <section>
-    <h4>¿Qué es una cookie?</h4>
-    <p>Un pequeño archivo de texto que el navegador guarda por dominio. Tiene un <strong>nombre</strong>, un <strong>valor</strong> y una serie de <strong>atributos</strong> que deciden cuándo se envía y cuándo se destruye.</p>
-  </section>
-
-  <section>
-    <h4>Atributos clave (y por qué importan para la sesión)</h4>
-    <ul>
-      <li><strong>Domain</strong>: qué hosts reciben la cookie. <code>.marca.com</code> (con punto inicial) la comparte con subdominios; <code>www.marca.com</code> (sin punto) la deja pegada a ese host y <em>la sesión se rompe al saltar de subdominio</em>.</li>
-      <li><strong>SameSite</strong>: controla el envío cross-site.
-        <code>Lax</code> (defecto) sirve en navegación normal;
-        <code>Strict</code> NO envía la cookie si vienes de otro sitio (típica causa de "se pierde la sesión");
-        <code>None</code> la envía siempre pero <em>requiere</em> <code>Secure</code>.</li>
-      <li><strong>Secure</strong>: solo se envía por HTTPS.</li>
-      <li><strong>HttpOnly</strong>: no accesible desde JavaScript (<code>document.cookie</code>).</li>
-      <li><strong>Expires / Max-Age</strong>: cuándo caduca. Sin fecha = cookie de sesión (muere al cerrar el navegador).</li>
-    </ul>
-  </section>
-
-  <section>
-    <h4>Cookies monitorizadas</h4>
-    <dl class="ca-help-dl">
-      <dt><code>_ga</code></dt>
-      <dd>Client ID de GA4. Identifica al usuario. Debe ser estable ~2 años. Si cambia, GA4 cuenta al usuario como nuevo.</dd>
-
-      <dt><code>_ga_&lt;ID&gt;</code></dt>
-      <dd>Cookie de sesión de GA4 (una por propiedad). Contiene <code>session_start</code>, <code>session_count</code> y el último hit. Expira por inactividad a los 30 min por defecto.</dd>
-
-      <dt><code>_gcl_aw</code>, <code>_gcl_dc</code>, <code>_gcl_gb</code>, <code>_gcl_ag</code>, <code>_gcl_gs</code></dt>
-      <dd>Cookies de click ID de Google Ads (90 días, formato <code>GCL.&lt;ts&gt;.&lt;id&gt;</code>). Se crean al aterrizar con <code>?gclid=</code> (→ <code>_aw</code>, o <code>_dc</code> si <code>gclsrc=ds</code>), <code>?dclid=</code> (→ <code>_dc</code>), <code>?wbraid=</code> (→ <code>_gb</code>), <code>?gbraid=</code> (→ <code>_ag</code>) o <code>?gad_source=</code> (→ <code>_gs</code>). El prefijo <code>_gcl</code> es configurable en el Conversion Linker, y con server-side GTM son <code>FPGCLAW</code>/<code>FPGCLDC</code>/… Si no se crean, la conversión no se atribuye — salvo que el consentimiento publicitario esté denegado, donde es el comportamiento esperado.</dd>
-
-      <dt><code>_gcl_au</code></dt>
-      <dd>Conversion Linker de Google Ads. 90 días. Permite atribuir conversiones entre dominios.</dd>
-
-      <dt><code>_fbp</code>, <code>_fbc</code></dt>
-      <dd>Meta Pixel — ID del navegador y del clic. Sin ellas no atribuyes conversiones de Facebook Ads.</dd>
-
-      <dt><code>_ttp</code>, <code>ttclid</code></dt>
-      <dd>TikTok Pixel.</dd>
-
-      <dt><code>FPID</code></dt>
-      <dd>First-Party ID de server-side GTM. Cookie 1st-party inmune a ITP.</dd>
-    </dl>
-  </section>
-
-  <section>
-    <h4>Por qué se rompe una sesión (causas típicas)</h4>
-    <ol>
-      <li><strong>Salto cross-domain sin <code>_gl=</code></strong>: ir de <code>marca.com</code> a otro dominio (checkout, app, etc.) sin el parámetro Google Linker. El cliente se convierte en nuevo usuario.</li>
-      <li><strong><code>SameSite=Strict</code></strong> en <code>_ga</code>/<code>_ga_*</code>. Típico cuando redirige desde un subdominio que cambia el origin.</li>
-      <li><strong>Domain sin punto inicial</strong>. La cookie queda host-only y se pierde al saltar a <code>checkout.marca.com</code>.</li>
-      <li><strong>Inactividad &gt;30 min</strong>: GA4 abre nueva sesión automáticamente.</li>
-      <li><strong>Script que hace <code>document.cookie=...;expires=0</code></strong>: muchos "clear all cookies on logout" barren más de la cuenta.</li>
-      <li><strong>CMP que revoca consentimiento</strong>: al denegar, GA4 borra o restringe las cookies.</li>
-    </ol>
-  </section>
-
-  <section>
-    <h4>Cómo leer el Timeline</h4>
-    <ul>
-      <li><strong>creada</strong>: es la primera vez que se ve la cookie.</li>
-      <li><strong>actualizada</strong>: cambió su valor de forma relevante (<em>session_start</em> o <em>session_count</em> en GA4).</li>
-      <li><strong>eliminada</strong>: desapareció. Mira la causa:
-        <code>explicit</code> = la web la borró;
-        <code>evicted</code> = el navegador la desalojó (exceso de cookies);
-        <code>expired</code> = llegó a su fecha de caducidad.</li>
-      <li><strong>Salto cross-domain SIN linker</strong>: alerta en rojo — el client_id no viajó al otro dominio.</li>
-    </ul>
-  </section>
-`;
 
 // ---- Helper: format cookie expiry as human-readable duration ----
 function formatCookieExpiry(expirationDate) {
@@ -5403,73 +4577,430 @@ function truncateValue(val) {
   return val.length > 40 ? val.substring(0, 37) + '...' : val;
 }
 
-// ---- Listen for push updates from background ----
-chrome.runtime.onMessage.addListener((msg) => {
-  if (!caAuditActive) return;
-  if (msg.type === "audit-navigation") {
-    caManualCheck();
-  } else if (msg.type === "audit-timeline-event") {
-    if (!msg.event) return;
-    caTimelineEvents.push(msg.event);
-    if (msg.event.ts > caLastTimelineTs) caLastTimelineTs = msg.event.ts;
-    caRenderAll(caInitialSnapshot, caTimelineEvents, caCurrentSnapshot);
-    // Refresh the GA4 panel when a _ga* cookie event arrives so the
-    // "client_id / session" view stays in sync with reality.
-    const e = msg.event;
-    if (e.type === "cookie" && (e.name === "_ga" || /^_ga_/.test(e.name))) {
-      caManualCheck();
-    }
+
+// ---------- Textos del informe ----------
+
+const RC_PLAT = { ga4: "GA4", ads: "Google Ads", meta: "Meta", sesion: "Sesión", salto: "Salida", vuelta: "Vuelta" };
+const RC_NIVEL = { ok: "Bien", warn: "Revisa", mej: "Mejorable", err: "Fallo", info: "Info", wait: "Esperando" };
+const RC_GRUPO_NOMBRE = { ga4: "GA4", ads: "Google Ads", meta: "Meta" };
+
+function rcC(v) { return "<code>" + escapeHtml(String(v == null ? "" : v)) + "</code>"; }
+function rcE(v) { return escapeHtml(String(v == null ? "" : v)); }
+
+function rcValor(v, cu) {
+  if (v == null || v === "") return "sin importe";
+  const n = Number(v);
+  const txt = isNaN(n) ? String(v) : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return txt + (cu ? " " + cu : "");
+}
+
+function rcLista(nombres) {
+  const l = nombres.map((g) => RC_GRUPO_NOMBRE[g] || g);
+  if (l.length < 2) return l.join("");
+  return l.slice(0, -1).join(", ") + " y " + l[l.length - 1];
+}
+
+const RC_TEXTOS = {
+  // 1. Aterrizaje
+  "ga-sin-consent": () => "analytics_storage denegado. GA4 manda pings sin cookies y no puede seguir al usuario",
+  "ga-cid": (p) => "client_id " + rcC(p.cid) + (p.tid ? " en " + rcE(p.tid) : ""),
+  "ga-no-visto": () => "No llega ningún hit de GA4 a esta web",
+  "clic-perdido": (p) => "La URL de prueba perdió el " + rcC(p.param) + " al cargar. Una redirección lo quita y el clic no se atribuye",
+  "ads-sin-clic": () => "No has entrado con gclid, así que no hay clic que seguir",
+  "ads-guardado": (p) => "clic guardado en " + rcC(p.cookie) + (p.sgtm ? " (desde servidor)" : ""),
+  "comprobando": () => "Comprobando la cookie del clic...",
+  "ads-sin-consent": (p) => "ad_storage denegado, así que no se crea " + rcC(p.cookie) + ". Es lo esperado sin consentimiento",
+  "ads-otro-clic": (p) => rcC(p.cookie) + " guarda otro clic, no el " + rcE(p.param) + " con el que has entrado",
+  "ads-no-guardado": (p) => "Entraste con " + rcE(p.param) + " pero no se creó " + rcC(p.cookie) + ". Falta el Conversion Linker o no se dispara en esta página",
+  "meta-sin-clic": () => "No has entrado con fbclid, así que no hay clic que seguir",
+  "meta-guardado": () => "clic guardado en " + rcC("_fbc"),
+  "meta-otro-clic": () => rcC("_fbc") + " guarda otro clic, no el fbclid con el que has entrado",
+  "meta-sin-pixel": () => "Entraste con fbclid pero no hay píxel de Meta en la página",
+  "meta-no-guardado": () => "Entraste con fbclid pero el píxel no creó " + rcC("_fbc"),
+  // 2. Navegación
+  "ses-sin-consent": () => "Sin consentimiento de analítica no hay sesión que comprobar",
+  "ses-pocos-datos": () => "Pasa a otra página para comprobarla",
+  "ses-cid-cambia": (p) => "El client_id cambió a mitad del recorrido (" + rcC(p.antes) + " a " + rcC(p.ahora) + "). GA4 lo cuenta como otro usuario",
+  "ses-caduca": (p) => "Sesión nueva tras " + rcE(p.min) + " min sin actividad. Es normal",
+  "ses-anuncio": () => "Sesión nueva al volver a entrar desde un anuncio",
+  "ses-reinicio-tiempo": (p) => "La sesión se reinició tras " + rcE(p.min) + " min. Es normal si acortaste el tiempo de sesión de GA4; si no, algo borra la cookie " + rcC("_ga_"),
+  "ses-reinicio": () => "La sesión se reinició sin motivo. Algo borra o reescribe la cookie " + rcC("_ga_"),
+  "ses-estable": () => "Mismo client_id y misma sesión de principio a fin",
+  "vuelta-sin-hits": (p) => "Vuelves desde " + rcC(p.de) + " pero no llega ningún hit de GA4",
+  "vuelta-ignorada": (p) => "Vuelves desde " + rcC(p.de) + " y GA4 no la cuenta como referencia",
+  "vuelta-referencia": (p) => "Vuelves desde " + rcC(p.de) + ". Si no está en referencias no deseadas de GA4, la venta se atribuye a esa web",
+  "vuelta-limpia": (p) => "Vuelves desde " + rcC(p.de) + " sin romper la atribución",
+  "salto-sin-ga": (p) => "a " + rcC(p.a) + ", sin GA4. No afecta",
+  "comprobando-salto": (p) => "a " + rcC(p.a) + ". Mirando si tiene GA4...",
+  "salto-otra-prop": (p) => "a " + rcC(p.a) + ", con otra propiedad (" + rcE(p.tid) + "). No comparten usuario",
+  "salto-sin-consent": (p) => "a " + rcC(p.a) + ". No se puede comparar el client_id",
+  "salto-ok": (p) => "a " + rcC(p.a) + " con el mismo client_id",
+  "salto-gl-ignorado": (p) => "a " + rcC(p.a) + " con " + rcC("_gl") + ", pero allí GA4 crea otro client_id. Añade los dos dominios en Configurar dominios de GA4",
+  "salto-sin-gl": (p) => "a " + rcC(p.a) + " sin " + rcC("_gl") + ". Allí GA4 crea otro usuario. Añade los dos dominios en Configurar dominios de GA4",
+  // 3. Compra
+  "esperando-compra": () => "Esperando la compra",
+  "ga-sin-compra": () => "No se ha enviado ningún purchase",
+  "ga-compra": (p) => (p.varias ? rcE(p.tid) + ", " : "") + "purchase " + rcE(rcValor(p.value, p.cu)) +
+    (p.txid ? ", transaction_id " + rcC(p.txid) : "") + (p.mismoCid ? ", mismo client_id" : ""),
+  "ga-compra-sin-valor": () => "Sin value. La venta llega sin importe",
+  "ga-compra-sin-moneda": () => "Sin currency. GA4 descarta el importe",
+  "ga-compra-sin-txid": () => "Sin transaction_id. GA4 no puede quitar duplicados",
+  "ga-compra-otro-cid": () => "Con otro client_id que al entrar. La venta no se une al anuncio",
+  "compra-repetida": (p) => "Enviada " + rcE(p.n) + " veces",
+  "ads-sin-conversion": () => "No se ha visto la conversión. Si la mandas desde servidor o la importas de GA4, es normal",
+  "ads-sin-conversion-ni-clic": () => "No se ha visto ninguna conversión de Google Ads",
+  "ads-conv": (p) => "conversión " + rcE(rcValor(p.value, p.cu)) + (p.clic ? " con " + rcE(p.clic) : ""),
+  "ads-conv-sin-valor": () => "Sin value. La conversión llega sin importe",
+  "ads-conv-sin-moneda": () => "Sin currency_code. Se usa la moneda de la cuenta",
+  "ads-conv-sin-clic": () => "No lleva el clic. Google Ads no puede atribuirla",
+  "ads-conv-sin-clic-consent": () => "Sin clic porque ad_storage está denegado",
+  "ads-conv-sin-oid": () => "Sin transaction_id. Puede contarse dos veces",
+  "ads-conv-sin-em": () => "Sin conversiones mejoradas",
+  "meta-sin-compra": () => "No se ha visto el Purchase. Si lo mandas por CAPI, es normal",
+  "meta-compra": (p) => "Purchase " + rcE(rcValor(p.value, p.cu)) + (p.fbc ? " con fbc" : ""),
+  "meta-compra-sin-valor": () => "Sin value. La compra llega sin importe",
+  "meta-compra-sin-moneda": () => "Sin currency. Meta descarta el importe",
+  "meta-compra-sin-fbc": () => "Sin fbc. Meta no la une al clic",
+  "meta-compra-sin-eid": () => "Sin eventID. Si también la mandas por CAPI se cuenta dos veces",
+};
+
+function rcTexto(code, p) {
+  const f = RC_TEXTOS[code];
+  return f ? f(p || {}) : rcE(code);
+}
+
+// El motivo principal de una fila: su primera nota si la tiene (las notas van
+// ordenadas de peor a mejor), si no su texto
+function rcMotivo(fila) {
+  if (!fila) return "";
+  const n = fila.notas && fila.notas[0];
+  return (RC_PLAT[fila.plat] || fila.plat) + ". " + (n ? rcTexto(n.code, n.p) : rcTexto(fila.code, fila.p));
+}
+
+function rcVeredicto(v, activo) {
+  const p = v.p || {};
+  let titulo = "", texto = "";
+  if (v.code === "v-fallo") {
+    const bien = (p.bien || []).filter((g) => p.fallan.indexOf(g) === -1 && p.revisar.indexOf(g) === -1);
+    titulo = (bien.length ? rcLista(bien) + " bien, " : "") + rcLista(p.fallan) + (p.fallan.length > 1 ? " con fallos" : " con un fallo");
+    texto = rcMotivo(v.fila);
+  } else if (v.code === "v-revisa") {
+    titulo = "Revisa " + rcLista(p.revisar);
+    texto = rcMotivo(v.fila);
+  } else if (v.code === "v-grabando") {
+    titulo = "Grabando";
+    texto = "Haz la compra y vuelve a abrir esta ventana en la página de gracias.";
+  } else if (v.code === "v-sin-compra") {
+    titulo = "Recorrido sin compra";
+    texto = "No se ha visto ninguna compra. Repítelo hasta la página de gracias.";
+  } else {
+    titulo = "Todo bien en " + rcLista(p.bien || []);
+    texto = p.mejorable ? "Hay detalles mejorables abajo." : "Cada plataforma recibe lo necesario para atribuir la venta.";
   }
+  if (v.code === "v-grabando" && !activo) titulo = "Sin datos";
+  const cls = { err: "rc-v-err", warn: "rc-v-warn" }[v.nivel] || (v.code === "v-ok" ? "rc-v-ok" : "rc-v-mut");
+  return '<div class="rc-veredicto ' + cls + '"><strong>' + rcE(titulo) + "</strong>" + (texto ? "<span>" + texto + "</span>" : "") + "</div>";
+}
+
+function rcSubtitulo(t) {
+  if (t.id === "aterrizaje") {
+    const ps = t.p.params || [];
+    return ps.length ? rcLista(ps) + " en la URL" : "sin parámetros de anuncio";
+  }
+  if (t.id === "navegacion") {
+    const pg = t.p.paginas, d = t.p.dominios;
+    return pg + (pg === 1 ? " página" : " páginas") + (d > 1 ? ", " + d + " dominios" : "");
+  }
+  if (!t.p.ts) return "sin compra todavía";
+  let ruta = "";
+  try { ruta = new URL(t.p.url).pathname; } catch (e) {}
+  const hora = new Date(t.p.ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return (ruta && ruta !== "/" ? ruta + ", " : "") + hora;
+}
+
+const RC_TRAMO = { aterrizaje: "1. Aterrizaje", navegacion: "2. Navegación", compra: "3. Compra" };
+
+function rcFilaHtml(f, activo) {
+  let desc = rcTexto(f.code, f.p);
+  if (f.notas && f.notas.length) {
+    desc += '<ul class="rc-notas">' + f.notas.map((n) => "<li>" + rcTexto(n.code, n.p) + "</li>").join("") + "</ul>";
+  }
+  if (activo && (f.code === "ads-sin-clic" || f.code === "meta-sin-clic")) {
+    const param = f.code === "ads-sin-clic" ? "gclid" : "fbclid";
+    desc += '<button type="button" class="rc-mini" data-rc-prueba="' + param + '">Entrar con ' + param + " de prueba</button>";
+  }
+  return '<div class="rc-fila">' +
+    '<span class="rc-plat">' + rcE(RC_PLAT[f.plat] || f.plat) + "</span>" +
+    '<span class="rc-desc">' + desc + "</span>" +
+    '<span class="rc-nivel rc-n-' + f.nivel + '">' + RC_NIVEL[f.nivel] + "</span></div>";
+}
+
+function rcInformeHtml(r) {
+  const activo = !!(r.info && r.info.activo);
+  let html = rcVeredicto(r.veredicto, activo);
+  for (const t of r.tramos) {
+    if (!t.filas.length) continue;
+    html += '<div class="rc-tramo"><div class="rc-tramo-cab">' + RC_TRAMO[t.id] +
+      " <small>" + rcE(rcSubtitulo(t)) + "</small></div>" +
+      t.filas.map((f) => rcFilaHtml(f, activo)).join("") + "</div>";
+  }
+  return html;
+}
+
+// ---------- Estado y acciones ----------
+
+function rcMostrarAviso(texto) {
+  if (!texto) { rcAviso.classList.add("hidden"); rcAviso.textContent = ""; return; }
+  rcAviso.textContent = texto;
+  rcAviso.classList.remove("hidden");
+}
+
+function rcPintar(state, report) {
+  if (!state) {
+    rcActivo = false;
+    rcPararPoll();
+    rcInicio.classList.remove("hidden");
+    rcGrabando.classList.add("hidden");
+    return;
+  }
+  rcActivo = !!state.active;
+  rcInicio.classList.add("hidden");
+  rcGrabando.classList.remove("hidden");
+  rcMostrarAviso("");
+
+  const fin = state.endTime || Date.now();
+  const min = Math.max(0, Math.round((fin - state.startTime) / 60000));
+  const paginas = (report && report.info && report.info.paginas) || 1;
+  const dur = (min < 1 ? "menos de 1 min" : min + " min") + ", " + paginas + (paginas === 1 ? " página" : " páginas");
+  rcRecTexto.innerHTML = (rcActivo ? "Grabando en " : "Recorrido en ") + rcE(state.startHostname) +
+    " <em>" + (rcActivo ? "" : "terminado, ") + rcE(dur) + "</em>";
+  rcPunto.classList.toggle("rc-punto-off", !rcActivo);
+  rcTerminarBtn.classList.toggle("hidden", !rcActivo);
+  rcNuevoBtn.classList.toggle("hidden", rcActivo);
+
+  try {
+    rcInforme.innerHTML = report ? rcInformeHtml(report) : "";
+  } catch (e) {
+    console.error("[Copilot] Error al pintar el recorrido:", e);
+    rcInforme.innerHTML = '<div class="dl-empty">No se pudo pintar el informe: ' + rcE(e.message) + "</div>";
+  }
+
+  caInitialSnapshot = state.snapshot;
+  caCurrentSnapshot = state.current || state.snapshot;
+  caTimelineEvents = state.timeline || [];
+  caETLDplus1 = state.eTLDplus1 || caGetETLDplus1(state.startHostname);
+  caRenderDetalle();
+
+  if (rcActivo) rcEmpezarPoll(); else rcPararPoll();
+}
+
+// Al entrar en la herramienta (navigateTo) y en cada refresco
+async function caLoadState() {
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  chrome.runtime.sendMessage({ type: "audit-get-state", tabId }, (resp) => {
+    if (chrome.runtime.lastError) return;
+    rcPintar(resp && resp.state, resp && resp.report);
+  });
+}
+
+// Foto nueva de cookies además del informe (más cara, cada 15 s)
+async function rcComprobar() {
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  chrome.runtime.sendMessage({ type: "audit-check", tabId }, (resp) => {
+    if (chrome.runtime.lastError || !resp || !resp.ok) return;
+    rcPintar(resp.state, resp.report);
+  });
+}
+
+// Un solo diálogo con todo lo necesario. Tiene que ser lo primero del clic:
+// tras un await Chrome ya no lo considera gesto del usuario.
+async function rcPedirPermisos() {
+  const pedir = { permissions: ["cookies", "webRequest"], origins: HOST_ORIGINS };
+  try { if (await chrome.permissions.request(pedir)) return true; } catch (e) {}
+  try { return await chrome.permissions.contains(pedir); } catch (e) { return false; }
+}
+
+async function caStartAudit(prueba) {
+  const permisos = await rcPedirPermisos();
+  if (!permisos) {
+    rcMostrarAviso("Sin permiso para leer cookies y peticiones no se puede grabar el recorrido.");
+    return;
+  }
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  rcEmpezarBtn.disabled = true;
+  chrome.runtime.sendMessage({ type: "audit-start", tabId, prueba: typeof prueba === "string" ? prueba : null }, (resp) => {
+    rcEmpezarBtn.disabled = false;
+    if (chrome.runtime.lastError || !resp || !resp.ok) {
+      rcMostrarAviso("No se pudo empezar. Abre la web que quieres probar y vuelve a intentarlo.");
+      return;
+    }
+    caLoadState();
+  });
+}
+
+async function rcEntrarConPrueba(param) {
+  if (!rcActivo) return caStartAudit(param);
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  chrome.runtime.sendMessage({ type: "audit-prueba", tabId, param }, () => {
+    if (chrome.runtime.lastError) return;
+    setTimeout(caLoadState, 500);
+  });
+}
+
+async function caStopAudit() {
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  chrome.runtime.sendMessage({ type: "audit-stop", tabId }, () => {
+    if (chrome.runtime.lastError) return;
+    caLoadState();
+  });
+}
+
+async function rcNuevo() {
+  const tabId = await getActiveTabId();
+  if (!tabId) return;
+  chrome.runtime.sendMessage({ type: "audit-reset", tabId }, () => {
+    if (chrome.runtime.lastError) return;
+    caLoadState();
+  });
+}
+
+function rcVisible() {
+  const tab = document.getElementById("tabCrossDomain");
+  return !!(tab && !tab.classList.contains("hidden"));
+}
+
+function rcEmpezarPoll() {
+  if (rcPollTimer) return;
+  rcPollVueltas = 0;
+  rcPollTimer = setInterval(() => {
+    if (!rcVisible() || !rcActivo) return;
+    rcPollVueltas++;
+    if (rcPollVueltas % 5 === 0) rcComprobar(); else caLoadState();
+  }, 3000);
+}
+
+function rcPararPoll() {
+  if (rcPollTimer) { clearInterval(rcPollTimer); rcPollTimer = null; }
+}
+
+// Cookies y cronología, plegado bajo el informe
+function caRenderDetalle() {
+  if (!caInitialSnapshot) { caResults.innerHTML = ""; return; }
+  const prevScroll = (caResults.querySelector(".ca-tl2-body") || {}).scrollTop || 0;
+  const cookies = (caCurrentSnapshot && caCurrentSnapshot.cookies) || caInitialSnapshot.cookies || [];
+  const tl = caTimelineEvents.filter((e) => !(e.type === "cookie" && e.name && /^_ga_/.test(e.name) && !e.removed && e.oldValue));
+  const tabs = [["cookies", "Cookies"], ["timeline", "Cronología (" + tl.length + ")"]];
+  let html = '<div class="cm-tabs">' + tabs.map((t) =>
+    '<button type="button" class="cm-tab' + (caActiveSubTab === t[0] ? " is-active" : "") + '" data-catab="' + t[0] + '">' + t[1] + "</button>"
+  ).join("") + "</div>";
+  html += caActiveSubTab === "cookies"
+    ? caRenderCookies(caInitialSnapshot, cookies, caETLDplus1)
+    : caRenderTimeline2(tl);
+  caResults.innerHTML = html;
+  const tb = caResults.querySelector(".ca-tl2-body");
+  if (tb && prevScroll) tb.scrollTop = prevScroll;
+}
+
+// El background avisa de cada evento; se agrupan para no repintar a cada cookie
+chrome.runtime.onMessage.addListener((msg) => {
+  if (!rcActivo || !rcVisible()) return;
+  if (msg.type !== "audit-navigation" && msg.type !== "audit-timeline-event") return;
+  if (rcRefrescoPendiente) return;
+  rcRefrescoPendiente = setTimeout(() => { rcRefrescoPendiente = null; caLoadState(); }, 400);
 });
 
-// ---- Event listeners ----
-caStartBtn.addEventListener("click", caStartAudit);
-caStopBtn.addEventListener("click", caStopAudit);
-caCheckBtn.addEventListener("click", caManualCheck);
-caClearBtn.addEventListener("click", caClearAudit);
+rcEmpezarBtn.addEventListener("click", () => caStartAudit());
+rcGclidBtn.addEventListener("click", () => rcEntrarConPrueba("gclid"));
+rcFbclidBtn.addEventListener("click", () => rcEntrarConPrueba("fbclid"));
+rcTerminarBtn.addEventListener("click", caStopAudit);
+rcNuevoBtn.addEventListener("click", rcNuevo);
 
-// Sub-pestañas del audit (delegado: el contenido se re-renderiza entero)
+rcInforme.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rc-prueba]");
+  if (b) rcEntrarConPrueba(b.dataset.rcPrueba);
+});
+
 caResults.addEventListener("click", (e) => {
-  const toggle = e.target.closest("[data-catoggle]");
-  if (toggle) {
+  if (e.target.closest("[data-catoggle]")) {
     caShowAllCookies = !caShowAllCookies;
-    caRenderAll(caInitialSnapshot, caTimelineEvents, caCurrentSnapshot);
+    caRenderDetalle();
     return;
   }
   const btn = e.target.closest("[data-catab]");
   if (!btn) return;
   caActiveSubTab = btn.dataset.catab;
-  caRenderAll(caInitialSnapshot, caTimelineEvents, caCurrentSnapshot);
+  caRenderDetalle();
 });
 
-// Help popover (educational glossary about cookies and the audit)
+// ---------- Ayuda ----------
+const CA_HELP_CONTENT = `
+  <section>
+    <h4>Qué comprueba</h4>
+    <p>Que lo que hace falta para atribuir una venta llega del anuncio a la compra, en el mismo navegador.</p>
+    <ul>
+      <li><strong>Aterrizaje</strong>. Si entras con <code>gclid</code> o <code>fbclid</code>, que se guarde en su cookie (<code>_gcl_aw</code>, <code>_fbc</code>) y que ninguna redirección lo pierda.</li>
+      <li><strong>Navegación</strong>. Que GA4 mantenga el mismo client_id y la misma sesión, que los saltos a otros dominios tuyos lleven <code>_gl</code> y que la vuelta desde la pasarela de pago no se lleve la venta.</li>
+      <li><strong>Compra</strong>. Que el purchase de GA4, la conversión de Google Ads y el Purchase de Meta lleven importe, moneda, ID de transacción y el clic.</li>
+    </ul>
+  </section>
+  <section>
+    <h4>Cómo usarlo</h4>
+    <ol>
+      <li>Abre la web y pulsa <strong>Entrar con gclid de prueba</strong> (o con fbclid). Recarga la página como si vinieras de un anuncio.</li>
+      <li>Navega y compra como un cliente. Puedes cerrar esta ventana: sigue grabando, también en la pasarela.</li>
+      <li>En la página de gracias, vuelve a abrirla y mira el informe.</li>
+    </ol>
+  </section>
+  <section>
+    <h4>Qué significa cada estado</h4>
+    <dl class="ca-help-dl">
+      <dt>Fallo</dt><dd>La venta no se atribuye o llega sin importe.</dd>
+      <dt>Revisa</dt><dd>Puede estar bien según tu configuración, pero merece un vistazo.</dd>
+      <dt>Mejorable</dt><dd>Funciona, pero falta algo que mejora la medición (conversiones mejoradas, transaction_id).</dd>
+      <dt>Info</dt><dd>No afecta o es lo esperado (sin consentimiento, pasarela sin GA4).</dd>
+    </dl>
+  </section>
+  <section>
+    <h4>Límites</h4>
+    <ul>
+      <li>Solo ve lo que envía el navegador. Lo que mandes desde servidor (CAPI, sGTM, importación de GA4 a Google Ads) no aparece.</li>
+      <li>Con el consentimiento denegado no hay cookies que seguir. Acepta el banner para probar el recorrido completo.</li>
+    </ul>
+  </section>
+  <section>
+    <h4>Cookies que sigue</h4>
+    <dl class="ca-help-dl">
+      <dt><code>_ga</code>, <code>_ga_&lt;ID&gt;</code></dt>
+      <dd>Usuario y sesión de GA4. Si cambian a mitad del recorrido, GA4 lo cuenta como otro usuario u otra sesión.</dd>
+      <dt><code>_gcl_aw</code>, <code>_gcl_dc</code>, <code>_gcl_gb</code>, <code>_gcl_ag</code></dt>
+      <dd>Clic de Google Ads (<code>gclid</code>, <code>dclid</code>, <code>wbraid</code>, <code>gbraid</code>). El prefijo se puede cambiar en el Conversion Linker y con GTM de servidor son <code>FPGCLAW</code> y similares.</dd>
+      <dt><code>_fbc</code>, <code>_fbp</code></dt>
+      <dd>Clic y navegador para Meta.</dd>
+    </dl>
+  </section>
+`;
+
 (function initCookieAuditHelp() {
-  const btn = document.getElementById("caHelpBtn");
   const popover = document.getElementById("caHelpPopover");
   const body = document.getElementById("caHelpBody");
   const closeBtn = document.getElementById("caHelpClose");
-  if (!btn || !popover || !body) return;
-
-  let rendered = false;
-  const render = () => {
-    if (rendered) return;
-    body.innerHTML = CA_HELP_CONTENT;
-    rendered = true;
-  };
-  const open = () => {
-    render();
-    popover.classList.remove("hidden");
-  };
+  const btns = Array.from(document.querySelectorAll("[data-rc-ayuda]"));
+  if (!popover || !body || !btns.length) return;
   const close = () => popover.classList.add("hidden");
-
-  btn.addEventListener("click", (e) => {
+  btns.forEach((btn) => btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    popover.classList.contains("hidden") ? open() : close();
-  });
+    if (!body.innerHTML) body.innerHTML = CA_HELP_CONTENT;
+    popover.classList.toggle("hidden");
+  }));
   if (closeBtn) closeBtn.addEventListener("click", close);
   document.addEventListener("click", (e) => {
     if (popover.classList.contains("hidden")) return;
-    if (popover.contains(e.target) || btn.contains(e.target)) return;
+    if (popover.contains(e.target) || btns.some((b) => b.contains(e.target))) return;
     close();
   });
   document.addEventListener("keydown", (e) => {

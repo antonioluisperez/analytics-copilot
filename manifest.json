@@ -12,7 +12,8 @@
     "declarativeNetRequest"
   ],
   "optional_permissions": [
-    "cookies"
+    "cookies",
+    "webRequest"
   ],
   "optional_host_permissions": [
     "http://*/*",

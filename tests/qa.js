@@ -28,7 +28,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Copia de la extensión con permisos concedidos ----------
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-ext-'));
-for (const f of ['manifest.json', 'background.js', 'ui', 'content', 'icons']) {
+for (const f of ['manifest.json', 'background.js', 'recorrido.js', 'ui', 'content', 'icons']) {
     fs.cpSync(path.join(RAIZ, f), path.join(ext, f), { recursive: true });
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
@@ -64,6 +64,8 @@ chrome.stdio[4].on('data', (d) => {
         const m = JSON.parse(buf.slice(0, i));
         buf = buf.slice(i + 1);
         if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); continue; }
+        // Google Ads y Meta no salen a internet: se contestan aquí con un 204
+        if (m.method === 'Fetch.requestPaused') { cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 204 }, m.sessionId); continue; }
         if (m.method === 'Runtime.exceptionThrown') errores.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split('\n')[0]);
         if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errores.push(m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
         if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && m.params.entry.source !== 'network') errores.push(m.params.entry.text.slice(0, 200));
@@ -101,6 +103,26 @@ async function foto(nombre) {
     fs.writeFileSync(path.join(SALIDA, nombre + '.png'), Buffer.from(r.result.data, 'base64'));
 }
 const pestanaAuditada = `(async () => Number(Object.keys((await chrome.storage.session.get('auditTabs')).auditTabs || {})[0]))()`;
+
+// Recorrido de compra: empieza a grabar en la tienda falsa y lee el informe
+async function grabarEn(url) {
+    await navegar(url);
+    await ev("navigateTo('crossdomain'); caStartAudit(); 1"); await espera(2000);
+}
+async function informe() {
+    return ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+        return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-check', tabId: id }, x => r(x && x.report))); })()`);
+}
+// "aterrizaje.ads" -> "ok ads-guardado"
+function filas(r) {
+    const o = {};
+    for (const t of r.tramos) for (const f of t.filas) o[t.id + '.' + f.plat] = f.nivel + ' ' + f.code + (f.notas.length ? ' [' + f.notas.map((n) => n.code).join(',') + ']' : '');
+    return o;
+}
+function comparar(o, esperado) {
+    const mal = Object.keys(esperado).filter((k) => !(o[k] || '').startsWith(esperado[k]));
+    return mal.length ? mal.map((k) => `${k}: "${o[k] || 'no está'}" en vez de "${esperado[k]}"`).join('; ') : null;
+}
 
 // ---------- Casos: cada uno devuelve null si pasa o el motivo si falla ----------
 const CASOS = [
@@ -160,7 +182,40 @@ const CASOS = [
         if (!gtmAqui) return 'no inyecta el GTM en su dominio';
         return gtmFuera ? 'inyecta el GTM en otra web' : null;
     }],
-    ['Cookie Audit registra el salto cross-domain aunque Chrome duerma el worker', async () => {
+    ['Recorrido de compra: del anuncio a la compra pasando por la pasarela', async () => {
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?gclid=QAgclid1&fbclid=QAfbclid1');
+        await navegar(WEB + 'tienda.html?paso=carrito');
+        await navegar(OTRA_WEB + 'pasarela.html');
+        await cdp('Page.navigate', { url: WEB + 'tienda.html?paso=gracias', referrer: OTRA_WEB + 'pasarela.html' }, web);
+        await espera(3000);
+        const r = await informe();
+        await ev("navigateTo('crossdomain'); 1"); await espera(800); await foto('recorrido');
+        if (!r) return 'sin informe';
+        return comparar(filas(r), {
+            'aterrizaje.ga4': 'ok ga-cid', 'aterrizaje.ads': 'ok ads-guardado', 'aterrizaje.meta': 'ok meta-guardado',
+            'navegacion.sesion': 'ok ses-estable', 'navegacion.salto': 'info salto-sin-ga', 'navegacion.vuelta': 'warn vuelta-referencia',
+            'compra.ga4': 'ok ga-compra', 'compra.ads': 'mej ads-conv [ads-conv-sin-em]', 'compra.meta': 'warn meta-compra [meta-compra-sin-eid]',
+        }) || (r.veredicto.code !== 'v-revisa' ? 'veredicto ' + r.veredicto.code : null);
+    }],
+    ['Recorrido de compra: sesión reiniciada y salto a otro dominio con GA4 sin _gl', async () => {
+        await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?paso=carrito');
+        await navegar(WEB + 'tienda.html?sid=1700000001');
+        await navegar(WEB + 'tienda.html?gclid=QAgclid2&sid=1700000002');
+        await navegar(OTRA_WEB + 'tienda.html');
+        const r = await informe();
+        await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+        if (!r) return 'sin informe';
+        return comparar(filas(r), {
+            'navegacion.sesion': 'err ses-reinicio [ses-anuncio]', 'navegacion.salto': 'err salto-sin-gl',
+        }) || (r.veredicto.code !== 'v-fallo' ? 'veredicto ' + r.veredicto.code : null);
+    }],
+    ['El recorrido registra el salto cross-domain aunque Chrome duerma el worker', async () => {
+        await navegar(WEB);
         await ev("navigateTo('crossdomain'); caStartAudit(); 1"); await espera(2500);
         await cdp('Target.closeTarget', { targetId: popT }); await espera(1500);
         const workers = (await cdp('Target.getTargets')).result.targetInfos.filter((t) => t.type === 'service_worker' && t.url.includes(extId));
@@ -170,7 +225,7 @@ const CASOS = [
         await abrirPopup();
         const tl = await ev(`(async () => { const id = await ${pestanaAuditada};
             return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-get-timeline', tabId: id, since: 0 }, x => r(x && x.ok ? x.items.map(e => e.type) : [x && x.error]))); })()`);
-        await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('cookie-audit');
+        await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('recorrido-worker');
         return tl.includes('xdomain') ? null : 'timeline: ' + tl.join(', ');
     }],
 ];
@@ -184,6 +239,7 @@ const CASOS = [
     web = (await cdp('Target.attachToTarget', { targetId: webT, flatten: true })).result.sessionId;
     await cdp('Page.enable', {}, web);
     await cdp('Runtime.enable', {}, web);
+    await cdp('Fetch.enable', { patterns: [{ urlPattern: '*googleadservices.com*' }, { urlPattern: '*facebook.com/tr*' }] }, web);
     await espera(3500);
     await abrirPopup();
     await foto('inicio');
