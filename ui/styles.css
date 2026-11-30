@@ -3787,12 +3787,12 @@ body.shot-page {
    ============================================= */
 #tabConsent {
   --cmv-ink: #1C1B19;
-  --cmv-si: #4F6B45;
-  --cmv-si-bg: #EAF0E4;
-  --cmv-no: #A3472F;
-  --cmv-no-bg: #F7E6DF;
-  --cmv-oc: #8A6414;
-  --cmv-oc-bg: #F7EDD6;
+  --cmv-si: var(--success);
+  --cmv-si-bg: var(--success-bg);
+  --cmv-no: var(--error);
+  --cmv-no-bg: var(--error-bg);
+  --cmv-oc: hsl(35, 90%, 32%);
+  --cmv-oc-bg: hsl(45, 95%, 92%);
   font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 #tabConsent button, #tabConsent input { font-family: inherit; }
