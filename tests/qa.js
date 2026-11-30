@@ -425,9 +425,10 @@ const CASOS = [
         try {
             await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
                 return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
-            for (const k of ['tags', 'timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
+            for (const k of ['timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
                 await ev(`navigateTo('${k}'); 1`); await espera(700);
             }
+            await navegar(WEB); await ev("navigateTo('tags'); runTagScan()"); await espera(1000);
             await grabarEn(WEB + 'tienda.html');
             await navegar(WEB + 'tienda.html?gclid=QAgclid3&fbclid=QAfbclid3');
             await navegar(OTRA_WEB + 'tienda.html');
@@ -436,7 +437,7 @@ const CASOS = [
             await foto('ingles-recorrido');
             const r = await ev(`(() => {
                 const sospechosos = [];
-                const ES = /[áéíóúñ¿¡]|\b(de|la|el|los|las|que|con|sin|para|una|del|esta|este|hay|tu|tus|en|por|y|al|su|sus|desde|hasta|inicio|ver|abrir|cerrar|grabando|copiar|borrar|limpiar|guardar|ajustes|idioma)\b/i;
+                const ES = /[áéíóúñ¿¡]|\\b(de|la|el|los|las|que|con|sin|para|una|del|esta|este|hay|tu|tus|en|por|y|al|su|sus|desde|hasta|inicio|ver|abrir|cerrar|grabando|copiar|borrar|limpiar|guardar|ajustes|idioma|herramientas?)\\b/i;
                 const claves = new Set(Object.keys(I18N_EN).filter(k => I18N_EN[k] !== k));
                 const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
                 while (w.nextNode()) {

@@ -1579,7 +1579,8 @@ async function runTagScan() {
     let html = "";
 
     html += `<div class="tags-summary">`;
-    html += `<span class="tags-summary-badge"><span class="tags-summary-num">${detected.length}</span> herramienta${detected.length !== 1 ? "s" : ""}</span>`;
+    const numHerr = `<span class="tags-summary-num">${detected.length}</span>`;
+    html += `<span class="tags-summary-badge">${detected.length !== 1 ? t("{n} herramientas", { n: numHerr }) : t("1 herramienta").replace("1", numHerr)}</span>`;
     html += `<span class="tags-summary-badge"><span class="tags-summary-num">${totalIds}</span> ID${totalIds !== 1 ? "s" : ""}</span>`;
     html += `</div>`;
 
