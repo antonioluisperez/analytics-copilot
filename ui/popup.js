@@ -5047,6 +5047,7 @@ function caPageConversionScan() {
             currency: u.searchParams.get("currency_code"),
             label: label,
             transactionId: u.searchParams.get("oid") || u.searchParams.get("transaction_id"),
+            hasTransactionId: u.searchParams.has("oid") || u.searchParams.has("transaction_id"),
             hasClickId: !!clickFound,
             clickIdParam: clickFound,
             enhanced: em.length > 8,
@@ -5103,9 +5104,30 @@ function caGroupConversions(hits) {
       if (!g.enhanced && h.enhanced) g.enhanced = true;
       if (!g.hasClickId && h.hasClickId) g.hasClickId = true;
       if (!g.awId && h.awId) g.awId = h.awId;
+      if (!g.transactionId && h.transactionId) { g.transactionId = h.transactionId; g.hasTransactionId = true; }
     }
   });
   return groups;
+}
+
+// ¿El transaction_id de una conversión sirve para deduplicar? Devuelve null si
+// está bien o el problema. Google cuenta dos veces una compra sin transaction_id
+// (p. ej. al recargar la página de gracias) y junta en una todas las que llevan
+// el mismo: vacío o de relleno, se pierden compras.
+// GA4: support.google.com/analytics/answer/12313109
+// Google Ads: support.google.com/google-ads/answer/6386790
+function caTxIdIssue(id, present, required) {
+  if (!present) {
+    return required
+      ? { text: "sin transaction_id", tip: "Sin transaction_id, si se recarga la página de gracias la compra se cuenta dos veces: Google deduplica las compras por este ID" }
+      : null;
+  }
+  var v = String(id == null ? "" : id).trim();
+  if (!v) return { text: "transaction_id vacío", tip: "Un transaction_id vacío hace que Google junte todas las compras sin ID en una sola: debe ser único por pedido" };
+  if (/^(undefined|null|nan|\(not set\)|not set|none|false|0|-)$/i.test(v) || /\{\{|\}\}|\$\{/.test(v)) {
+    return { text: "transaction_id de relleno", tip: "«" + v + "» no es un ID de pedido real (variable sin resolver o valor fijo): Google juntará todas las compras que lo lleven en una sola" };
+  }
+  return null;
 }
 
 // ¿Es ruido? — updates de _ga_* donde sólo cambió el timestamp interno
@@ -5355,18 +5377,26 @@ function caRenderSesion(cookies, alerts, timeline) {
       var noValue = !h.value;
       var fmtVal = caFormatValue(h.value, h.currency);
       var rawTip = (h.value ? "value=" + h.value + " " : "") + h.url.slice(0, 280);
+      // GA4: purchase y refund deduplican por transaction_id. Ads: solo se exige en
+      // las conversiones con value (ventas); un lead sin value no lo necesita.
+      var txIssue = h.kind === "ga4"
+        ? ((h.en === "purchase" || h.en === "refund") ? caTxIdIssue(h.txid, h.txid != null, true) : null)
+        : caTxIdIssue(h.transactionId, !!h.hasTransactionId, !noValue);
+      var txChip = txIssue ? '<span class="ca-conv-meta ca-conv-txwarn" title="' + escapeHtml(txIssue.tip) + '">⚠ ' + escapeHtml(txIssue.text) + '</span>' : '';
+      var rowWarn = noValue || !!txIssue;
       if (h.kind === "ga4") {
-        html += '<div class="ca-conv-row' + (noValue ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
+        html += '<div class="ca-conv-row' + (rowWarn ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
           '<span class="ca-tl2-time">' + time + '</span>' +
           '<span class="ca-conv-badge ca-conv-ga4">GA4 ' + escapeHtml(h.en || "purchase") + '</span>' +
           '<span class="ca-conv-value">' + (fmtVal ? escapeHtml(fmtVal) : "sin value ⚠") + '</span>' +
           '<div class="ca-conv-l2">' +
           (h.tid ? '<span class="ca-conv-meta">' + escapeHtml(h.tid) + '</span>' : '') +
-          (h.txid ? '<span class="ca-conv-meta ca-mono" title="transaction_id">' + escapeHtml(h.txid) + '</span>' : '') +
+          (h.txid && !txIssue ? '<span class="ca-conv-meta ca-mono" title="transaction_id">' + escapeHtml(h.txid) + '</span>' : '') +
+          txChip +
           '</div>' +
           '</div>';
       } else {
-        html += '<div class="ca-conv-row' + (noValue ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
+        html += '<div class="ca-conv-row' + (rowWarn ? " ca-conv-warn" : "") + '" title="' + escapeHtml(rawTip) + '">' +
           '<span class="ca-tl2-time">' + time + '</span>' +
           '<span class="ca-conv-badge ca-conv-ads">Google Ads</span>' +
           '<span class="ca-conv-value">' + (fmtVal ? escapeHtml(fmtVal) : "sin value") + '</span>' +
@@ -5374,7 +5404,8 @@ function caRenderSesion(cookies, alerts, timeline) {
           '<span class="ca-conv-meta">' + escapeHtml(h.awId || "AW-?") + '</span>' +
           '<span class="ca-conv-meta ca-mono" title="conversion label — identifica el objetivo en Google Ads">' + escapeHtml(h.label || "") + '</span>' +
           '<span class="ca-conv-meta" title="' + (h.hasClickId ? "click ID presente: " + h.clickIdParam : "la conversión no lleva ningún click ID (gclid/wbraid/gbraid/dclid)") + '">' + (h.hasClickId ? (h.clickIdParam || "click ID") + " ✓" : "sin click ID") + '</span>' +
-          (h.transactionId ? '<span class="ca-conv-meta ca-mono" title="transaction_id / oid — usado para deduplicar">' + escapeHtml(h.transactionId) + '</span>' : '') +
+          (h.transactionId && !txIssue ? '<span class="ca-conv-meta ca-mono" title="transaction_id / oid — usado para deduplicar">' + escapeHtml(h.transactionId) + '</span>' : '') +
+          txChip +
           '<span class="ca-conv-ec' + (h.enhanced ? "" : " ca-conv-ec-off") + '">' + (h.enhanced ? "enhanced ✓" : "sin enhanced") + '</span>' +
           (h.endpoints > 1 ? '<span class="ca-conv-meta" title="endpoints que recibieron este mismo objetivo">×' + h.endpoints + '</span>' : '') +
           '</div>' +

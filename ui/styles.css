@@ -3243,6 +3243,12 @@ body.panel-mode .tab-content {
 
 .ca-conv-warn { border-left-color: hsl(45, 90%, 55%); }
 
+/* Conversión sin transaction_id válido: se contaría dos veces o se juntaría con otras */
+.ca-conv-meta.ca-conv-txwarn {
+  color: hsl(35, 90%, 32%);
+  font-weight: 700;
+}
+
 .ca-conv-badge {
   flex: 0 0 auto;
   font-size: 10px;

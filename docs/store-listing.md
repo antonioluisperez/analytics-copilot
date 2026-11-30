@@ -150,3 +150,17 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 > El Tag Scanner dice si las etiquetas de Google se sirven desde el propio dominio (Google tag
 > gateway o server-side) y por qué ruta, o si van directas a Google. También avisa si parte de
 > los hits de GA4 se salta la ruta propia.
+
+---
+
+## Actualización v1.8.0 (noviembre 2026)
+
+Aviso nuevo en las conversiones de Cookie Audit, sin permisos nuevos.
+
+- Solo lee un parámetro más (el transaction_id) de los pings de conversión que la extensión ya
+  capturaba. No envía ni guarda nada.
+
+**Texto para "Qué hay de nuevo"**:
+> Cookie Audit avisa cuando una compra de GA4 o de Google Ads sale sin transaction_id, con uno
+> vacío o con un valor de relleno como «undefined»: sin él, la compra se cuenta dos veces al
+> recargar la página de gracias, y con uno fijo se juntan todas en una.

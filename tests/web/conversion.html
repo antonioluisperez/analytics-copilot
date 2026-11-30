@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Página de gracias</title>
+<script>
+  // Tres compras de GA4: una sin transaction_id (se contaría dos veces al recargar),
+  // otra con una variable sin resolver («undefined», Google las junta todas en una)
+  // y una buena, que no debe avisar.
+  var hit = function (extra) { return '/g/collect?v=2&tid=G-QACONV123&en=purchase&epn.value=49.9&ep.currency=EUR' + extra; };
+  fetch(hit(''));
+  fetch(hit('&ep.transaction_id=undefined'));
+  fetch(hit('&ep.transaction_id=T_QA_1001'));
+</script>
+</head>
+<body><h1>¡Gracias por tu compra!</h1></body>
+</html>
