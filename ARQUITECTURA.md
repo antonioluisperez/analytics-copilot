@@ -20,7 +20,7 @@ ui/
   shot.html            Visor/editor de la última captura (pestaña propia)
   shot.js              Anotaciones sobre la captura (flechas, cajas, texto, difuminado)
   styles.css           Estilos del popup y panel
-  fonts/               Fraunces e Instrument Sans (woff2, solo latin) con sus licencias OFL
+  fonts/               Instrument Sans (woff2, solo latin) con su licencia OFL
   devtools.html        Página DevTools que carga el panel
   devtools.js          Registra el panel en DevTools
 content/
@@ -59,10 +59,11 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
 ### 5. Consent Mode
 - Escanea el estado del Consent Mode de Google, la versión v1/v2 y el modo Básico o Avanzado
 - Detecta CMP (Cookiebot, OneTrust, etc.) y ajustes: wait_for_update, ads_data_redaction, url_passthrough, region
-- Vista de un vistazo (`renderConsentVista`): un titular en Fraunces que resume el estado vigente
-  ("Analítica sí, anuncios no."), quién eligió y una barra por señal con el antes (default) y el
-  después (update). Si el update no toca una señal, sigue valiendo su default. Sin declarar va
-  rayada en ocre porque Google la trata como concedida
+- Vista de un vistazo (`renderConsentVista`): un veredicto que sale de la auditoría ("Consent Mode
+  funciona", "Default correcto, falta elegir" o "N fallos que revisar" con los fallos debajo) y una
+  tabla compacta con las 7 señales, al cargar (default) y ahora (update), que cabe sin scroll. Si el
+  update no toca una señal, sigue valiendo su default. Sin declarar va en ocre en las señales
+  sensibles porque Google la trata como concedida
 - Historial de hits de Google (GA4/Ads/DoubleClick) con GCS decodificado al momento del disparo
   (interceptor en vivo + performance entries para hits previos al escaneo)
 - Calculadora GCD interactiva y botón "Copiar informe" para compartir

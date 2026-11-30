@@ -453,29 +453,24 @@
       <div id="consentPermPrompt" class="hidden"></div>
       <div id="consentResults" class="cm-results">
 
-        <!-- Veredicto: una frase que se entiende de un vistazo -->
-        <div id="consentBanner" class="cmv-hero">
-          <h2 id="consentBadge" class="cmv-titular">…</h2>
-          <p id="consentLead" class="cmv-lead"></p>
-        </div>
-
-        <!-- Antes y después: cada señal al cargar y tras la elección del usuario -->
-        <div id="consentTimeline" class="cmv-card hidden">
-          <div id="consentSignalsBody" class="cmv-tl"></div>
-          <div class="cmv-ley">
-            <span><i class="cmv-si"></i>Concedido</span>
-            <span><i class="cmv-no"></i>Denegado</span>
-            <span><i class="cmv-nd"></i>Sin definir</span>
+        <!-- Veredicto: ¿funciona o no? -->
+        <div id="consentBanner" class="cmv-ver" data-tono="neutro">
+          <span class="cmv-ico" aria-hidden="true"><svg><use id="consentIco" href="#i-info"/></svg></span>
+          <div class="cmv-ver-txt">
+            <h2 id="consentBadge" class="cmv-titular">…</h2>
+            <p id="consentLead" class="cmv-lead"></p>
+            <ul id="consentFallos" class="cmv-fallos hidden"></ul>
           </div>
-        </div>
-
-        <div class="cmv-pie">
-          <span id="consentModoLinea" class="cmv-modo"></span>
           <span class="cmv-tools">
             <button id="consentRulesBtn" class="cm-rules-btn" title="Ver reglas de auditoría" aria-expanded="false"><svg><use href="#i-info"/></svg></button>
             <button id="consentCopyBtn" class="cm-refresh-btn" title="Copiar informe"><svg><use href="#i-clipboard"/></svg></button>
             <button id="consentScanBtn" class="cm-refresh-btn" title="Re-escanear"><svg><use href="#i-refresh"/></svg></button>
           </span>
+        </div>
+
+        <!-- Las 7 señales a la vista: al cargar y ahora -->
+        <div id="consentTimeline" class="cmv-tabla hidden">
+          <div id="consentSignalsBody"></div>
         </div>
 
         <!-- Sub-pestañas -->

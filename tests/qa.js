@@ -137,39 +137,47 @@ const CASOS = [
         const falsos = d.reglas.filter((r) => ['wait-for-update-missing', 'url-passthrough-hint', 'ads-data-redaction-recommended'].includes(r));
         return falsos.length ? 'avisos falsos: ' + falsos.join(', ') : null;
     }],
-    ['Consent resume el estado en una frase y pinta el antes y el después', async () => {
+    ['Consent da un veredicto y enseña las 7 señales al cargar y ahora', async () => {
         const r = await ev(`(() => {
-            const orig = lastConsentData;
-            const d = JSON.parse(JSON.stringify(orig));
+            const d = JSON.parse(JSON.stringify(lastConsentData));
             const s = (def, upd) => ({ default: def, update: upd, current: upd || def });
             d.signals.analytics_storage = s('denied', 'granted');
             d.signals.ad_storage = s('denied', 'denied');
             d.signals.ad_user_data = s('denied', 'denied');
             d.signals.ad_personalization = s('denied', null);
             d.cmp = 'Cookiebot';
+            d.detected = true; d.v2 = true;
             renderConsentResults(d);
             const tl = document.getElementById('consentTimeline');
-            const fila = (k) => [...tl.querySelectorAll('.cmv-r')].find((f) => f.querySelector('small').textContent === k);
-            const segs = (k) => [...fila(k).querySelectorAll('.cmv-barra i')].map((i) => i.className).join(' ');
-            const out = {
+            const celdas = (k) => [...tl.querySelector('[data-senal="' + k + '"]').querySelectorAll('.cmv-v')].map((c) => c.textContent).join('/');
+            const ok = {
                 titular: document.getElementById('consentBadge').textContent,
+                tono: document.getElementById('consentBanner').dataset.tono,
                 lead: document.getElementById('consentLead').textContent,
                 oculto: tl.classList.contains('hidden'),
-                espera: !!tl.querySelector('.cmv-espera'),
-                an: segs('analytics_storage'),
-                rmk: segs('ad_personalization'),
-                filas: tl.querySelectorAll('.cmv-r').length };
-            return out;
+                filas: tl.querySelectorAll('.cmv-r[data-senal]').length,
+                an: celdas('analytics_storage'),
+                rmk: celdas('ad_personalization') };
+            // Sin ad_user_data es un fallo de v2: el veredicto tiene que decirlo
+            const m = JSON.parse(JSON.stringify(d));
+            delete m.signals.ad_user_data;
+            renderConsentResults(m);
+            ok.malTitular = document.getElementById('consentBadge').textContent;
+            ok.malTono = document.getElementById('consentBanner').dataset.tono;
+            ok.malLista = document.querySelectorAll('#consentFallos li').length;
+            renderConsentResults(d);
+            return ok;
         })()`);
         await foto('consent-elegido');
         await ev('runConsentScan().then(() => 1)');
-        if (r.titular !== 'Analítica sí, anuncios no.') return 'titular: ' + r.titular;
-        if (r.lead !== 'El usuario eligió en Cookiebot.') return 'frase: ' + r.lead;
-        if (r.oculto || r.filas !== 7) return 'barras: oculto=' + r.oculto + ' filas=' + r.filas;
-        if (r.espera) return 'con update no debería salir como pendiente';
-        if (r.an !== 'cmv-no cmv-si') return 'analítica: ' + r.an;
+        if (r.titular !== 'Consent Mode funciona' || r.tono !== 'bien') return 'veredicto: ' + r.titular + ' ' + r.tono;
+        if (!r.lead.includes('Cookiebot')) return 'frase: ' + r.lead;
+        if (r.oculto || r.filas !== 7) return 'tabla: oculta=' + r.oculto + ' filas=' + r.filas;
+        if (r.an !== 'denied/granted') return 'analítica: ' + r.an;
         // ad_personalization no viene en el update: sigue el default
-        return r.rmk === 'cmv-no cmv-no' ? null : 'remarketing: ' + r.rmk;
+        if (r.rmk !== 'denied/denied') return 'remarketing: ' + r.rmk;
+        if (!/fallo/.test(r.malTitular) || r.malTono !== 'mal' || r.malLista < 1) return 'con fallo: ' + r.malTitular + ' ' + r.malTono + ' ' + r.malLista;
+        return null;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
