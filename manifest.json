@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Analytics Copilot",
+  "name": "__MSG_appName__",
   "version": "1.4.2",
-  "description": "Herramientas de analítica web — Tag Scanner, Consent Mode, Cookie Audit, Lab y más.",
+  "description": "__MSG_appDesc__",
+  "default_locale": "en",
   "permissions": [
     "activeTab",
     "storage",

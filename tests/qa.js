@@ -28,7 +28,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Copia de la extensión con permisos concedidos ----------
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-ext-'));
-for (const f of ['manifest.json', 'background.js', 'recorrido.js', 'ui', 'content', 'icons']) {
+for (const f of ['manifest.json', 'background.js', 'recorrido.js', 'ui', 'content', 'icons', '_locales']) {
     fs.cpSync(path.join(RAIZ, f), path.join(ext, f), { recursive: true });
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
@@ -89,6 +89,8 @@ async function abrirPopup() {
     await cdp('Log.enable', {}, pop);
     await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 640, deviceScaleFactor: 1, mobile: false }, pop);
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: STUB_TABS }, pop);
+    // Las comprobaciones leen textos en español: sin idioma elegido, español
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!localStorage.getItem('ac-lang')) localStorage.setItem('ac-lang', 'es'); } catch (e) {}" }, pop);
     await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html` }, pop);
     await espera(1500);
 }
@@ -227,6 +229,56 @@ const CASOS = [
             return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-get-timeline', tabId: id, since: 0 }, x => r(x && x.ok ? x.items.map(e => e.type) : [x && x.error]))); })()`);
         await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('recorrido-worker');
         return tl.includes('xdomain') ? null : 'timeline: ' + tl.join(', ');
+    }],
+    ['En inglés no queda ningún texto sin traducir', async () => {
+        // 1. Estática: toda clave t("...") del código tiene su traducción en en.js
+        const sinClave = await ev(`(async () => {
+            const falta = [];
+            for (const f of ['popup.js', 'shot.js']) {
+                const src = await (await fetch(f)).text();
+                for (const m of src.matchAll(/\\bt\\(("(?:[^"\\\\]|\\\\.)*")/g)) {
+                    const k = JSON.parse(m[1]);
+                    if (!Object.prototype.hasOwnProperty.call(I18N_EN, k)) falta.push(k);
+                }
+            }
+            return falta; })()`);
+        if (sinClave.length) return 'sin traducción en en.js: ' + sinClave.slice(0, 5).join(' | ');
+        // 2. En vivo: popup en inglés, cada herramienta abierta y un recorrido con informe
+        await ev("localStorage.setItem('ac-lang', 'en'); 1");
+        await cdp('Page.reload', {}, pop); await espera(1500);
+        try {
+            await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+                return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+            for (const k of ['tags', 'timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
+                await ev(`navigateTo('${k}'); 1`); await espera(700);
+            }
+            await grabarEn(WEB + 'tienda.html');
+            await navegar(WEB + 'tienda.html?gclid=QAgclid3&fbclid=QAfbclid3');
+            await navegar(OTRA_WEB + 'tienda.html');
+            await ev("navigateTo('crossdomain'); 1"); await espera(2000);
+            await ev("document.querySelectorAll('#tabCrossDomain details').forEach(d => d.open = true); 1");
+            await foto('ingles-recorrido');
+            const r = await ev(`(() => {
+                const sospechosos = [];
+                const ES = /[áéíóúñ¿¡]|\b(de|la|el|los|las|que|con|sin|para|una|del|esta|este|hay|tu|tus|en|por|y|al|su|sus|desde|hasta|inicio|ver|abrir|cerrar|grabando|copiar|borrar|limpiar|guardar|ajustes|idioma)\b/i;
+                const claves = new Set(Object.keys(I18N_EN).filter(k => I18N_EN[k] !== k));
+                const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                while (w.nextNode()) {
+                    const n = w.currentNode, p = n.parentElement;
+                    if (!p || p.closest('script,style,svg,code,pre,textarea,[data-no-i18n]')) continue;
+                    const s = n.nodeValue.replace(/\\s+/g, ' ').trim();
+                    if (/[A-Za-zÀ-ÿ]{2}/.test(s) && (ES.test(s) || claves.has(s))) sospechosos.push(s);
+                }
+                return { lang: AC_LANG, faltan: window.__i18nFaltan, sospechosos: [...new Set(sospechosos)] }; })()`);
+            await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+                return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+            if (r.lang !== 'en') return 'el popup no cambió a inglés';
+            const mal = [...r.faltan, ...r.sospechosos];
+            return mal.length ? 'en español: ' + mal.slice(0, 6).join(' | ') : null;
+        } finally {
+            await ev("localStorage.setItem('ac-lang', 'es'); 1");
+            await cdp('Page.reload', {}, pop); await espera(1500);
+        }
     }],
 ];
 

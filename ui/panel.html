@@ -194,6 +194,16 @@
         <button id="quickShotBtn" class="shot-icon-btn shot-icon-main" title="Captura de la página completa, ocultando cabeceras fijas" aria-label="Captura de la página completa">
           <svg class="icon icon-sm"><use href="#i-camera"/></svg>
         </button>
+        <button id="ajustesBtn" class="shot-icon-btn" title="Ajustes" aria-label="Ajustes" aria-expanded="false" aria-controls="ajustesPop">
+          <svg class="icon icon-sm"><use href="#i-settings"/></svg>
+        </button>
+      </div>
+      <div id="ajustesPop" class="ajustes-pop hidden" role="dialog" aria-label="Ajustes">
+        <div class="ajustes-titulo">Idioma</div>
+        <div class="ajustes-opciones" role="radiogroup" aria-label="Idioma" data-no-i18n>
+          <button type="button" class="ajustes-op" data-lang="es" role="radio">Español</button>
+          <button type="button" class="ajustes-op" data-lang="en" role="radio">English</button>
+        </div>
       </div>
     </div>
 
@@ -244,9 +254,9 @@
         <span class="home-label">Eventos GA4</span>
         <span class="home-desc">Generador de dataLayer</span>
       </button>
-      <div class="home-credit">
+      <div class="home-credit" data-no-i18n>
         <a class="home-credit-name" href="https://www.antonioluisperez.com" target="_blank" rel="noopener noreferrer">by <strong>Antonio Luis Pérez</strong></a>
-        <a class="home-credit-in" href="https://www.linkedin.com/in/antonio-luis-perez-carmona/" target="_blank" rel="noopener noreferrer" title="LinkedIn — Antonio Luis Pérez Carmona"><svg><use href="#i-linkedin"/></svg></a>
+        <a class="home-credit-in" href="https://www.linkedin.com/in/antonio-luis-perez-carmona/" target="_blank" rel="noopener noreferrer" title="LinkedIn, Antonio Luis Pérez Carmona"><svg><use href="#i-linkedin"/></svg></a>
       </div>
     </div>
 
@@ -355,7 +365,7 @@
       </button>
       <div id="ttInfoPopover" class="tt-info-popover hidden" role="dialog" aria-labelledby="ttInfoBtn">
         <p>Al activar, la página se recargará con la fecha simulada. El tiempo avanza normalmente desde la fecha elegida.</p>
-        <p>Afecta a <code>new Date()</code>, <code>Date.now()</code> y <code>Intl.DateTimeFormat</code> de la página.</p>
+        <p data-i18n>Afecta a <code>new Date()</code>, <code>Date.now()</code> y <code>Intl.DateTimeFormat</code> de la página.</p>
         <p>Se mantiene activo mientras navegas. Desactiva para volver a la fecha real.</p>
       </div>
 
@@ -536,8 +546,8 @@
             <button id="consentHitsInfoBtn" class="cm-mini-info" aria-label="Qué significa esto">i</button>
           </div>
           <div id="consentHitsInfoPop" class="cm-hits-pop hidden">
-            <p>Cada fila es un hit real enviado a Google con su consentimiento <em>en el momento del disparo</em>: <strong>✓</strong> todo concedido, <strong>parcial</strong>, <strong>✕</strong> todo denegado. Los hits sin información de consentimiento se ocultan.</p>
-            <p><strong>⚠ Ping sin consentimiento</strong>: con todo denegado, el modo Avanzado envía igualmente pings <em>sin cookies ni identificadores</em> que Google usa para modelar conversiones. No es un error de implementación y Google lo permite; pero si tu política exige cero comunicación sin consentimiento, la web debería usar el modo Básico (bloquear los tags hasta que el usuario acepte).</p>
+            <p data-i18n>Cada fila es un hit real enviado a Google con su consentimiento <em>en el momento del disparo</em>: <strong>✓</strong> todo concedido, <strong>parcial</strong>, <strong>✕</strong> todo denegado. Los hits sin información de consentimiento se ocultan.</p>
+            <p data-i18n><strong>⚠ Ping sin consentimiento</strong>: con todo denegado, el modo Avanzado envía igualmente pings <em>sin cookies ni identificadores</em> que Google usa para modelar conversiones. No es un error de implementación y Google lo permite; pero si tu política exige cero comunicación sin consentimiento, la web debería usar el modo Básico (bloquear los tags hasta que el usuario acepte).</p>
           </div>
           <div id="consentNetworkBody" class="cm-network"></div>
         </div>
@@ -706,6 +716,8 @@
     <div id="status" class="status hidden"></div>
   </div>
 
+  <script src="i18n.js"></script>
+  <script src="en.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

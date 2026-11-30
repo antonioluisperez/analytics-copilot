@@ -34,6 +34,9 @@ function dbGet(key) {
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB");
 
 let img = null, rec = null, stage = null, capa = null, ctx = null, barra = null;
+tDom(document.body);
+document.title = t("Captura") + ", Analytics Copilot";
+
 let anotaciones = [], enCurso = null, rafPend = false;
 let tool = "move", color = "#ef4444";
 let seleccion = -1;        // índice del elemento seleccionado
@@ -238,7 +241,7 @@ function pedirTexto(pos, editarIdx) {
   input.style.left = (pos.x * S) + "px";
   input.style.top = (pos.y * S) + "px";
   input.style.color = color;
-  input.placeholder = "Escribe y pulsa Enter";
+  input.placeholder = t("Escribe y pulsa Enter");
   if (editarIdx != null && anotaciones[editarIdx]) {
     input.value = anotaciones[editarIdx].texto || "";
     input.style.color = anotaciones[editarIdx].color;
@@ -296,7 +299,7 @@ function componerBlob() {
       const o = out.getContext("2d");
       o.drawImage(img, 0, 0);
       anotaciones.forEach((a) => pintar(o, a));
-      out.toBlob((b) => (b ? resolve(b) : reject(new Error("el navegador no pudo generar el PNG"))), "image/png");
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error(t("el navegador no pudo generar el PNG")))), "image/png");
     } catch (e) {
       reject(e);
     }
@@ -306,21 +309,21 @@ function componerBlob() {
 function avisar(msg, esError) {
   const previo = document.getElementById("shotToast");
   if (previo) previo.remove();
-  const t = document.createElement("div");
-  t.id = "shotToast";
-  t.className = "shot-toast" + (esError ? " is-error" : "");
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), esError ? 6000 : 2200);
+  const toast = document.createElement("div");
+  toast.id = "shotToast";
+  toast.className = "shot-toast" + (esError ? " is-error" : "");
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), esError ? 6000 : 2200);
 }
 
 async function copiar(btn) {
   if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
-    avisar("Este navegador no permite copiar imágenes al portapapeles. Usa Descargar PNG.", true);
+    avisar(t("Este navegador no permite copiar imágenes al portapapeles. Usa Descargar PNG."), true);
     return;
   }
   const txt = btn ? btn.textContent : null;
-  if (btn) { btn.disabled = true; btn.textContent = "Copiando…"; }
+  if (btn) { btn.disabled = true; btn.textContent = t("Copiando…"); }
   try {
     // Se le pasa la PROMESA a ClipboardItem, no el blob ya resuelto: componer una
     // captura de 50 MP tarda, y si se esperase antes de llamar a write() Chrome
@@ -332,11 +335,11 @@ async function copiar(btn) {
       "image/png": componerBlob().then((b) => { copiado = b; return b; }),
     });
     await navigator.clipboard.write([item]);
-    avisar("Copiado: " + img.naturalWidth + "×" + img.naturalHeight + " px"
+    avisar(t("Copiado: {w}×{h} px", { w: img.naturalWidth, h: img.naturalHeight })
       + (copiado ? " · " + fmtSize(copiado.size) : "")
-      + " · " + anotaciones.length + " anotacion" + (anotaciones.length === 1 ? "" : "es"));
+      + " · " + (anotaciones.length === 1 ? t("1 anotación") : t("{n} anotaciones", { n: anotaciones.length })));
   } catch (e) {
-    avisar("No se pudo copiar: " + e.message + ". Usa Descargar PNG.", true);
+    avisar(t("No se pudo copiar: {msg}. Usa Descargar PNG.", { msg: e.message }), true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = txt; }
   }
@@ -345,7 +348,7 @@ async function copiar(btn) {
 async function exportar(btn) {
   const txt = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "Generando…";
+  btn.textContent = t("Generando…");
   try {
     const blob = await componerBlob();
     const url = URL.createObjectURL(blob);
@@ -357,7 +360,7 @@ async function exportar(btn) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   } catch (e) {
-    avisar("No se pudo generar el PNG: " + e.message, true);
+    avisar(t("No se pudo generar el PNG: {msg}", { msg: e.message }), true);
   } finally {
     btn.disabled = false;
     btn.textContent = txt;
@@ -389,8 +392,8 @@ function menuContextual(ev) {
   m.id = "shotMenu";
   m.className = "shot-menu";
   [
-    ["📋  Copiar imagen con anotaciones", () => copiar(document.getElementById("shotPageCopy"))],
-    ["⬇  Descargar PNG", () => exportar(document.getElementById("shotPageDownload"))],
+    ["📋  " + t("Copiar imagen con anotaciones"), () => copiar(document.getElementById("shotPageCopy"))],
+    ["⬇  " + t("Descargar PNG"), () => exportar(document.getElementById("shotPageDownload"))],
   ].forEach(([texto, accion]) => {
     const b = document.createElement("button");
     b.textContent = texto;
@@ -421,7 +424,7 @@ function menuContextual(ev) {
   try { rec = await dbGet("last"); } catch (e) {}
 
   if (!rec || !rec.blob) {
-    body.innerHTML = '<p class="shot-page-empty">No hay ninguna captura guardada. Haz una desde el icono de la cámara de la extensión.</p>';
+    body.innerHTML = '<p class="shot-page-empty">' + t("No hay ninguna captura guardada. Haz una desde el icono de la cámara de la extensión.") + '</p>';
     btnDescargar.disabled = true;
     const bc = document.getElementById("shotPageCopy");
     if (bc) bc.disabled = true;
@@ -455,8 +458,8 @@ function menuContextual(ev) {
 
   try {
     const v = chrome.runtime.getManifest().version;
-    const t = document.querySelector(".shot-page-title");
-    if (t) t.appendChild(Object.assign(document.createElement("span"), {
+    const tit = document.querySelector(".shot-page-title");
+    if (tit) tit.appendChild(Object.assign(document.createElement("span"), {
       className: "shot-page-ver", textContent: "v" + v,
     }));
   } catch (e) {}
@@ -465,17 +468,17 @@ function menuContextual(ev) {
     rec.hostname || "",
     img.naturalWidth + " × " + img.naturalHeight + " px",
     fmtSize(rec.blob.size),
-    rec.ts ? new Date(rec.ts).toLocaleString("es-ES") : "",
+    rec.ts ? new Date(rec.ts).toLocaleString(AC_LOCALE) : "",
   ].filter(Boolean).join(" · ");
-  document.title = "Captura de " + (rec.hostname || "página") + " — Analytics Copilot";
+  document.title = t("Captura de {host}", { host: rec.hostname || t("página") }) + ", Analytics Copilot";
 
   window.addEventListener("scroll", pedirRender, { passive: true });
   window.addEventListener("resize", pedirRender);
 
   tools.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tool]");
-    if (t) {
-      activarHerramienta(t.dataset.tool);
+    const herr = e.target.closest("[data-tool]");
+    if (herr) {
+      activarHerramienta(herr.dataset.tool);
       return;
     }
     const c = e.target.closest("[data-color]");

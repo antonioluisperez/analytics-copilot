@@ -1,3 +1,33 @@
+// Idioma: se traduce el HTML estático antes de que el resto del código lo toque.
+// El idioma se copia a chrome.storage para el widget flotante y el visor de capturas.
+tDom(document.body);
+try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
+
+// Ajustes (botón de engranaje de la cabecera)
+(function initAjustes() {
+  const btn = document.getElementById("ajustesBtn");
+  const pop = document.getElementById("ajustesPop");
+  if (!btn || !pop) return;
+  const ops = Array.from(pop.querySelectorAll("[data-lang]"));
+  ops.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.lang === AC_LANG)));
+  const cerrar = () => { pop.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const abrir = pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !abrir);
+    btn.setAttribute("aria-expanded", String(abrir));
+  });
+  ops.forEach((o) => o.addEventListener("click", () => {
+    if (o.dataset.lang === AC_LANG) { cerrar(); return; }
+    setLang(o.dataset.lang);
+    location.reload();
+  }));
+  document.addEventListener("click", (e) => {
+    if (!pop.classList.contains("hidden") && !pop.contains(e.target) && !btn.contains(e.target)) cerrar();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
+})();
+
 const status = document.getElementById("status");
 
 // =============================================
@@ -31,8 +61,8 @@ function renderPermissionPrompt(container, onGranted) {
   if (!container) return;
   container.innerHTML =
     '<div class="perm-prompt">' +
-    '<p class="perm-prompt-text">Esta herramienta necesita acceso a la página para funcionar.</p>' +
-    '<button class="btn btn-primary perm-prompt-btn">Conceder permisos</button>' +
+    '<p class="perm-prompt-text">' + t("Esta herramienta necesita acceso a la página para funcionar.") + '</p>' +
+    '<button class="btn btn-primary perm-prompt-btn">' + t("Conceder permisos") + '</button>' +
     '</div>';
   const btn = container.querySelector(".perm-prompt-btn");
   if (btn) {
@@ -41,7 +71,7 @@ function renderPermissionPrompt(container, onGranted) {
       if (granted) {
         onGranted();
       } else {
-        container.innerHTML = '<div class="dl-empty">Permisos no concedidos</div>';
+        container.innerHTML = '<div class="dl-empty">' + t("Permisos no concedidos") + '</div>';
       }
     });
   }
@@ -132,7 +162,7 @@ document.querySelectorAll(".tab-content").forEach((tab) => {
   backBar.className = "tool-back-bar";
   const backBtn = document.createElement("button");
   backBtn.className = "tool-back-btn";
-  backBtn.innerHTML = "← Inicio";
+  backBtn.innerHTML = "← " + t("Inicio");
   backBtn.addEventListener("click", navigateHome);
   backBar.appendChild(backBtn);
   // Nombre de la herramienta, el mismo de su tarjeta en Inicio
@@ -217,7 +247,7 @@ async function updateLabHomeBanner() {
     // Check blocks
     const activeBlocks = (labConfig.blocks || []).filter(b => b.enabled);
     if (activeBlocks.length > 0) {
-      activeItems.push(`Bloqueando ${activeBlocks.length} request${activeBlocks.length > 1 ? "s" : ""}`);
+      activeItems.push(activeBlocks.length > 1 ? t("Bloqueando {n} requests", { n: activeBlocks.length }) : t("Bloqueando 1 request"));
     }
 
     // Check GTM injection
@@ -227,16 +257,16 @@ async function updateLabHomeBanner() {
 
     // Check dataLayer push
     if (labConfig.dataLayer?.enabled && labConfig.dataLayer?.code) {
-      activeItems.push(`Push al dataLayer`);
+      activeItems.push(t("Push al dataLayer"));
     }
 
     // Check script injection
     if (labConfig.script?.enabled && labConfig.script?.code) {
-      activeItems.push(`Script inyectado`);
+      activeItems.push(t("Script inyectado"));
     }
 
     if (activeItems.length === 0) return;
-    activeItems.push(labConfig.domain ? "en " + labConfig.domain : "en todas las webs");
+    activeItems.push(labConfig.domain ? t("en {dominio}", { dominio: labConfig.domain }) : t("en todas las webs"));
 
     // Create banner
     const banner = document.createElement("div");
@@ -245,7 +275,7 @@ async function updateLabHomeBanner() {
     banner.innerHTML = `
       <span class="home-lab-warning-icon"><svg><use href="#i-flask"/></svg></span>
       <div class="home-lab-warning-body">
-        <span class="home-lab-warning-title">Lab activo</span>
+        <span class="home-lab-warning-title">${t("Lab activo")}</span>
         <span class="home-lab-warning-items">${activeItems.join(" · ")}</span>
       </div>
     `;
@@ -260,7 +290,7 @@ function insertTtWarning(target) {
   ttWarning.id = "homeTtWarning";
   ttWarning.innerHTML = `
     <span class="home-tt-warning-icon"><svg><use href="#i-clock"/></svg></span>
-    <span class="home-tt-warning-text">Time Travel activo: <strong>${target.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })} ${target.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false })}</strong></span>
+    <span class="home-tt-warning-text">${t("Time Travel activo")}: <strong>${target.toLocaleDateString(AC_LOCALE, { day: "numeric", month: "short", year: "numeric" })} ${target.toLocaleTimeString(AC_LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false })}</strong></span>
   `;
   ttWarning.addEventListener("click", () => navigateTo("timetravel"));
   homeGrid.appendChild(ttWarning);
@@ -462,7 +492,7 @@ const TAG_DEFINITIONS = [
       if (ids.size === 0) {
         const hasTikTokScript = ctx.scripts.some((s) => s.includes("analytics.tiktok.com"));
         const hasTtqGlobal = ctx.globals.includes("ttq");
-        if (hasTikTokScript || hasTtqGlobal) ids.add("ID no detectado");
+        if (hasTikTokScript || hasTtqGlobal) ids.add(t("ID no detectado"));
       }
       return [...ids];
     },
@@ -513,7 +543,7 @@ const TAG_DEFINITIONS = [
         if (m) ids.add(m[1]);
       });
       if (ids.size === 0 && (ctx.globals.includes("uetq") || ctx.scripts.some(s => s.includes("bat.bing.com")))) {
-        ids.add("UET activo");
+        ids.add(t("UET activo"));
       }
       return [...ids];
     },
@@ -529,7 +559,7 @@ const TAG_DEFINITIONS = [
         if (m) ids.add(m[1]);
       });
       if (ids.size === 0 && (ctx.globals.includes("twq") || ctx.scripts.some(s => s.includes("static.ads-twitter.com")))) {
-        ids.add("twq activo");
+        ids.add(t("twq activo"));
       }
       return [...ids];
     },
@@ -545,7 +575,7 @@ const TAG_DEFINITIONS = [
         if (m) ids.add(m[1]);
       });
       if (ids.size === 0 && (ctx.globals.includes("snaptr") || ctx.scripts.some(s => s.includes("sc-static.net/scevent")))) {
-        ids.add("snaptr activo");
+        ids.add(t("snaptr activo"));
       }
       return [...ids];
     },
@@ -561,7 +591,7 @@ const TAG_DEFINITIONS = [
         if (m) ids.add(m[1]);
       });
       if (ids.size === 0 && (ctx.globals.includes("rdt") || ctx.scripts.some(s => s.includes("redditstatic.com/ads/pixel")))) {
-        ids.add("rdt activo");
+        ids.add(t("rdt activo"));
       }
       return [...ids];
     },
@@ -1219,7 +1249,7 @@ function scanPageTags() {
 }
 
 async function runTagScan() {
-  tagsResults.innerHTML = `<div class="tags-loading">Escaneando página...</div>`;
+  tagsResults.innerHTML = `<div class="tags-loading">${t("Escaneando página...")}</div>`;
 
   // Solo comprobar (nunca pedir aquí): esta función corre al abrir el popup y
   // un permissions.request() sin gesto de usuario cerraría el popup.
@@ -1231,7 +1261,7 @@ async function runTagScan() {
   try {
     const tabId = await getActiveTabId();
     if (!tabId) {
-      tagsResults.innerHTML = `<div class="dl-empty">No se pudo acceder a la pestaña</div>`;
+      tagsResults.innerHTML = `<div class="dl-empty">${t("No se pudo acceder a la pestaña")}</div>`;
       return;
     }
 
@@ -1243,7 +1273,7 @@ async function runTagScan() {
 
     const ctx = result?.result;
     if (!ctx) {
-      tagsResults.innerHTML = `<div class="dl-empty">No se pudo escanear la página</div>`;
+      tagsResults.innerHTML = `<div class="dl-empty">${t("No se pudo escanear la página")}</div>`;
       return;
     }
 
@@ -1357,7 +1387,7 @@ async function runTagScan() {
     }
 
     if (detected.length === 0) {
-      tagsResults.innerHTML = `<div class="dl-empty">No se detectaron herramientas de tracking</div>`;
+      tagsResults.innerHTML = `<div class="dl-empty">${t("No se detectaron herramientas de tracking")}</div>`;
       return;
     }
 
@@ -1383,10 +1413,10 @@ async function runTagScan() {
     const categories = {
       google: "Google",
       meta: "Meta",
-      ads: "Publicidad",
-      analytics: "Analítica & UX",
-      tools: "Herramientas",
-      other: "Otros",
+      ads: t("Publicidad"),
+      analytics: t("Analítica & UX"),
+      tools: t("Herramientas"),
+      other: t("Otros"),
     };
     let html = "";
 
@@ -1404,7 +1434,7 @@ async function runTagScan() {
         <div class="tags-category-header">
           <span class="tags-category-icon">${catIcons[catKey]}</span>
           <span class="tags-category-title">${catLabel}</span>
-          <span class="tags-category-count">${items.length} herramienta${items.length > 1 ? "s" : ""} · ${catTotalIds} ID${catTotalIds > 1 ? "s" : ""}</span>
+          <span class="tags-category-count">${items.length > 1 ? t("{n} herramientas", { n: items.length }) : t("1 herramienta")}, ${catTotalIds} ID${catTotalIds > 1 ? "s" : ""}</span>
         </div>`;
 
       for (const item of items) {
@@ -1414,11 +1444,11 @@ async function runTagScan() {
             <div class="tags-item-icon">${item.icon}</div>
             <div class="tags-item-info">
               <span class="tags-item-name">${escapeHtml(item.name)}</span>
-              <span class="tags-item-subtitle">${item.ids.length} ID${item.ids.length > 1 ? "s" : ""} detectado${item.ids.length > 1 ? "s" : ""}</span>
+              <span class="tags-item-subtitle">${item.ids.length > 1 ? t("{n} IDs detectados", { n: item.ids.length }) : t("1 ID detectado")}</span>
             </div>
             ${blockPattern ? `<div class="tags-block-wrap">
-              <span class="tags-block-label">Bloquear</span>
-              <label class="lab-switch tags-block-switch" title="${item.blocked ? "Desbloquear" : "Bloquear"}">
+              <span class="tags-block-label">${t("Bloquear")}</span>
+              <label class="lab-switch tags-block-switch" title="${item.blocked ? t("Desbloquear") : t("Bloquear")}">
                 <input type="checkbox" ${item.blocked ? "checked" : ""} data-block-pattern="${escapeHtml(blockPattern)}" data-tool-name="${escapeHtml(item.name)}">
                 <span class="lab-switch-slider"></span>
               </label>
@@ -1439,7 +1469,7 @@ async function runTagScan() {
       html += `<div class="tags-not-detected">
         <div class="tags-category-header">
           <span class="tags-category-icon"><span class="tags-dot tags-dot-other"></span></span>
-          <span class="tags-category-title">No detectados</span>
+          <span class="tags-category-title">${t("No detectados")}</span>
         </div>
         ${googleMissing.map((d) => `<span class="tags-missing">${d.icon} ${escapeHtml(d.name)}</span>`).join("")}
       </div>`;
@@ -1519,8 +1549,8 @@ function showTagsReloadBanner() {
   banner.id = "tagsReloadBanner";
   banner.className = "tags-reload-banner";
   banner.innerHTML = `
-    <span>Recarga la página para aplicar los cambios</span>
-    <button class="tags-reload-btn" id="tagsReloadBtn"><svg class="icon icon-sm"><use href="#i-refresh"/></svg><span>Recargar página</span></button>
+    <span>${t("Recarga la página para aplicar los cambios")}</span>
+    <button class="tags-reload-btn" id="tagsReloadBtn"><svg class="icon icon-sm"><use href="#i-refresh"/></svg><span>${t("Recargar página")}</span></button>
   `;
 
   // Insert before tagsResults
@@ -1566,17 +1596,17 @@ function showHtmlStatus(text, type) {
 
 async function captureHtml() {
   if (!await ensureHostPermissions()) {
-    showHtmlStatus("Se necesitan permisos de acceso a la página", "error");
+    showHtmlStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
 
   const tabId = await getActiveTabId();
-  if (!tabId) { showHtmlStatus("No se pudo acceder a la pestaña", "error"); return; }
+  if (!tabId) { showHtmlStatus(t("No se pudo acceder a la pestaña"), "error"); return; }
 
   try {
     const tab = await chrome.tabs.get(tabId);
     if (!tab.url || !tab.url.startsWith("http")) {
-      showHtmlStatus("Esta pestaña no es una página web", "error");
+      showHtmlStatus(t("Esta pestaña no es una página web"), "error");
       return;
     }
     capturedHostname = new URL(tab.url).hostname;
@@ -1597,34 +1627,34 @@ async function captureHtml() {
     });
 
     capturedHtml = (res && res.result) || "";
-    if (!capturedHtml) { showHtmlStatus("No se pudo leer el HTML", "error"); return; }
+    if (!capturedHtml) { showHtmlStatus(t("No se pudo leer el HTML"), "error"); return; }
 
     const bytes = new Blob([capturedHtml]).size;
     const sizeLabel = bytes > 1024 ? (bytes / 1024).toFixed(1) + " KB" : bytes + " B";
-    htmlSize.textContent = sizeLabel + " · " + capturedHtml.length.toLocaleString("es-ES") + " caracteres";
+    htmlSize.textContent = sizeLabel + " · " + t("{n} caracteres", { n: capturedHtml.length.toLocaleString(AC_LOCALE) });
     htmlPreview.value = capturedHtml;
 
     htmlInfo.classList.remove("hidden");
     htmlPreview.classList.remove("hidden");
     htmlEmpty.classList.add("hidden");
-    showHtmlStatus("HTML capturado", "success");
+    showHtmlStatus(t("HTML capturado"), "success");
   } catch (e) {
     showHtmlStatus("Error: " + e.message, "error");
   }
 }
 
 async function copyHtml() {
-  if (!capturedHtml) { showHtmlStatus("Primero captura el HTML", "error"); return; }
+  if (!capturedHtml) { showHtmlStatus(t("Primero captura el HTML"), "error"); return; }
   try {
     await navigator.clipboard.writeText(capturedHtml);
-    showHtmlStatus("HTML copiado al portapapeles", "success");
+    showHtmlStatus(t("HTML copiado al portapapeles"), "success");
   } catch (e) {
-    showHtmlStatus("No se pudo copiar al portapapeles", "error");
+    showHtmlStatus(t("No se pudo copiar al portapapeles"), "error");
   }
 }
 
 function downloadHtml() {
-  if (!capturedHtml) { showHtmlStatus("Primero captura el HTML", "error"); return; }
+  if (!capturedHtml) { showHtmlStatus(t("Primero captura el HTML"), "error"); return; }
   const blob = new Blob([capturedHtml], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1634,7 +1664,7 @@ function downloadHtml() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  showHtmlStatus("Descarga iniciada", "success");
+  showHtmlStatus(t("Descarga iniciada"), "success");
 }
 
 if (htmlCaptureBtn) htmlCaptureBtn.addEventListener("click", captureHtml);
@@ -1673,10 +1703,10 @@ function showConsoleStatus(text, type) {
 function setConsoleToggleUI(capturing) {
   if (!conToggleBtn) return;
   if (capturing) {
-    conToggleBtn.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>Detener captura</span>';
+    conToggleBtn.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Detener captura") + '</span>';
     conToggleBtn.classList.add("con-capturing");
   } else {
-    conToggleBtn.innerHTML = '<svg class="icon"><use href="#i-play"/></svg><span>Iniciar captura</span>';
+    conToggleBtn.innerHTML = '<svg class="icon"><use href="#i-play"/></svg><span>' + t("Iniciar captura") + '</span>';
     conToggleBtn.classList.remove("con-capturing");
   }
 }
@@ -1709,7 +1739,7 @@ async function toggleConsoleCapture() {
 
 async function startConsoleCapture() {
   if (!await ensureHostPermissions()) {
-    showConsoleStatus("Se necesitan permisos de acceso a la página", "error");
+    showConsoleStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
   try {
@@ -1736,7 +1766,7 @@ async function startConsoleCapture() {
 
     setConsoleToggleUI(true);
     getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
-    showConsoleStatus("Captura activa — recarga la página para capturarla desde el inicio", "success");
+      showConsoleStatus(t("Captura activa. Recarga la página para capturarla desde el inicio"), "success");
   } catch (e) {
     showConsoleStatus("Error: " + e.message, "error");
   }
@@ -1746,7 +1776,7 @@ async function stopConsoleCapture() {
   await chrome.scripting.unregisterContentScripts({ ids: [CONSOLE_CS_ID] }).catch(() => {});
   setConsoleToggleUI(false);
   getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
-  showConsoleStatus("Captura detenida", "success");
+  showConsoleStatus(t("Captura detenida"), "success");
 }
 
 const CONSOLE_LEVEL_LABEL = { log: "LOG", info: "INFO", warn: "WARN", error: "ERROR", debug: "DEBUG" };
@@ -1755,13 +1785,13 @@ const CONSOLE_LEVEL_LABEL = { log: "LOG", info: "INFO", warn: "WARN", error: "ER
 async function refreshConsoleLogs(silent) {
   const tabId = await getActiveTabId();
   if (!tabId) {
-    if (!silent) showConsoleStatus("No se pudo acceder a la pestaña", "error");
+    if (!silent) showConsoleStatus(t("No se pudo acceder a la pestaña"), "error");
     return;
   }
   try {
     const tab = await chrome.tabs.get(tabId);
     if (!tab.url || !tab.url.startsWith("http")) {
-      if (!silent) showConsoleStatus("Esta pestaña no es una página web", "error");
+      if (!silent) showConsoleStatus(t("Esta pestaña no es una página web"), "error");
       return;
     }
     consoleHostname = new URL(tab.url).hostname;
@@ -1797,14 +1827,14 @@ function renderConsoleLogs(logs) {
   }
 
   const lines = logs.map((e) => {
-    const t = new Date(e.ts || Date.now()).toLocaleTimeString("es-ES", { hour12: false });
+    const hora = new Date(e.ts || Date.now()).toLocaleTimeString(AC_LOCALE, { hour12: false });
     const lvl = CONSOLE_LEVEL_LABEL[e.level] || (e.level || "LOG").toUpperCase();
-    return "[" + t + "] [" + lvl + "] " + (e.text || "");
+    return "[" + hora + "] [" + lvl + "] " + (e.text || "");
   });
 
   consoleLogsText = lines.join("\n");
   conPreview.value = consoleLogsText;
-  conCount.textContent = logs.length + (logs.length === 1 ? " mensaje" : " mensajes");
+  conCount.textContent = logs.length === 1 ? t("1 mensaje") : t("{n} mensajes", { n: logs.length });
 
   conPreview.classList.remove("hidden");
   conMeta.classList.remove("hidden");
@@ -1812,17 +1842,17 @@ function renderConsoleLogs(logs) {
 }
 
 async function copyConsole() {
-  if (!consoleLogsText) { showConsoleStatus("No hay logs capturados", "error"); return; }
+  if (!consoleLogsText) { showConsoleStatus(t("No hay logs capturados"), "error"); return; }
   try {
     await navigator.clipboard.writeText(consoleLogsText);
-    showConsoleStatus("Logs copiados al portapapeles", "success");
+    showConsoleStatus(t("Logs copiados al portapapeles"), "success");
   } catch (e) {
-    showConsoleStatus("No se pudo copiar al portapapeles", "error");
+    showConsoleStatus(t("No se pudo copiar al portapapeles"), "error");
   }
 }
 
 function downloadConsole() {
-  if (!consoleLogsText) { showConsoleStatus("No hay logs capturados", "error"); return; }
+  if (!consoleLogsText) { showConsoleStatus(t("No hay logs capturados"), "error"); return; }
   const blob = new Blob([consoleLogsText], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1832,12 +1862,12 @@ function downloadConsole() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  showConsoleStatus("Descarga iniciada", "success");
+  showConsoleStatus(t("Descarga iniciada"), "success");
 }
 
 async function clearConsole() {
   const tabId = await getActiveTabId();
-  if (!tabId) { showConsoleStatus("No se pudo acceder a la pestaña", "error"); return; }
+  if (!tabId) { showConsoleStatus(t("No se pudo acceder a la pestaña"), "error"); return; }
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
@@ -1848,7 +1878,7 @@ async function clearConsole() {
       },
     });
     renderConsoleLogs([]);
-    showConsoleStatus("Logs limpiados", "success");
+    showConsoleStatus(t("Logs limpiados"), "success");
   } catch (e) {
     showConsoleStatus("Error: " + e.message, "error");
   }
@@ -1873,12 +1903,12 @@ const DL_DOCS_BASE = "https://developers.google.com/analytics/devguides/collecti
 
 const DL_ITEM_FIELDS = [
   { key: "item_id", required: true, example: "SKU_123" },
-  { key: "item_name", required: true, example: "Camiseta básica" },
+  { key: "item_name", required: true, example: t("Camiseta básica") },
   { key: "price", type: "number", example: 19.99 },
   { key: "quantity", type: "number", example: 1 },
-  { key: "item_brand", example: "MiMarca" },
-  { key: "item_category", example: "Ropa" },
-  { key: "item_variant", example: "Talla M" },
+  { key: "item_brand", example: t("MiMarca") },
+  { key: "item_category", example: t("Ropa") },
+  { key: "item_variant", example: t("Talla M") },
   { key: "discount", type: "number", example: 0 },
 ];
 
@@ -1887,12 +1917,12 @@ const DL_EVENT_SCHEMAS = [
   { id: "view_item_list", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
       { key: "item_list_id", example: "related_products" },
-      { key: "item_list_name", example: "Productos relacionados" },
+      { key: "item_list_name", example: t("Productos relacionados") },
     ] },
   { id: "select_item", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
       { key: "item_list_id", example: "related_products" },
-      { key: "item_list_name", example: "Productos relacionados" },
+      { key: "item_list_name", example: t("Productos relacionados") },
     ] },
   { id: "view_item", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
@@ -1918,21 +1948,21 @@ const DL_EVENT_SCHEMAS = [
     fields: [
       { key: "currency", required: true, example: "EUR" },
       { key: "value", required: true, type: "number", example: 39.98 },
-      { key: "coupon", example: "VERANO10" },
+      { key: "coupon", example: t("VERANO10") },
     ] },
   { id: "add_shipping_info", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
       { key: "currency", required: true, example: "EUR" },
       { key: "value", required: true, type: "number", example: 39.98 },
-      { key: "coupon", example: "VERANO10" },
-      { key: "shipping_tier", example: "Estándar" },
+      { key: "coupon", example: t("VERANO10") },
+      { key: "shipping_tier", example: t("Estándar") },
     ] },
   { id: "add_payment_info", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
       { key: "currency", required: true, example: "EUR" },
       { key: "value", required: true, type: "number", example: 39.98 },
-      { key: "coupon", example: "VERANO10" },
-      { key: "payment_type", example: "Tarjeta" },
+      { key: "coupon", example: t("VERANO10") },
+      { key: "payment_type", example: t("Tarjeta") },
     ] },
   { id: "purchase", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
@@ -1941,7 +1971,7 @@ const DL_EVENT_SCHEMAS = [
       { key: "value", required: true, type: "number", example: 44.97 },
       { key: "tax", type: "number", example: 7.80 },
       { key: "shipping", type: "number", example: 4.99 },
-      { key: "coupon", example: "VERANO10" },
+      { key: "coupon", example: t("VERANO10") },
     ] },
   { id: "refund", group: "Funnel ecommerce", ecommerce: true, items: true,
     fields: [
@@ -1963,7 +1993,7 @@ const DL_EVENT_SCHEMAS = [
     fields: [ { key: "search_term", required: true, example: "zapatillas running" } ] },
   { id: "evento_custom", group: "Otros eventos", ecommerce: false, custom: true,
     docs: "https://support.google.com/analytics/answer/12229021?hl=es",
-    fields: [ { key: "event", label: "Nombre del evento", required: true, example: "mi_evento" } ] },
+    fields: [ { key: "event", label: t("Nombre del evento"), required: true, example: t("mi_evento") } ] },
 ];
 
 const evSelect = document.getElementById("evSelect");
@@ -2072,7 +2102,7 @@ function evBuildObject() {
     if (v !== null) data[f.key] = v;
   });
 
-  const eventName = sch.custom ? (data.event || "mi_evento") : sch.id;
+  const eventName = sch.custom ? (data.event || t("mi_evento")) : sch.id;
   if (sch.custom) delete data.event;
 
   let obj;
@@ -2101,7 +2131,7 @@ function evGenerate() {
 
   let code = "window.dataLayer = window.dataLayer || [];\n\n";
   if (sch.ecommerce) {
-    code += "// Limpia el objeto ecommerce del push anterior (recomendado por Google)\n";
+    code += "// " + t("Limpia el objeto ecommerce del push anterior (recomendado por Google)") + "\n";
     code += "dataLayer.push({ ecommerce: null });\n\n";
   }
   code += "dataLayer.push(" + evObjToCode(obj, 0) + ");";
@@ -2119,11 +2149,11 @@ function evEnsureInit() {
   });
   Object.keys(groups).forEach((g) => {
     const og = document.createElement("optgroup");
-    og.label = g;
+    og.label = t(g);
     groups[g].forEach((s) => {
       const opt = document.createElement("option");
       opt.value = s.id;
-      opt.textContent = s.custom ? "Evento personalizado" : s.id;
+      opt.textContent = s.custom ? t("Evento personalizado") : s.id;
       og.appendChild(opt);
     });
     evSelect.appendChild(og);
@@ -2139,11 +2169,11 @@ async function evPushToPage() {
   const built = evBuildObject();
   if (!built) return;
   if (!await ensureHostPermissions()) {
-    showEvStatus("Se necesitan permisos de acceso a la página", "error");
+    showEvStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
   const tabId = await getActiveTabId();
-  if (!tabId) { showEvStatus("No se pudo acceder a la pestaña", "error"); return; }
+  if (!tabId) { showEvStatus(t("No se pudo acceder a la pestaña"), "error"); return; }
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
@@ -2157,7 +2187,7 @@ async function evPushToPage() {
       args: [built],
       world: "MAIN",
     });
-    showEvStatus("Push ejecutado (valores del formulario)", "success");
+    showEvStatus(t("Push ejecutado (valores del formulario)"), "success");
   } catch (e) {
     showEvStatus("Error: " + e.message, "error");
   }
@@ -2166,16 +2196,16 @@ async function evPushToPage() {
 if (evCopyBtn) evCopyBtn.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(evSnippet.value);
-    showEvStatus("Snippet copiado al portapapeles", "success");
+    showEvStatus(t("Snippet copiado al portapapeles"), "success");
   } catch (e) {
-    showEvStatus("No se pudo copiar", "error");
+    showEvStatus(t("No se pudo copiar"), "error");
   }
 });
 if (evPushBtn) evPushBtn.addEventListener("click", evPushToPage);
 if (evResetBtn) evResetBtn.addEventListener("click", () => {
   document.querySelectorAll("#tabEvents input").forEach((i) => { i.value = ""; });
   evGenerate();
-  showEvStatus("Campos limpiados", "success");
+  showEvStatus(t("Campos limpiados"), "success");
 });
 
 // =============================================
@@ -2208,7 +2238,7 @@ let shotObjectUrl = null;
 let shotHostname = "";
 let shotBusy = false;
 
-const SHOT_LABEL_IDLE = "Captura de la página completa, ocultando cabeceras fijas";
+const SHOT_LABEL_IDLE = t("Captura de la página completa, ocultando cabeceras fijas");
 
 // --- Caché de la última captura ---
 // Se guarda en IndexedDB (admite Blobs tal cual, sin inflar a base64 como haría
@@ -2252,8 +2282,8 @@ function shotUpdateResultLabels() {
   const cuando = shotMeta.ts ? caRelTime(shotMeta.ts / 1000) : "";
   const desc = [shotMeta.hostname, shotMeta.width + " × " + shotMeta.height + " px", cuando]
     .filter(Boolean).join(" · ");
-  if (shotDownloadBtn) shotDownloadBtn.title = "Descargar última captura — " + desc;
-  if (shotOpenBtn) shotOpenBtn.title = "Abrir última captura — " + desc;
+  if (shotDownloadBtn) shotDownloadBtn.title = t("Descargar última captura") + ". " + desc;
+  if (shotOpenBtn) shotOpenBtn.title = t("Abrir última captura") + ". " + desc;
 }
 
 // Al abrir el popup, recuperar la última captura si la hay
@@ -2279,7 +2309,7 @@ function shotSetBtn(label, busy, badge) {
 }
 
 function shotSetProgress(done, total) {
-  shotSetBtn("Capturando " + done + " de " + total + " tramos…", true, done + "/" + total);
+  shotSetBtn(t("Capturando {hecho} de {total} tramos…", { hecho: done, total }), true, done + "/" + total);
 }
 
 function shotShowResult(show) {
@@ -2413,7 +2443,7 @@ function shotLoadImage(dataUrl) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se pudo leer un tramo de la captura"));
+    img.onerror = () => reject(new Error(t("No se pudo leer un tramo de la captura")));
     img.src = dataUrl;
   });
 }
@@ -2426,7 +2456,7 @@ async function shotCaptureVisible(windowId) {
       await shotSleep(500 + intento * 250);   // cuota de captureVisibleTab
     }
   }
-  throw new Error("Chrome bloqueó la captura por límite de frecuencia");
+  throw new Error(t("Chrome bloqueó la captura por límite de frecuencia"));
 }
 
 // Recorre la página con esperas reales para disparar la carga diferida.
@@ -2447,28 +2477,28 @@ async function shotPrimeLazy(tabId, m) {
 async function captureFullPage() {
   if (shotBusy) return;
   if (!await ensureHostPermissions()) {
-    showStatus("Se necesitan permisos de acceso a la página", "error");
+    showStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
   const tabId = await getActiveTabId();
-  if (!tabId) { showStatus("No se pudo acceder a la pestaña", "error"); return; }
+  if (!tabId) { showStatus(t("No se pudo acceder a la pestaña"), "error"); return; }
 
   let tab;
   try { tab = await chrome.tabs.get(tabId); } catch (e) {}
   if (!tab || !tab.url || !tab.url.startsWith("http")) {
-    showStatus("Esta pestaña no es una página web", "error");
+    showStatus(t("Esta pestaña no es una página web"), "error");
     return;
   }
   shotHostname = new URL(tab.url).hostname;
 
   shotBusy = true;
   shotShowResult(false);
-  shotSetBtn("Preparando la página…", true, "…");
+  shotSetBtn(t("Preparando la página…"), true, "…");
 
   let m = null;
   try {
     m = await shotRun(tabId, { func: shotMeasure });
-    if (!m) throw new Error("No se pudieron leer las medidas de la página");
+    if (!m) throw new Error(t("No se pudieron leer las medidas de la página"));
 
     await shotRun(tabId, { func: shotPrepare });
 
@@ -2537,7 +2567,7 @@ async function captureFullPage() {
       : Math.round(shotBlob.size / 1024) + " KB";
     const recortada = total < segsPorAltura || Math.round(m.scrollHeight * scale) > SHOT_MAX_CANVAS_PX;
     showStatus(
-      (recortada ? "Captura recortada (página demasiado larga) · " : "Captura lista · ") +
+      (recortada ? t("Captura recortada (página demasiado larga)") + " · " : t("Captura lista") + " · ") +
       canvas.width + " × " + canvas.height + " px · " + tam,
       recortada ? "error" : "success"
     );
@@ -2569,7 +2599,7 @@ function shotDownload() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  showStatus("Descarga iniciada", "success");
+  showStatus(t("Descarga iniciada"), "success");
 }
 
 // Abrimos la página visor, que lee la captura de IndexedDB. Así la imagen no
@@ -2620,16 +2650,16 @@ async function loadTimeTravelState() {
       const target = new Date(data.timeTravelTarget);
       ttDateInput.value = toDateStr(target);
       ttTimeInput.value = toTimeStr(target);
-      ttToggle.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>Desactivar</span>';
+      ttToggle.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Desactivar") + '</span>';
       ttToggle.classList.add("btn-stop");
-      ttStatus.textContent = "Viajando en el tiempo";
+      ttStatus.textContent = t("Viajando en el tiempo");
       ttStatus.className = "tt-badge tt-badge-active";
       startFakeClock(data.timeTravelTarget);
     } else {
       ttActive = false;
-      ttToggle.innerHTML = '<svg class="icon"><use href="#i-fast-forward"/></svg><span>Activar Time Travel</span>';
+      ttToggle.innerHTML = '<svg class="icon"><use href="#i-fast-forward"/></svg><span>' + t("Activar Time Travel") + '</span>';
       ttToggle.classList.remove("btn-stop");
-      ttStatus.textContent = "Inactivo";
+      ttStatus.textContent = t("Inactivo");
       ttStatus.className = "tt-badge tt-badge-idle";
       ttCurrentTime.textContent = "";
       stopFakeClock();
@@ -2643,7 +2673,7 @@ function startFakeClock(targetTimestamp) {
   const offset = targetTimestamp - Date.now();
   function tick() {
     const fakeNow = new Date(Date.now() + offset);
-    ttCurrentTime.textContent = fakeNow.toLocaleString("es-ES", {
+    ttCurrentTime.textContent = fakeNow.toLocaleString(AC_LOCALE, {
       weekday: "short", year: "numeric", month: "short", day: "numeric",
       hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
     });
@@ -2662,20 +2692,20 @@ function stopFakeClock() {
 // Activate time travel
 async function activateTimeTravel() {
   if (!await ensureHostPermissions()) {
-    showStatus("Se necesitan permisos de acceso a páginas web", "error");
+    showStatus(t("Se necesitan permisos de acceso a páginas web"), "error");
     return;
   }
 
   const dateVal = ttDateInput.value;
   const timeVal = ttTimeInput.value || "12:00";
   if (!dateVal) {
-    showStatus("Selecciona una fecha", "error");
+    showStatus(t("Selecciona una fecha"), "error");
     return;
   }
 
   const target = new Date(`${dateVal}T${timeVal}:00`);
   if (isNaN(target.getTime())) {
-    showStatus("Fecha/hora inválida", "error");
+    showStatus(t("Fecha/hora inválida"), "error");
     return;
   }
 
@@ -2689,9 +2719,9 @@ async function activateTimeTravel() {
 
   ttActive = true;
   getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
-  ttToggle.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>Desactivar</span>';
+  ttToggle.innerHTML = '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Desactivar") + '</span>';
   ttToggle.classList.add("btn-stop");
-  ttStatus.textContent = "Viajando en el tiempo";
+  ttStatus.textContent = t("Viajando en el tiempo");
   ttStatus.className = "tt-badge tt-badge-active";
   startFakeClock(targetTimestamp);
 
@@ -2711,9 +2741,9 @@ async function deactivateTimeTravel() {
 
   ttActive = false;
   getActiveTabId().then((tid) => { if (tid) chrome.runtime.sendMessage({ type: "widget-refresh", tabId: tid }).catch(() => {}); });
-  ttToggle.innerHTML = '<svg class="icon"><use href="#i-fast-forward"/></svg><span>Activar Time Travel</span>';
+  ttToggle.innerHTML = '<svg class="icon"><use href="#i-fast-forward"/></svg><span>' + t("Activar Time Travel") + '</span>';
   ttToggle.classList.remove("btn-stop");
-  ttStatus.textContent = "Inactivo";
+  ttStatus.textContent = t("Inactivo");
   ttStatus.className = "tt-badge tt-badge-idle";
   ttCurrentTime.textContent = "";
   stopFakeClock();
@@ -2801,8 +2831,8 @@ async function updateCacheSiteBadge() {
   try {
     const tabId = await getActiveTabId();
     if (!tabId) return;
-    const t = await chrome.tabs.get(tabId);
-    const url = t?.url;
+    const tabObj = await chrome.tabs.get(tabId);
+    const url = tabObj?.url;
     if (url) {
       const host = new URL(url).hostname;
       cacheSiteBadge.textContent = host;
@@ -2813,7 +2843,7 @@ async function updateCacheSiteBadge() {
 // Clear site data (only current site) and reload, optionally adding refreshCache=now
 async function clearSiteData() {
   if (!await ensureHostPermissions()) {
-    showCacheStatus("Se necesitan permisos de acceso a la página", "error");
+    showCacheStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
 
@@ -2823,17 +2853,17 @@ async function clearSiteData() {
   const doSW = document.getElementById("cacheClearServiceWorkers").checked;
 
   if (!doCookies && !doStorage && !doCache && !doSW) {
-    showCacheStatus("Selecciona al menos una opción", "error");
+    showCacheStatus(t("Selecciona al menos una opción"), "error");
     return;
   }
 
   try {
     const tabId = await getActiveTabId();
-    if (!tabId) { showCacheStatus("No se pudo obtener la pestaña", "error"); return; }
+    if (!tabId) { showCacheStatus(t("No se pudo obtener la pestaña"), "error"); return; }
 
-    const t = await chrome.tabs.get(tabId);
-    const url = t?.url;
-    if (!url) { showCacheStatus("No se pudo obtener la URL", "error"); return; }
+    const tabObj = await chrome.tabs.get(tabId);
+    const url = tabObj?.url;
+    if (!url) { showCacheStatus(t("No se pudo obtener la URL"), "error"); return; }
 
     const origin = new URL(url).origin;
 
@@ -2896,7 +2926,7 @@ async function clearSiteData() {
     if (doStorage) items.push("storage");
     if (doCache) items.push("cache");
     if (doSW) items.push("SW");
-    showCacheStatus("Aplicado: " + items.join(", "), "success");
+    showCacheStatus(t("Aplicado: {lista}", { lista: items.join(", ") }), "success");
   } catch (e) {
     showCacheStatus("Error: " + e.message, "error");
   }
@@ -2920,34 +2950,34 @@ const CONSENT_TYPES = [
 
 // GCD character meanings
 const GCD_CHARS = {
-  l: { label: "No configurado", cls: "muted" },
-  p: { label: "Denegado (default, sin update)", cls: "denied" },
-  q: { label: "Denegado \u2192 Denegado (sin cambio)", cls: "denied" },
-  t: { label: "Permitido (default, sin update)", cls: "granted" },
-  r: { label: "Denegado \u2192 Permitido (actualizado)", cls: "granted" },
-  u: { label: "Permitido \u2192 Denegado (revocado)", cls: "denied" },
-  v: { label: "Permitido \u2192 Permitido (confirmado)", cls: "granted" },
-  m: { label: "Sin default \u2192 Denegado", cls: "denied" },
-  n: { label: "Sin default \u2192 Permitido", cls: "granted" },
+  l: { label: t("No configurado"), cls: "muted" },
+  p: { label: t("Denegado (default, sin update)"), cls: "denied" },
+  q: { label: t("Denegado \u2192 Denegado (sin cambio)"), cls: "denied" },
+  t: { label: t("Permitido (default, sin update)"), cls: "granted" },
+  r: { label: t("Denegado \u2192 Permitido (actualizado)"), cls: "granted" },
+  u: { label: t("Permitido \u2192 Denegado (revocado)"), cls: "denied" },
+  v: { label: t("Permitido \u2192 Permitido (confirmado)"), cls: "granted" },
+  m: { label: t("Sin default \u2192 Denegado"), cls: "denied" },
+  n: { label: t("Sin default \u2192 Permitido"), cls: "granted" },
 };
 
 // GCS descriptions
 const GCS_DESC = {
-  G100: "ad_storage: denegado, analytics_storage: denegado",
-  G101: "ad_storage: denegado, analytics_storage: permitido",
-  G110: "ad_storage: permitido, analytics_storage: denegado",
-  G111: "ad_storage: permitido, analytics_storage: permitido",
+  G100: t("ad_storage: denegado, analytics_storage: denegado"),
+  G101: t("ad_storage: denegado, analytics_storage: permitido"),
+  G110: t("ad_storage: permitido, analytics_storage: denegado"),
+  G111: t("ad_storage: permitido, analytics_storage: permitido"),
 };
 
 // Plain-language descriptions per signal
 const CONSENT_SIGNAL_INFO = {
-  ad_storage: "Cookies y almacenamiento para publicidad",
-  analytics_storage: "Cookies y almacenamiento para analítica (GA4)",
-  ad_user_data: "Envío de datos del usuario a Google Ads",
-  ad_personalization: "Personalización de anuncios (remarketing)",
-  personalization_storage: "Preferencias de personalización de contenido",
-  functionality_storage: "Funcionalidad básica del sitio (idioma, vídeo…)",
-  security_storage: "Seguridad (antifraude, autenticación)",
+  ad_storage: t("Cookies y almacenamiento para publicidad"),
+  analytics_storage: t("Cookies y almacenamiento para analítica (GA4)"),
+  ad_user_data: t("Envío de datos del usuario a Google Ads"),
+  ad_personalization: t("Personalización de anuncios (remarketing)"),
+  personalization_storage: t("Preferencias de personalización de contenido"),
+  functionality_storage: t("Funcionalidad básica del sitio (idioma, vídeo…)"),
+  security_storage: t("Seguridad (antifraude, autenticación)"),
 };
 
 // ---- MAIN world: scan consent state ----
@@ -3385,7 +3415,7 @@ function decodeGCDString(gcd) {
   var decoded = {};
   for (var i = 0; i < gcdTypes.length; i++) {
     var ch = m[i + 1].toLowerCase();
-    decoded[gcdTypes[i]] = { char: ch, info: GCD_CHARS[ch] || { label: "Desconocido (" + ch + ")", cls: "muted" } };
+    decoded[gcdTypes[i]] = { char: ch, info: GCD_CHARS[ch] || { label: t("Desconocido ({c})", { c: ch }), cls: "muted" } };
   }
   return decoded;
 }
@@ -3419,8 +3449,8 @@ function gcdLetters(gcd) {
 const CONSENT_AUDIT_RULES = [
   {
     id: "not-configured",
-    title: "Consent Mode debe estar configurado",
-    description: "La web debe declarar al menos un gtag('consent','default',…) o un 'update' para respetar las categorías de consentimiento del usuario.",
+    title: t("Consent Mode debe estar configurado"),
+    description: t("La web debe declarar al menos un gtag('consent','default',…) o un 'update' para respetar las categorías de consentimiento del usuario."),
     severity: "error",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     terminal: true,
@@ -3430,51 +3460,54 @@ const CONSENT_AUDIT_RULES = [
         var gcsHits = (d.networkHits || []).filter(function (h) { return h.gcs; });
         // No acusar a la web si el problema es que no pudimos leer su estado
         if (gcsHits.length > 0 || (d.hasGoogleTagScript && !d.hasDataLayer && !d.hasGoogleTagData)) {
-          return "No se ha podido leer el estado de Consent Mode (la pestaña se cargó antes de activar la extensión). Recarga la página y vuelve a escanear" +
-            (gcsHits.length ? " — los hits salen con gcs=" + gcsHits[gcsHits.length - 1].gcs + ", así que Consent Mode sí está activo." : ".");
+          return gcsHits.length
+            ? t("No se ha podido leer el estado de Consent Mode (la pestaña se cargó antes de activar la extensión). Recarga la página y vuelve a escanear. Los hits salen con gcs={gcs}, así que Consent Mode sí está activo.", { gcs: gcsHits[gcsHits.length - 1].gcs })
+            : t("No se ha podido leer el estado de Consent Mode (la pestaña se cargó antes de activar la extensión). Recarga la página y vuelve a escanear.");
         }
         if (!d.hasGoogleTagScript && !d.hasDataLayer && !d.hasGoogleTagData) {
-          return "No se detecta Google Tag ni GTM en esta página: no hay Consent Mode que auditar.";
+          return t("No se detecta Google Tag ni GTM en esta página: no hay Consent Mode que auditar.");
         }
-        return "Consent Mode no está configurado en esta web. No se están respetando las categorías de consentimiento — GA4 y publicidad envían datos sin control.";
+        return t("Consent Mode no está configurado en esta web. No se están respetando las categorías de consentimiento. GA4 y publicidad envían datos sin control.");
       }
     },
   },
   {
     id: "v2-ad-user-data-missing",
-    title: "Falta ad_user_data (Consent Mode v2)",
-    description: "ad_user_data es una señal de Consent Mode v2 requerida para tráfico del EEE, UK y Suiza desde marzo de 2024 cuando se usan funciones de medición basadas en datos de usuario (Enhanced Conversions, user_id, Customer Match) o audiencias. Sin ella no se envían datos de usuario a Google Ads (peor matching) y los usuarios europeos quedan fuera de las audiencias.",
+    title: t("Falta ad_user_data (Consent Mode v2)"),
+    description: t("ad_user_data es una señal de Consent Mode v2 requerida para tráfico del EEE, UK y Suiza desde marzo de 2024 cuando se usan funciones de medición basadas en datos de usuario (Enhanced Conversions, user_id, Customer Match) o audiencias. Sin ella no se envían datos de usuario a Google Ads (peor matching) y los usuarios europeos quedan fuera de las audiencias."),
     severity: "error",
     docs: "https://support.google.com/tagmanager/answer/13695607",
     check: function (ctx) {
       if (ctx.usingAdsOrAnalytics && !ctx.has("ad_user_data")) {
-        return "Falta ad_user_data (Consent Mode v2, EEA/UK/Suiza desde marzo 2024). Sin ella no se envían datos de usuario a Google (Enhanced Conversions, user_id, Customer Match): las conversiones europeas pierden matching y los usuarios EEA se excluyen de audiencias/remarketing.";
+        return t("Falta ad_user_data (Consent Mode v2, EEA/UK/Suiza desde marzo 2024). Sin ella no se envían datos de usuario a Google (Enhanced Conversions, user_id, Customer Match): las conversiones europeas pierden matching y los usuarios EEA se excluyen de audiencias/remarketing.");
       }
     },
   },
   {
     id: "v2-ad-personalization-missing",
-    title: "Falta ad_personalization (Consent Mode v2)",
-    description: "ad_personalization es una señal de Consent Mode v2 requerida para tráfico del EEE, UK y Suiza desde marzo de 2024 para publicidad personalizada y remarketing. Sin ella, los usuarios europeos no entran en audiencias ni reciben anuncios personalizados.",
+    title: t("Falta ad_personalization (Consent Mode v2)"),
+    description: t("ad_personalization es una señal de Consent Mode v2 requerida para tráfico del EEE, UK y Suiza desde marzo de 2024 para publicidad personalizada y remarketing. Sin ella, los usuarios europeos no entran en audiencias ni reciben anuncios personalizados."),
     severity: "error",
     docs: "https://support.google.com/tagmanager/answer/13695607",
     check: function (ctx) {
       if (ctx.usingAdsOrAnalytics && !ctx.has("ad_personalization")) {
-        return "Falta ad_personalization (Consent Mode v2, EEA/UK/Suiza desde marzo 2024). Sin ella, los usuarios europeos quedan excluidos de audiencias, remarketing y personalización de anuncios.";
+        return t("Falta ad_personalization (Consent Mode v2, EEA/UK/Suiza desde marzo 2024). Sin ella, los usuarios europeos quedan excluidos de audiencias, remarketing y personalización de anuncios.");
       }
     },
   },
   {
     id: "sensitive-default-granted",
-    title: "Defaults deben ser 'denied' para señales sensibles",
-    description: "Para tráfico EEE/UK, ePrivacy y RGPD exigen que las señales que implican cookies no esenciales partan de default='denied'. El ejemplo oficial de Google cubre ad_storage, ad_user_data, ad_personalization y analytics_storage; personalization_storage se incluye como buena práctica de esta auditoría. Un default 'granted' implica tracking antes del consentimiento.",
+    title: t("Defaults deben ser 'denied' para señales sensibles"),
+    description: t("Para tráfico EEE/UK, ePrivacy y RGPD exigen que las señales que implican cookies no esenciales partan de default='denied'. El ejemplo oficial de Google cubre ad_storage, ad_user_data, ad_personalization y analytics_storage; personalization_storage se incluye como buena práctica de esta auditoría. Un default 'granted' implica tracking antes del consentimiento."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
       var msgs = [];
       ctx.SENSITIVE.forEach(function (k) {
         if (ctx.getDef(k) === "granted") {
-          msgs.push(k + " tiene default = granted. Para tráfico EEE debería partir de 'denied' (ePrivacy/RGPD" + (k === "personalization_storage" ? "; buena práctica, no señal de Consent Mode" : "; ejemplo oficial de Google") + ") — el usuario recibe tracking antes de consentir.");
+          msgs.push(k === "personalization_storage"
+            ? t("{senal} tiene default = granted. Para tráfico EEE debería partir de 'denied' (ePrivacy/RGPD; buena práctica, no señal de Consent Mode). El usuario recibe tracking antes de consentir.", { senal: k })
+            : t("{senal} tiene default = granted. Para tráfico EEE debería partir de 'denied' (ePrivacy/RGPD; ejemplo oficial de Google). El usuario recibe tracking antes de consentir.", { senal: k }));
         }
       });
       return msgs.length ? msgs : null;
@@ -3482,116 +3515,116 @@ const CONSENT_AUDIT_RULES = [
   },
   {
     id: "wait-for-update-missing",
-    title: "wait_for_update recomendado con CMPs asíncronas",
-    description: "Si la CMP carga asíncronamente, los primeros eventos pueden dispararse antes del update y perder el consentimiento. Google recomienda ~500ms.",
+    title: t("wait_for_update recomendado con CMPs asíncronas"),
+    description: t("Si la CMP carga asíncronamente, los primeros eventos pueden dispararse antes del update y perder el consentimiento. Google recomienda ~500ms."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
       if (!ctx.data.waitForUpdate) {
-        return "No se detecta wait_for_update. Con CMPs asíncronos pueden perderse los primeros eventos antes del update. Recomendado: 500ms.";
+        return t("No se detecta wait_for_update. Con CMPs asíncronos pueden perderse los primeros eventos antes del update. Recomendado: 500ms.");
       }
     },
   },
   {
     id: "ad-user-data-requires-ad-storage",
-    title: "ad_user_data granted con ad_storage denied (combinación inusual)",
-    description: "Son señales independientes según Google: ad_storage controla las cookies publicitarias y ad_user_data el envío de datos de usuario (Enhanced Conversions, user_id). No es un error, pero la mayoría de CMPs las agrupan en la misma categoría.",
+    title: t("ad_user_data granted con ad_storage denied (combinación inusual)"),
+    description: t("Son señales independientes según Google: ad_storage controla las cookies publicitarias y ad_user_data el envío de datos de usuario (Enhanced Conversions, user_id). No es un error, pero la mayoría de CMPs las agrupan en la misma categoría."),
     severity: "info",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.ad === "denied" && ctx.adUserData === "granted") {
-        return "ad_user_data = granted con ad_storage = denied. Combinación inusual (la mayoría de CMPs las agrupan en la categoría de marketing); comprueba el mapeo del CMP.";
+        return t("ad_user_data = granted con ad_storage = denied. Combinación inusual (la mayoría de CMPs las agrupan en la categoría de marketing); comprueba el mapeo del CMP.");
       }
     },
   },
   {
     id: "ad-personalization-requires-ad-storage",
-    title: "ad_personalization granted con ad_storage denied (combinación inusual)",
-    description: "Son señales independientes según Google: ad_storage controla las cookies publicitarias y ad_personalization la personalización de anuncios. No es un error, pero la mayoría de CMPs las agrupan en la misma categoría.",
+    title: t("ad_personalization granted con ad_storage denied (combinación inusual)"),
+    description: t("Son señales independientes según Google: ad_storage controla las cookies publicitarias y ad_personalization la personalización de anuncios. No es un error, pero la mayoría de CMPs las agrupan en la misma categoría."),
     severity: "info",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.ad === "denied" && ctx.adPers === "granted") {
-        return "ad_personalization = granted con ad_storage = denied. Combinación inusual (la mayoría de CMPs las agrupan en la categoría de marketing); comprueba el mapeo del CMP.";
+        return t("ad_personalization = granted con ad_storage = denied. Combinación inusual (la mayoría de CMPs las agrupan en la categoría de marketing); comprueba el mapeo del CMP.");
       }
     },
   },
   {
     id: "personalization-storage-needs-consent",
-    title: "personalization_storage granted sin consentimiento de ads/analytics",
-    description: "personalization_storage es un 'privacy parameter' que Google no evalúa en sus etiquetas (solo actúa vía additional consent checks). No es estrictamente necesaria según ePrivacy, así que solo debería estar granted si el usuario aceptó una categoría de preferencias/personalización en la CMP.",
+    title: t("personalization_storage granted sin consentimiento de ads/analytics"),
+    description: t("personalization_storage es un 'privacy parameter' que Google no evalúa en sus etiquetas (solo actúa vía additional consent checks). No es estrictamente necesaria según ePrivacy, así que solo debería estar granted si el usuario aceptó una categoría de preferencias/personalización en la CMP."),
     severity: "info",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.bothDenied && ctx.pers === "granted") {
-        return "personalization_storage = granted con ad_storage y analytics_storage denegados. Comprueba que la CMP lo enlaza a una categoría aceptada por el usuario; si no, debería ser denied (buena práctica ePrivacy, no un requisito de Google).";
+        return t("personalization_storage = granted con ad_storage y analytics_storage denegados. Comprueba que la CMP lo enlaza a una categoría aceptada por el usuario; si no, debería ser denied (buena práctica ePrivacy, no un requisito de Google).");
       }
     },
   },
   {
     id: "functionality-storage-strictly-necessary",
-    title: "functionality_storage sólo granted si es estrictamente necesario",
-    description: "Cuando ads + analytics están denegados, functionality_storage sólo debería ser granted si cubre funciones estrictamente necesarias (idioma, sesión básica). Si incluye tracking, debe denegarse.",
+    title: t("functionality_storage sólo granted si es estrictamente necesario"),
+    description: t("Cuando ads + analytics están denegados, functionality_storage sólo debería ser granted si cubre funciones estrictamente necesarias (idioma, sesión básica). Si incluye tracking, debe denegarse."),
     severity: "info",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.bothDenied && ctx.func === "granted") {
-        return "functionality_storage = granted sin consentimiento de analítica/publicidad. Aceptable sólo si cubre funciones estrictamente necesarias (idioma, sesión básica).";
+        return t("functionality_storage = granted sin consentimiento de analítica/publicidad. Aceptable sólo si cubre funciones estrictamente necesarias (idioma, sesión básica).");
       }
     },
   },
   {
     id: "security-storage-usually-granted",
-    title: "security_storage suele mantenerse granted",
-    description: "security_storage cubre antifraude y autenticación y habitualmente se mantiene granted incluso sin consentimiento, porque se considera estrictamente necesaria.",
+    title: t("security_storage suele mantenerse granted"),
+    description: t("security_storage cubre antifraude y autenticación y habitualmente se mantiene granted incluso sin consentimiento, porque se considera estrictamente necesaria."),
     severity: "info",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.bothDenied && ctx.sec === "denied") {
-        return "security_storage = denied. Lo habitual es mantenerlo granted para antifraude/sesión, incluso sin consentimiento.";
+        return t("security_storage = denied. Lo habitual es mantenerlo granted para antifraude/sesión, incluso sin consentimiento.");
       }
     },
   },
   {
     id: "ad-granted-user-data-denied",
-    title: "ad_storage granted pero ad_user_data denied",
-    description: "Con ad_user_data denied no se envían enhanced conversions (datos first-party hasheados) ni user_id, y la exportación de conversiones por click ID hacia Google Ads queda limitada. Las conversiones básicas siguen midiéndose.",
+    title: t("ad_storage granted pero ad_user_data denied"),
+    description: t("Con ad_user_data denied no se envían enhanced conversions (datos first-party hasheados) ni user_id, y la exportación de conversiones por click ID hacia Google Ads queda limitada. Las conversiones básicas siguen midiéndose."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/concepts/consent-mode",
     check: function (ctx) {
       if (ctx.ad === "granted" && ctx.adUserData === "denied") {
-        return "ad_storage = granted pero ad_user_data = denied: no se envían enhanced conversions ni user_id y la exportación de conversiones por click ID queda limitada. Suele indicar un mapeo de CMP incompleto.";
+        return t("ad_storage = granted pero ad_user_data = denied: no se envían enhanced conversions ni user_id y la exportación de conversiones por click ID queda limitada. Suele indicar un mapeo de CMP incompleto.");
       }
     },
   },
   {
     id: "security-denied-when-accepted",
-    title: "security_storage denied con aceptación total es anómalo",
-    description: "Cuando el usuario acepta todo, security_storage debería estar granted. Si sigue denied, probablemente hay un bug en la CMP.",
+    title: t("security_storage denied con aceptación total es anómalo"),
+    description: t("Cuando el usuario acepta todo, security_storage debería estar granted. Si sigue denied, probablemente hay un bug en la CMP."),
     severity: "warn",
     docs: "https://support.google.com/tagmanager/answer/13802165",
     check: function (ctx) {
       if (ctx.ad === "granted" && ctx.an === "granted" && ctx.sec === "denied") {
-        return "security_storage = denied con consentimiento aceptado. Posible bug en la CMP — esta señal debería estar granted casi siempre.";
+        return t("security_storage = denied con consentimiento aceptado. Posible bug en la CMP. Esta señal debería estar granted casi siempre.");
       }
     },
   },
   {
     id: "update-without-default",
-    title: "default debe ejecutarse antes del primer update",
-    description: "Si se dispara gtag('consent','update',...) sin un gtag('consent','default',...) previo, las etiquetas que hayan disparado antes envían hits con las señales sin definir (Google las trata como granted) y el default nunca llega a aplicarse.",
+    title: t("default debe ejecutarse antes del primer update"),
+    description: t("Si se dispara gtag('consent','update',...) sin un gtag('consent','default',...) previo, las etiquetas que hayan disparado antes envían hits con las señales sin definir (Google las trata como granted) y el default nunca llega a aplicarse."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
       if (ctx.updateCalls.length > 0 && ctx.defaultCalls.length === 0) {
-        return "Se detectó gtag('consent','update',...) sin gtag('consent','default',...) previo. Según Google, el default debe ejecutarse antes de cargar gtag/GTM y antes de cualquier config/event; sin él los hits previos salen con señales sin definir (tratadas como granted).";
+        return t("Se detectó gtag('consent','update',...) sin gtag('consent','default',...) previo. Según Google, el default debe ejecutarse antes de cargar gtag/GTM y antes de cualquier config/event; sin él los hits previos salen con señales sin definir (tratadas como granted).");
       }
     },
   },
   {
     id: "default-after-update-order",
-    title: "Orden default → update en dataLayer",
-    description: "El default debe aparecer antes del primer update en dataLayer y antes de cargar gtag/GTM. Si se invierte el orden, el default no surte efecto (no anula un update ya aplicado) y los hits previos salen con señales sin definir, tratadas como granted.",
+    title: t("Orden default → update en dataLayer"),
+    description: t("El default debe aparecer antes del primer update en dataLayer y antes de cargar gtag/GTM. Si se invierte el orden, el default no surte efecto (no anula un update ya aplicado) y los hits previos salen con señales sin definir, tratadas como granted."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
@@ -3599,15 +3632,15 @@ const CONSENT_AUDIT_RULES = [
         var firstDef = ctx.defaultCalls[0].index != null ? ctx.defaultCalls[0].index : -1;
         var firstUpd = ctx.updateCalls[0].index != null ? ctx.updateCalls[0].index : -1;
         if (firstUpd >= 0 && firstDef >= 0 && firstUpd < firstDef) {
-          return "El primer update se ejecutó antes que el default en dataLayer. El orden correcto es default → carga de gtag/GTM → update; en caso contrario el default no surte efecto y los hits previos al update salen con señales sin definir (tratadas como granted). Un default posterior NO sobrescribe un update ya aplicado.";
+          return t("El primer update se ejecutó antes que el default en dataLayer. El orden correcto es default → carga de gtag/GTM → update; en caso contrario el default no surte efecto y los hits previos al update salen con señales sin definir (tratadas como granted). Un default posterior NO sobrescribe un update ya aplicado.");
         }
       }
     },
   },
   {
     id: "multiple-defaults",
-    title: "Defaults solapados con el mismo ámbito regional",
-    description: "Google permite varios gtag('consent','default',…) por página (uno global + uno por región; el más específico prevalece). Solo es problemático que dos defaults fijen la misma señal para el mismo ámbito: el orden de ejecución decide y el resultado es frágil.",
+    title: t("Defaults solapados con el mismo ámbito regional"),
+    description: t("Google permite varios gtag('consent','default',…) por página (uno global + uno por región; el más específico prevalece). Solo es problemático que dos defaults fijen la misma señal para el mismo ámbito: el orden de ejecución decide y el resultado es frágil."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent#region-specific_behavior",
     check: function (ctx) {
@@ -3629,55 +3662,55 @@ const CONSENT_AUDIT_RULES = [
       });
       if (conflicts.length) {
         var uniq = conflicts.filter(function (v, i, a) { return a.indexOf(v) === i; });
-        return "Se detectaron " + calls.length + " llamadas a gtag('consent','default',...) que fijan la misma señal para el mismo ámbito: " + uniq.join(", ") + ". El resultado depende del orden de ejecución. Un default global + defaults por región (más específicos) es correcto y no genera este aviso.";
+        return t("Se detectaron {n} llamadas a gtag('consent','default',...) que fijan la misma señal para el mismo ámbito: {lista}. El resultado depende del orden de ejecución. Un default global + defaults por región (más específicos) es correcto y no genera este aviso.", { n: calls.length, lista: uniq.join(", ") });
       }
     },
   },
   {
     id: "ads-data-redaction-recommended",
-    title: "ads_data_redaction: minimización de datos con publicidad denegada",
-    description: "Con ad_storage denegado, ads_data_redaction=true redacta los identificadores de clic (gclid/dclid) de los pings cookieless de Google Ads y Floodlight. Es una opción de minimización de datos, no una recomendación explícita de Google; no afecta a GA4 y no tiene efecto si ad_storage está granted.",
+    title: t("ads_data_redaction: minimización de datos con publicidad denegada"),
+    description: t("Con ad_storage denegado, ads_data_redaction=true redacta los identificadores de clic (gclid/dclid) de los pings cookieless de Google Ads y Floodlight. Es una opción de minimización de datos, no una recomendación explícita de Google; no afecta a GA4 y no tiene efecto si ad_storage está granted."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
       if (ctx.ad === "denied" && ctx.data.adsDataRedaction !== true) {
-        return "ad_storage está denegado pero ads_data_redaction no está activo. Valora activarlo para redactar gclid/dclid de los pings de Google Ads/Floodlight sin consentimiento (minimización de datos; GA4 no se ve afectado).";
+        return t("ad_storage está denegado pero ads_data_redaction no está activo. Valora activarlo para redactar gclid/dclid de los pings de Google Ads/Floodlight sin consentimiento (minimización de datos; GA4 no se ve afectado).");
       }
     },
   },
   {
     id: "url-passthrough-hint",
-    title: "url_passthrough conserva los click IDs sin cookies",
-    description: "Con ad_storage denegado, url_passthrough=true pasa gclid/dclid/wbraid por la URL entre páginas, conservando la atribución de campañas sin usar cookies.",
+    title: t("url_passthrough conserva los click IDs sin cookies"),
+    description: t("Con ad_storage denegado, url_passthrough=true pasa gclid/dclid/wbraid por la URL entre páginas, conservando la atribución de campañas sin usar cookies."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
     check: function (ctx) {
       if (ctx.ad === "denied" && ctx.data.urlPassthrough !== true) {
-        return "ad_storage está denegado y url_passthrough no está activo. Sin él se pierde el gclid al navegar — valora activarlo para conservar la atribución.";
+        return t("ad_storage está denegado y url_passthrough no está activo. Sin él se pierde el gclid al navegar. Valora activarlo para conservar la atribución.");
       }
     },
   },
   {
     id: "advanced-mode-pings",
-    title: "Modo Avanzado: pings sin consentimiento",
-    description: "Se detectaron hits de Google enviados con todo el consentimiento denegado (gcs=G100). Es el comportamiento del modo Avanzado — válido para Google, pero algunas autoridades europeas lo cuestionan; confirma que encaja con tu política de privacidad.",
+    title: t("Modo Avanzado: pings sin consentimiento"),
+    description: t("Se detectaron hits de Google enviados con todo el consentimiento denegado (gcs=G100). Es el comportamiento del modo Avanzado. Válido para Google, pero algunas autoridades europeas lo cuestionan; confirma que encaja con tu política de privacidad."),
     severity: "info",
     docs: "https://support.google.com/analytics/answer/9976101",
     check: function (ctx) {
       if (ctx.deniedPings.length > 0) {
-        return "Se enviaron " + ctx.deniedPings.length + " pings cookieless con el consentimiento denegado (modo Avanzado). Confirma que tu política de privacidad lo contempla.";
+        return t("Se enviaron {n} pings cookieless con el consentimiento denegado (modo Avanzado). Confirma que tu política de privacidad lo contempla.", { n: ctx.deniedPings.length });
       }
     },
   },
   {
     id: "region-specific-defaults",
-    title: "Defaults por región (parámetro region)",
-    description: "gtag('consent','default',…) acepta un array region para aplicar denied sólo donde la ley lo exige (p.ej. EEA) y granted en el resto, maximizando datos donde es legal.",
+    title: t("Defaults por región (parámetro region)"),
+    description: t("gtag('consent','default',…) acepta un array region para aplicar denied sólo donde la ley lo exige (p.ej. EEA) y granted en el resto, maximizando datos donde es legal."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent#region-specific_behavior",
     check: function (ctx) {
       if (ctx.defaultCalls.length > 0 && ctx.data.regions.length === 0 && ctx.getDef("ad_storage") === "denied") {
-        return "El default denegado se aplica globalmente (sin parámetro region). Valora defaults por región: denied sólo en EEA/UK y granted donde no se exige consentimiento previo.";
+        return t("El default denegado se aplica globalmente (sin parámetro region). Valora defaults por región: denied sólo en EEA/UK y granted donde no se exige consentimiento previo.");
       }
     },
   },
@@ -3744,7 +3777,7 @@ function auditConsent(data) {
   var ORDER = { error: 0, warn: 1, info: 2, ok: 3 };
   findings.sort(function (a, b) { return ORDER[a.severity] - ORDER[b.severity]; });
   if (findings.length === 0) {
-    findings.push({ severity: "ok", message: "Configuración coherente con Consent Mode v2 y con el consentimiento del usuario." });
+    findings.push({ severity: "ok", message: t("Configuración coherente con Consent Mode v2 y con el consentimiento del usuario.") });
   }
   return findings;
 }
@@ -3787,53 +3820,53 @@ function renderConsentResults(data) {
   var diagTone = "neutral";
   if (pageUnreadable) {
     consentBanner.className = "cm-banner cm-banner-pending";
-    consentBadge.textContent = "Recarga la página";
+    consentBadge.textContent = t("Recarga la página");
     consentBadge.className = "cm-badge cm-badge-pending";
     diagText = hitsWithGcs.length
-      ? "Se detectan hits con parámetro gcs (" + escapeHtml(hitsWithGcs[hitsWithGcs.length - 1].gcs) + "), así que Consent Mode está activo, pero no se puede leer su estado: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear."
-      : "Hay gtag/GTM en la página pero no se puede leer su estado de consentimiento: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear.";
+      ? t("Se detectan hits con parámetro gcs ({gcs}), así que Consent Mode está activo, pero no se puede leer su estado: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear.", { gcs: escapeHtml(hitsWithGcs[hitsWithGcs.length - 1].gcs) })
+      : t("Hay gtag/GTM en la página pero no se puede leer su estado de consentimiento: la pestaña se cargó antes de activar la extensión. Recarga la página y vuelve a escanear.");
     diagTone = "pending";
   } else if (noGoogleTag) {
     consentBanner.className = "cm-banner cm-banner-unknown";
-    consentBadge.textContent = "Sin gtag/GTM";
+    consentBadge.textContent = t("Sin gtag/GTM");
     consentBadge.className = "cm-badge cm-badge-inactive";
-    diagText = "No se detecta Google Tag ni GTM en esta página, así que no hay Consent Mode que auditar.";
+    diagText = t("No se detecta Google Tag ni GTM en esta página, así que no hay Consent Mode que auditar.");
     diagTone = "neutral";
   } else if (notConfigured) {
     consentBanner.className = "cm-banner cm-banner-alert";
-    consentBadge.textContent = "No configurado";
+    consentBadge.textContent = t("No configurado");
     consentBadge.className = "cm-badge cm-badge-alert";
-    diagText = "Sin Consent Mode: GA4 y Ads reciben datos sin control del usuario.";
+    diagText = t("Sin Consent Mode: GA4 y Ads reciben datos sin control del usuario.");
     diagTone = "alert";
   } else if (data.gcsCode === "G111") {
     consentBanner.className = "cm-banner cm-banner-granted";
-    consentBadge.textContent = "Aceptado";
+    consentBadge.textContent = t("Aceptado");
     consentBadge.className = "cm-badge cm-badge-granted";
-    diagText = "Todo aceptado: GA4 y Ads reciben datos completos.";
+    diagText = t("Todo aceptado: GA4 y Ads reciben datos completos.");
     diagTone = "ok";
   } else if (data.gcsCode === "G100") {
     consentBanner.className = "cm-banner cm-banner-denied";
-    consentBadge.textContent = "Denegado";
+    consentBadge.textContent = t("Denegado");
     consentBadge.className = "cm-badge cm-badge-denied";
-    diagText = "Todo denegado: como mucho, pings anónimos sin cookies.";
+    diagText = t("Todo denegado: como mucho, pings anónimos sin cookies.");
     diagTone = "neutral";
   } else if (data.gcsCode === "G110") {
     consentBanner.className = "cm-banner cm-banner-partial";
-    consentBadge.textContent = "Parcial";
+    consentBadge.textContent = t("Parcial");
     consentBadge.className = "cm-badge cm-badge-partial";
-    diagText = "Consentimiento parcial: publicidad aceptada, analítica denegada.";
+    diagText = t("Consentimiento parcial: publicidad aceptada, analítica denegada.");
     diagTone = "partial";
   } else if (data.gcsCode === "G101") {
     consentBanner.className = "cm-banner cm-banner-partial";
-    consentBadge.textContent = "Parcial";
+    consentBadge.textContent = t("Parcial");
     consentBadge.className = "cm-badge cm-badge-partial";
-    diagText = "Consentimiento parcial: analítica aceptada, publicidad denegada.";
+    diagText = t("Consentimiento parcial: analítica aceptada, publicidad denegada.");
     diagTone = "partial";
   } else {
     consentBanner.className = "cm-banner cm-banner-active";
-    consentBadge.textContent = "Implementado";
+    consentBadge.textContent = t("Implementado");
     consentBadge.className = "cm-badge cm-badge-active";
-    diagText = "Consent Mode implementado — estado personalizado o en transición.";
+    diagText = t("Consent Mode implementado, con estado personalizado o en transición.");
     diagTone = "neutral";
   }
 
@@ -3847,15 +3880,15 @@ function renderConsentResults(data) {
     } else {
       consentChoiceChip.classList.remove("hidden");
       if (hasAnyUpdate) {
-        consentChoiceChip.textContent = "elección registrada";
+        consentChoiceChip.textContent = t("elección registrada");
         consentChoiceChip.className = "cm-choice-chip cm-choice-done";
-        consentChoiceChip.title = "Se ha ejecutado gtag('consent','update',…): el usuario ya decidió (ahora o en una visita anterior recordada por el CMP).";
-        diagText += " El usuario ya ha decidido (hay update).";
+        consentChoiceChip.title = t("Se ha ejecutado gtag('consent','update',…): el usuario ya decidió (ahora o en una visita anterior recordada por el CMP).");
+        diagText += " " + t("El usuario ya ha decidido (hay update).");
       } else {
-        consentChoiceChip.textContent = "sin elección aún";
+        consentChoiceChip.textContent = t("sin elección aún");
         consentChoiceChip.className = "cm-choice-chip cm-choice-pending";
-        consentChoiceChip.title = "No se ha ejecutado ningún gtag('consent','update',…): lo que ves es el estado por defecto, en vigor mientras el usuario no interactúe con el banner.";
-        diagText += " Aún sin decisión del usuario: es el estado por defecto, que está en vigor igualmente.";
+        consentChoiceChip.title = t("No se ha ejecutado ningún gtag('consent','update',…): lo que ves es el estado por defecto, en vigor mientras el usuario no interactúe con el banner.");
+        diagText += " " + t("Aún sin decisión del usuario: es el estado por defecto, que está en vigor igualmente.");
       }
     }
   }
@@ -3892,14 +3925,14 @@ function renderConsentResults(data) {
       var anNow = data.signals.analytics_storage && data.signals.analytics_storage.current;
       var deniedNow = adNow === "denied" && anNow === "denied";
       if (hasDeniedPing) {
-        consentModeType.textContent = "Modo Avanzado";
-        consentModeType.title = "Los tags cargan siempre y envían pings sin cookies aunque el consentimiento esté denegado.";
+        consentModeType.textContent = t("Modo Avanzado");
+        consentModeType.title = t("Los tags cargan siempre y envían pings sin cookies aunque el consentimiento esté denegado.");
       } else if (deniedNow && hits.length === 0) {
-        consentModeType.textContent = "Modo Básico (probable)";
-        consentModeType.title = "Con el consentimiento denegado no se envía ningún hit — los tags quedan bloqueados hasta el update.";
+        consentModeType.textContent = t("Modo Básico (probable)");
+        consentModeType.title = t("Con el consentimiento denegado no se envía ningún hit. Los tags quedan bloqueados hasta el update.");
       } else {
-        consentModeType.textContent = "Modo por determinar";
-        consentModeType.title = "Rechaza el consentimiento en la web y re-escanea para determinarlo.";
+        consentModeType.textContent = t("Modo por determinar");
+        consentModeType.title = t("Rechaza el consentimiento en la web y re-escanea para determinarlo.");
       }
       var extras = [];
       if (data.waitForUpdate) extras.push("wait_for_update " + data.waitForUpdate + " ms");
@@ -3931,11 +3964,11 @@ function renderConsentResults(data) {
   var nInfo = findings.filter(function (f) { return f.severity === "info"; }).length;
   if (consentAuditSummary) {
     var parts = [];
-    if (nErr) parts.push('<span class="cm-audit-count cm-count-err">' + nErr + ' error' + (nErr > 1 ? "es" : "") + '</span>');
-    if (nWarn) parts.push('<span class="cm-audit-count cm-count-warn">' + nWarn + ' aviso' + (nWarn > 1 ? "s" : "") + '</span>');
+    if (nErr) parts.push('<span class="cm-audit-count cm-count-err">' + (nErr > 1 ? t("{n} errores", { n: nErr }) : t("1 error")) + '</span>');
+    if (nWarn) parts.push('<span class="cm-audit-count cm-count-warn">' + (nWarn > 1 ? t("{n} avisos", { n: nWarn }) : t("1 aviso")) + '</span>');
     if (nInfo) parts.push('<span class="cm-audit-count cm-count-info">' + nInfo + ' info</span>');
-    if (!parts.length) parts.push('<span class="cm-audit-count cm-count-ok">todo correcto \u2713</span>');
-    consentAuditSummary.innerHTML = 'Auditoría ' + parts.join(" ");
+    if (!parts.length) parts.push('<span class="cm-audit-count cm-count-ok">' + t("todo correcto") + ' ✓</span>');
+    consentAuditSummary.innerHTML = t("Auditoría") + ' ' + parts.join(" ");
   }
   if (consentAuditDetails) consentAuditDetails.open = nErr > 0;
   consentAuditSection.classList.remove("hidden");
@@ -3945,7 +3978,7 @@ function renderConsentResults(data) {
     consentGCS.textContent = data.gcsCode;
     consentGCSDesc.textContent = GCS_DESC[data.gcsCode] || "";
   } else {
-    consentGCS.textContent = data.detected ? "Sin datos" : "\u2014";
+    consentGCS.textContent = data.detected ? t("Sin datos") : "\u2014";
     consentGCSDesc.textContent = "";
   }
 
@@ -3955,10 +3988,10 @@ function renderConsentResults(data) {
     consentGCD.textContent = gcdCalc;
     var lc = gcdLetters(gcdCalc), lr = gcdLetters(data.gcdRaw);
     consentGCDDesc.textContent = (data.gcdRaw && lr && lc && lr !== lc)
-      ? "Red: " + data.gcdRaw
+      ? t("Red: {gcd}", { gcd: data.gcdRaw })
       : "";
   } else {
-    consentGCD.textContent = data.detected ? "Sin datos" : "\u2014";
+    consentGCD.textContent = data.detected ? t("Sin datos") : "\u2014";
     consentGCDDesc.textContent = "";
   }
 
@@ -3966,7 +3999,7 @@ function renderConsentResults(data) {
   consentSignalsBody.innerHTML = "";
   var sigHead = document.createElement("div");
   sigHead.className = "cm-sig-row cm-sig-head";
-  sigHead.innerHTML = "<span>Señal</span><span>Default</span><span>Actual</span>";
+  sigHead.innerHTML = "<span>" + t("Señal") + "</span><span>Default</span><span>" + t("Actual") + "</span>";
   consentSignalsBody.appendChild(sigHead);
   // Ojo con la semántica: una señal SIN declarar no es "denied" — los tags de
   // Google actúan como si fuese granted. Para las señales sensibles eso es un
@@ -3976,12 +4009,12 @@ function renderConsentResults(data) {
     opts = opts || {};
     if (!v) {
       if (opts.updateCol) {
-        return '<span class="cm-pill cm-pill-unset" title="Sin update todavía — el usuario no ha interactuado con el banner">—</span>';
+        return '<span class="cm-pill cm-pill-unset" title="' + t("Sin update todavía. El usuario no ha interactuado con el banner") + '">—</span>';
       }
       if (opts.sensitive) {
-        return '<span class="cm-pill cm-pill-missing" title="Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.">sin definir ⚠</span>';
+        return '<span class="cm-pill cm-pill-missing" title="' + t("Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.") + '">' + t("sin definir") + ' ⚠</span>';
       }
-      return '<span class="cm-pill cm-pill-unset" title="Sin configurar — para esta señal suele ser aceptable (por defecto se comporta como granted)">sin definir</span>';
+      return '<span class="cm-pill cm-pill-unset" title="' + t("Sin configurar. Para esta señal suele ser aceptable (por defecto se comporta como granted)") + '">' + t("sin definir") + '</span>';
     }
     return '<span class="cm-pill cm-pill-' + v + '">' + v + '</span>';
   };
@@ -4057,7 +4090,7 @@ function renderConsentResults(data) {
       var div = document.createElement("div");
       var denied = hit.gcs === "G100";
       div.className = "cm-network-hit" + (denied ? " cm-hit-denied" : "");
-      var time = new Date(hit.timestamp).toLocaleTimeString("es-ES", { hour12: false });
+      var time = new Date(hit.timestamp).toLocaleTimeString(AC_LOCALE, { hour12: false });
       div.title = "gcs=" + hit.gcs + (hit.gcd ? " · gcd=" + hit.gcd : "");
       div.innerHTML =
         '<span class="cm-net-time">' + time + '</span>' +
@@ -4079,7 +4112,7 @@ function hitStatePill(gcs) {
   var tip = "ads " + (ad ? "\u2713" : "\u2715") + " · analytics " + (an ? "\u2713" : "\u2715") + " (" + gcs + ")";
   if (ad && an) return '<span class="cm-hit-state cm-hit-ok" title="' + tip + '">\u2713</span>';
   if (!ad && !an) return '<span class="cm-hit-state cm-hit-no" title="' + tip + '">\u2715</span>';
-  return '<span class="cm-hit-state cm-hit-mid" title="' + tip + '">parcial</span>';
+  return '<span class="cm-hit-state cm-hit-mid" title="' + tip + '">' + t("parcial") + '</span>';
 }
 
 // ---- Calculadora GCD (pega cualquier valor gcd y lo decodifica) ----
@@ -4090,7 +4123,7 @@ function renderGcdCalc() {
   if (!raw) return;
   var decoded = decodeGCDString(raw);
   if (!decoded) {
-    consentGcdCalcOut.innerHTML = '<div class="cm-calc-invalid">Formato no reconocido — un gcd válido empieza por 1 y alterna dígito+letra, p.ej. 13p3p3p3p5l1</div>';
+    consentGcdCalcOut.innerHTML = '<div class="cm-calc-invalid">' + t("Formato no reconocido. Un gcd válido empieza por 1 y alterna dígito y letra, p. ej. 13p3p3p3p5l1") + '</div>';
     return;
   }
   Object.keys(decoded).forEach(function (type) {
@@ -4134,45 +4167,45 @@ if (consentHitsInfoBtn && consentHitsInfoPop) {
 // ---- Copiar informe de Consent Mode (para compartir con el equipo) ----
 function buildConsentReport(data) {
   var L = [];
-  L.push("CONSENT MODE — " + (lastConsentHost || "página actual") + " — " + new Date().toLocaleString("es-ES"));
+  L.push("CONSENT MODE, " + (lastConsentHost || t("página actual")) + ", " + new Date().toLocaleString(AC_LOCALE));
   var choseAlready = CONSENT_TYPES.some(function (ct) { var sg = data.signals[ct.key]; return sg && sg.update; });
-  L.push("Vigente: " + consentBadge.textContent + (data.gcsCode ? " (" + data.gcsCode + ")" : "") +
-         " · Elección del usuario: " + (choseAlready ? "registrada" : "pendiente (rige el default)") +
-         " · Versión: " + (data.v2 ? "v2" : "v1") + (data.cmp ? " · CMP: " + data.cmp : ""));
-  L.push("wait_for_update: " + (data.waitForUpdate ? data.waitForUpdate + " ms" : "no detectado") +
-         " · ads_data_redaction: " + (data.adsDataRedaction === null ? "no detectado" : data.adsDataRedaction ? "activo" : "off") +
-         " · url_passthrough: " + (data.urlPassthrough === null ? "no detectado" : data.urlPassthrough ? "activo" : "off") +
+  L.push(t("Vigente") + ": " + consentBadge.textContent + (data.gcsCode ? " (" + data.gcsCode + ")" : "") +
+         " · " + t("Elección del usuario") + ": " + (choseAlready ? t("registrada") : t("pendiente (rige el default)")) +
+         " · " + t("Versión") + ": " + (data.v2 ? "v2" : "v1") + (data.cmp ? " · CMP: " + data.cmp : ""));
+  L.push("wait_for_update: " + (data.waitForUpdate ? data.waitForUpdate + " ms" : t("no detectado")) +
+         " · ads_data_redaction: " + (data.adsDataRedaction === null ? t("no detectado") : data.adsDataRedaction ? t("activo") : "off") +
+         " · url_passthrough: " + (data.urlPassthrough === null ? t("no detectado") : data.urlPassthrough ? t("activo") : "off") +
          " · region: " + (data.regions.length ? data.regions.join(",") : "global"));
   L.push("");
-  L.push("Señales:");
+  L.push(t("Señales") + ":");
   CONSENT_TYPES.forEach(function (ct) {
     var sig = data.signals[ct.key];
     if (!sig) return;
     var line = "  " + ct.key + ": " + (sig.current || "not set");
     if (sig.default && sig.update && sig.default !== sig.update) line += "  (default " + sig.default + " \u2192 " + sig.update + ")";
-    else if (sig.default && !sig.update) line += "  (default, sin update)";
+    else if (sig.default && !sig.update) line += "  (" + t("default, sin update") + ")";
     L.push(line);
   });
   var findings = auditConsent(data);
   L.push("");
-  L.push("Auditoría:");
+  L.push(t("Auditoría") + ":");
   findings.forEach(function (f) { L.push("  [" + f.severity.toUpperCase() + "] " + f.message); });
   if (data.networkHits.length > 0) {
     L.push("");
-    L.push("Hits de Google (últimos " + data.networkHits.length + "):");
+    L.push(t("Hits de Google (últimos {n})", { n: data.networkHits.length }) + ":");
     data.networkHits.forEach(function (h) {
-      L.push("  " + new Date(h.timestamp).toLocaleTimeString("es-ES", { hour12: false }) + "  " + (h.vendor || "Google") + (h.en ? " " + h.en : "") + (h.gcs ? "  gcs=" + h.gcs : "") + (h.gcs === "G100" ? "  [ping sin consentimiento]" : ""));
+      L.push("  " + new Date(h.timestamp).toLocaleTimeString(AC_LOCALE, { hour12: false }) + "  " + (h.vendor || "Google") + (h.en ? " " + h.en : "") + (h.gcs ? "  gcs=" + h.gcs : "") + (h.gcs === "G100" ? "  [" + t("ping sin consentimiento") + "]" : ""));
     });
   }
   return L.join("\n");
 }
 if (consentCopyBtn) consentCopyBtn.addEventListener("click", async () => {
-  if (!lastConsentData) { showStatus("Primero escanea la página", "error"); return; }
+  if (!lastConsentData) { showStatus(t("Primero escanea la página"), "error"); return; }
   try {
     await navigator.clipboard.writeText(buildConsentReport(lastConsentData));
-    showStatus("Informe de Consent Mode copiado", "success");
+    showStatus(t("Informe de Consent Mode copiado"), "success");
   } catch (e) {
-    showStatus("No se pudo copiar", "error");
+    showStatus(t("No se pudo copiar"), "error");
   }
 });
 
@@ -4200,13 +4233,13 @@ async function runConsentScan() {
 
   const tabId = await getActiveTabId();
   if (!tabId) {
-    showStatus("No se pudo obtener la pestaña activa", "error");
+    showStatus(t("No se pudo obtener la pestaña activa"), "error");
     return;
   }
 
   try {
-    const t = await chrome.tabs.get(tabId);
-    lastConsentHost = t.url ? new URL(t.url).hostname : "";
+    const tabObj = await chrome.tabs.get(tabId);
+    lastConsentHost = tabObj.url ? new URL(tabObj.url).hostname : "";
   } catch (e) {}
 
   // Always re-inject in panel mode (page may have navigated)
@@ -4236,14 +4269,14 @@ async function runConsentScan() {
       renderConsentResults(result.result);
     }
   } catch (e) {
-    showStatus("Error al escanear: " + e.message, "error");
+    showStatus(t("Error al escanear: {msg}", { msg: e.message }), "error");
   }
 }
 
 // Manual scan button — el click es un gesto válido, así que aquí sí podemos pedir permisos
 consentScanBtn.addEventListener("click", async () => {
   if (!await ensureHostPermissions()) {
-    showStatus("Se necesitan permisos de acceso a la página", "error");
+    showStatus(t("Se necesitan permisos de acceso a la página"), "error");
     return;
   }
   consentInterceptorInjected = false;
@@ -4263,7 +4296,7 @@ consentScanBtn.addEventListener("click", async () => {
     if (rendered) return;
     // Acordeón compacto agrupado por severidad: una línea por regla,
     // la descripción sólo se muestra al desplegarla.
-    const ORDER = [["error", "Errores"], ["warn", "Avisos"], ["info", "Info"]];
+    const ORDER = [["error", t("Errores")], ["warn", t("Avisos")], ["info", "Info"]];
     ORDER.forEach(function (group) {
       const sevKey = group[0];
       const rules = CONSENT_AUDIT_RULES.filter(function (r) { return r.severity === sevKey; });
@@ -4297,7 +4330,7 @@ consentScanBtn.addEventListener("click", async () => {
           link.href = rule.docs;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = "Ver documentación →";
+          link.textContent = t("Ver documentación") + " →";
           item.appendChild(link);
         }
         list.appendChild(item);
@@ -4387,13 +4420,12 @@ function caRelTime(tsSec, now) {
   now = now || (Date.now() / 1000);
   const diff = now - tsSec;
   const abs = Math.abs(diff);
-  const label = diff >= 0 ? "hace " : "en ";
   let text;
   if (abs < 60) text = Math.round(abs) + " s";
   else if (abs < 3600) text = Math.round(abs / 60) + " min";
   else if (abs < 86400) text = (abs / 3600).toFixed(1) + " h";
   else text = Math.round(abs / 86400) + " d";
-  return label + text;
+  return diff >= 0 ? t("hace {x}", { x: text }) : t("en {x}", { x: text });
 }
 
 
@@ -4412,14 +4444,14 @@ function caValidateCookieAttrs(cookie, eTLDplus1) {
     if (dom !== expectedDomain) {
       issues.push({
         severity: "error",
-        title: "Domain del cookie no cubre el eTLD+1",
-        detail: `Se esperaba ".${expectedDomain}" y está en "${cookie.domain}". Los subdominios no compartirán la cookie y la sesión se romperá al cambiar de subdominio.`,
+        title: t("Domain del cookie no cubre el eTLD+1"),
+        detail: t("Se esperaba \".{esperado}\" y está en \"{dominio}\". Los subdominios no compartirán la cookie y la sesión se romperá al cambiar de subdominio.", { esperado: expectedDomain, dominio: cookie.domain }),
       });
     } else if (!cookie.domain.startsWith(".")) {
       issues.push({
         severity: "warn",
-        title: "Falta el punto inicial en Domain",
-        detail: `Domain "${cookie.domain}" restringe la cookie al host exacto. Para compartir con subdominios debería ser ".${expectedDomain}".`,
+        title: t("Falta el punto inicial en Domain"),
+        detail: t("Domain \"{dominio}\" restringe la cookie al host exacto. Para compartir con subdominios debería ser \".{esperado}\".", { esperado: expectedDomain, dominio: cookie.domain }),
       });
     }
   }
@@ -4429,16 +4461,16 @@ function caValidateCookieAttrs(cookie, eTLDplus1) {
   if (ss === "strict") {
     issues.push({
       severity: "error",
-      title: "SameSite=Strict detectado",
-      detail: `La cookie no se envía si el usuario llega desde otro sitio. Usa "Lax" (por defecto) o "None" si necesitas cross-domain.`,
+      title: t("SameSite=Strict detectado"),
+      detail: t("La cookie no se envía si el usuario llega desde otro sitio. Usa \"Lax\" (por defecto) o \"None\" si necesitas cross-domain."),
     });
   }
   if (ss === "no_restriction" || ss === "none") {
     if (!cookie.secure) {
       issues.push({
         severity: "error",
-        title: "SameSite=None sin Secure",
-        detail: "Navegadores modernos descartan cookies con SameSite=None sin el flag Secure (requiere HTTPS).",
+        title: t("SameSite=None sin Secure"),
+        detail: t("Navegadores modernos descartan cookies con SameSite=None sin el flag Secure (requiere HTTPS)."),
       });
     }
   }
@@ -4447,8 +4479,8 @@ function caValidateCookieAttrs(cookie, eTLDplus1) {
   if (cookie.session) {
     issues.push({
       severity: "warn",
-      title: "Cookie de sesión (sin Expires)",
-      detail: `${cookie.name} se pierde al cerrar el navegador. GA4 configura 2 años por defecto. Revisa quién la está sobreescribiendo.`,
+      title: t("Cookie de sesión (sin Expires)"),
+      detail: t("{nombre} se pierde al cerrar el navegador. GA4 configura 2 años por defecto. Revisa quién la está sobreescribiendo.", { nombre: cookie.name }),
     });
   }
 
@@ -4466,21 +4498,23 @@ function caRenderCookies(initial, cookies, eTLDplus1) {
   const lost = (initial.cookies || []).filter(c => !currentNames.has(c.name));
   const total = ((caCurrentSnapshot && caCurrentSnapshot.allCookies) || initial.allCookies || []).length;
   let html = '<div class="ca-ck-bar">' +
-    '<span>' + source.length + ' cookie' + (source.length !== 1 ? 's' : '') + (caShowAllCookies ? '' : ' de tracking') + '</span>' +
-    (total > 0 ? '<button type="button" class="ca-ck-toggle" data-catoggle>' + (caShowAllCookies ? 'ver solo tracking' : 'ver todas (' + total + ')') + '</button>' : '') +
+    '<span>' + (caShowAllCookies
+      ? (source.length === 1 ? t("1 cookie") : t("{n} cookies", { n: source.length }))
+      : (source.length === 1 ? t("1 cookie de tracking") : t("{n} cookies de tracking", { n: source.length }))) + '</span>' +
+    (total > 0 ? '<button type="button" class="ca-ck-toggle" data-catoggle>' + (caShowAllCookies ? t("ver solo tracking") : t("ver todas ({n})", { n: total })) + '</button>' : '') +
     '</div>';
   html += '<div class="ca-ck-table">';
-  html += '<div class="ca-ck-row ca-ck-head"><span>Cookie</span><span>Dominio</span><span>Expira</span><span></span></div>';
+  html += '<div class="ca-ck-row ca-ck-head"><span>Cookie</span><span>' + t("Dominio") + '</span><span>' + t("Expira") + '</span><span></span></div>';
   lost.forEach(function (c) {
-    html += '<div class="ca-ck-row ca-ck-lost" title="Estaba al iniciar el audit y ya no existe">' +
+    html += '<div class="ca-ck-row ca-ck-lost" title="' + t("Estaba al iniciar el audit y ya no existe") + '">' +
       '<span class="ca-mono">' + escapeHtml(c.name) + '</span>' +
       '<span>' + escapeHtml(c.domain || "") + '</span>' +
       '<span></span>' +
-      '<span class="ca-ck-flag ca-ck-flag-lost">perdida</span></div>';
+      '<span class="ca-ck-flag ca-ck-flag-lost">' + t("perdida") + '</span></div>';
   });
   source.forEach(function (c) {
     const issues = caValidateCookieAttrs(c, eTLDplus1).filter(i => i.severity !== "info");
-    let tip = "valor: " + truncateValue(c.value || "");
+    let tip = t("valor") + ": " + truncateValue(c.value || "");
     if (c.sameSite) tip += " · SameSite=" + c.sameSite;
     if (c.secure) tip += " · Secure";
     issues.forEach(function (i) { tip += "\n⚠ " + i.title + ": " + i.detail; });
@@ -4500,7 +4534,7 @@ function caRenderCookies(initial, cookies, eTLDplus1) {
 // --- Sub-pestaña Timeline: una línea por evento, diff en tooltip ---
 function caRenderTimeline2(events) {
   if (!events.length) {
-    return '<div class="dl-empty">Aún no hay eventos. Navega por la web con el audit activo y aparecerán aquí.</div>';
+    return '<div class="dl-empty">' + t("Aún no hay eventos. Navega por la web con el audit activo y aparecerán aquí.") + '</div>';
   }
   let html = '<div class="ca-tl2-body">';
   events.slice().reverse().forEach(function (e) { html += caTl2Row(e); });
@@ -4509,14 +4543,14 @@ function caRenderTimeline2(events) {
 }
 
 function caTl2Row(e) {
-  const time = new Date(e.ts).toLocaleTimeString("es-ES", { hour12: false });
+  const time = new Date(e.ts).toLocaleTimeString(AC_LOCALE, { hour12: false });
   let chip = "", chipCls = "ca-tl2-mut", main = "", extra = "", rowCls = "", tip = "";
   if (e.type === "nav") {
-    chip = e.initial ? "inicio" : "nav"; chipCls = "ca-tl2-nav";
+    chip = e.initial ? t("inicio") : "nav"; chipCls = "ca-tl2-nav";
     main = e.hostname || "";
     const adm = e.url && e.url.match(/[?&](gclid|gbraid|wbraid|dclid)=([^&#]+)/);
     if (adm) {
-      extra = "aterrizaje de anuncio (" + adm[1] + ")";
+      extra = t("aterrizaje de anuncio ({param})", { param: adm[1] });
       rowCls += " ca-tl2-adclick";
       tip = adm[1] + "=" + adm[2];
     }
@@ -4524,27 +4558,27 @@ function caTl2Row(e) {
     if (e.adClick) {
       chip = "ad click"; chipCls = "ca-tl2-ok";
       main = (e.fromETLD || "") + " → " + (e.toETLD || "");
-      extra = "aterrizaje de anuncio (" + (e.clickParam || "gclid") + ")";
+      extra = t("aterrizaje de anuncio ({param})", { param: e.clickParam || "gclid" });
       rowCls = " ca-tl2-adclick";
     } else {
-      chip = "salto"; chipCls = "ca-tl2-nav";
+      chip = t("salto"); chipCls = "ca-tl2-nav";
       main = (e.fromETLD || "") + " → " + (e.toETLD || "");
-      extra = e.hasLinker ? "con _gl" : "sin _gl";
+      extra = e.hasLinker ? t("con _gl") : t("sin _gl");
     }
   } else if (e.type === "cookie") {
-    const action = e.removed ? "borrada" : (e.oldValue == null ? "creada" : "cambiada");
+    const action = e.removed ? t("borrada") : (e.oldValue == null ? t("creada") : t("cambiada"));
     chip = action;
     chipCls = e.removed ? "ca-tl2-err" : (e.oldValue == null ? "ca-tl2-ok" : "ca-tl2-mut");
     main = e.name || "";
     if (e.removed && (e.name === "_ga" || /^_ga_/.test(e.name))) rowCls = " ca-tl2-critical";
     if (e.removed) {
-      extra = ({ explicit: "borrada por la web", evicted: "desalojada por el navegador", expired: "expirada" })[e.cause] || "";
+      extra = ({ explicit: t("borrada por la web"), evicted: t("desalojada por el navegador"), expired: t("expirada") })[e.cause] || "";
     }
     tip = (e.oldValue ? truncateValue(e.oldValue) : "∅") + " → " + (e.newValue ? truncateValue(e.newValue) : "∅");
   } else if (e.type === "hit") {
     chip = ({ ga4: "GA4", ads: "Ads", meta: "Meta" })[e.plat] || e.plat; chipCls = "ca-tl2-ok";
     main = e.nombre || "";
-    extra = e.value != null ? rcValor(e.value, e.cu) : "sin importe";
+    extra = e.value != null ? rcValor(e.value, e.cu) : t("sin importe");
   } else {
     chip = e.type || "?";
   }
@@ -4559,16 +4593,16 @@ function caTl2Row(e) {
 
 // ---- Helper: format cookie expiry as human-readable duration ----
 function formatCookieExpiry(expirationDate) {
-  if (!expirationDate) return "Sesión";
+  if (!expirationDate) return t("Sesión");
   const now = Date.now() / 1000;
   const diff = expirationDate - now;
-  if (diff <= 0) return "Expirada";
+  if (diff <= 0) return t("Expirada");
   if (diff < 3600) return Math.round(diff / 60) + " min";
   if (diff < 86400) return Math.round(diff / 3600) + " h";
   if (diff < 86400 * 30) return Math.round(diff / 86400) + " d";
-  if (diff < 86400 * 365) return Math.round(diff / (86400 * 30)) + " meses";
+  if (diff < 86400 * 365) return t("{n} meses", { n: Math.round(diff / (86400 * 30)) });
   const years = diff / (86400 * 365);
-  return years >= 1.9 ? Math.round(years) + " años" : (years * 12).toFixed(0) + " meses";
+  return years >= 1.9 ? t("{n} años", { n: Math.round(years) }) : t("{n} meses", { n: (years * 12).toFixed(0) });
 }
 
 // ---- Helper: truncate long cookie values ----
@@ -4580,88 +4614,88 @@ function truncateValue(val) {
 
 // ---------- Textos del informe ----------
 
-const RC_PLAT = { ga4: "GA4", ads: "Google Ads", meta: "Meta", sesion: "Sesión", salto: "Salida", vuelta: "Vuelta" };
-const RC_NIVEL = { ok: "Bien", warn: "Revisa", mej: "Mejorable", err: "Fallo", info: "Info", wait: "Esperando" };
+const RC_PLAT = { ga4: "GA4", ads: "Google Ads", meta: "Meta", sesion: t("Sesión"), salto: t("Salida"), vuelta: t("Vuelta") };
+const RC_NIVEL = { ok: t("Bien"), warn: t("Revisa"), mej: t("Mejorable"), err: t("Fallo"), info: "Info", wait: t("Esperando") };
 const RC_GRUPO_NOMBRE = { ga4: "GA4", ads: "Google Ads", meta: "Meta" };
 
 function rcC(v) { return "<code>" + escapeHtml(String(v == null ? "" : v)) + "</code>"; }
 function rcE(v) { return escapeHtml(String(v == null ? "" : v)); }
 
 function rcValor(v, cu) {
-  if (v == null || v === "") return "sin importe";
+  if (v == null || v === "") return t("sin importe");
   const n = Number(v);
-  const txt = isNaN(n) ? String(v) : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const txt = isNaN(n) ? String(v) : n.toLocaleString(AC_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return txt + (cu ? " " + cu : "");
 }
 
 function rcLista(nombres) {
   const l = nombres.map((g) => RC_GRUPO_NOMBRE[g] || g);
   if (l.length < 2) return l.join("");
-  return l.slice(0, -1).join(", ") + " y " + l[l.length - 1];
+  return l.slice(0, -1).join(", ") + " " + t("y") + " " + l[l.length - 1];
 }
 
 const RC_TEXTOS = {
   // 1. Aterrizaje
-  "ga-sin-consent": () => "analytics_storage denegado. GA4 manda pings sin cookies y no puede seguir al usuario",
-  "ga-cid": (p) => "client_id " + rcC(p.cid) + (p.tid ? " en " + rcE(p.tid) : ""),
-  "ga-no-visto": () => "No llega ningún hit de GA4 a esta web",
-  "clic-perdido": (p) => "La URL de prueba perdió el " + rcC(p.param) + " al cargar. Una redirección lo quita y el clic no se atribuye",
-  "ads-sin-clic": () => "No has entrado con gclid, así que no hay clic que seguir",
-  "ads-guardado": (p) => "clic guardado en " + rcC(p.cookie) + (p.sgtm ? " (desde servidor)" : ""),
-  "comprobando": () => "Comprobando la cookie del clic...",
-  "ads-sin-consent": (p) => "ad_storage denegado, así que no se crea " + rcC(p.cookie) + ". Es lo esperado sin consentimiento",
-  "ads-otro-clic": (p) => rcC(p.cookie) + " guarda otro clic, no el " + rcE(p.param) + " con el que has entrado",
-  "ads-no-guardado": (p) => "Entraste con " + rcE(p.param) + " pero no se creó " + rcC(p.cookie) + ". Falta el Conversion Linker o no se dispara en esta página",
-  "meta-sin-clic": () => "No has entrado con fbclid, así que no hay clic que seguir",
-  "meta-guardado": () => "clic guardado en " + rcC("_fbc"),
-  "meta-otro-clic": () => rcC("_fbc") + " guarda otro clic, no el fbclid con el que has entrado",
-  "meta-sin-pixel": () => "Entraste con fbclid pero no hay píxel de Meta en la página",
-  "meta-no-guardado": () => "Entraste con fbclid pero el píxel no creó " + rcC("_fbc"),
+  "ga-sin-consent": () => t("analytics_storage denegado. GA4 manda pings sin cookies y no puede seguir al usuario"),
+  "ga-cid": (p) => "client_id " + rcC(p.cid) + (p.tid ? " " + t("en {sitio}", { sitio: rcE(p.tid) }) : ""),
+  "ga-no-visto": () => t("No llega ningún hit de GA4 a esta web"),
+  "clic-perdido": (p) => t("La URL de prueba perdió el {param} al cargar. Una redirección lo quita y el clic no se atribuye", { param: rcC(p.param) }),
+  "ads-sin-clic": () => t("No has entrado con gclid, así que no hay clic que seguir"),
+  "ads-guardado": (p) => t("clic guardado en {cookie}", { cookie: rcC(p.cookie) }) + (p.sgtm ? " " + t("(desde servidor)") : ""),
+  "comprobando": () => t("Comprobando la cookie del clic..."),
+  "ads-sin-consent": (p) => t("ad_storage denegado, así que no se crea {cookie}. Es lo esperado sin consentimiento", { cookie: rcC(p.cookie) }),
+  "ads-otro-clic": (p) => t("{cookie} guarda otro clic, no el {param} con el que has entrado", { cookie: rcC(p.cookie), param: rcE(p.param) }),
+  "ads-no-guardado": (p) => t("Entraste con {param} pero no se creó {cookie}. Falta el Conversion Linker o no se dispara en esta página", { cookie: rcC(p.cookie), param: rcE(p.param) }),
+  "meta-sin-clic": () => t("No has entrado con fbclid, así que no hay clic que seguir"),
+  "meta-guardado": () => t("clic guardado en {cookie}", { cookie: rcC("_fbc") }),
+  "meta-otro-clic": () => t("{cookie} guarda otro clic, no el {param} con el que has entrado", { cookie: rcC("_fbc"), param: "fbclid" }),
+  "meta-sin-pixel": () => t("Entraste con fbclid pero no hay píxel de Meta en la página"),
+  "meta-no-guardado": () => t("Entraste con fbclid pero el píxel no creó {cookie}", { cookie: rcC("_fbc") }),
   // 2. Navegación
-  "ses-sin-consent": () => "Sin consentimiento de analítica no hay sesión que comprobar",
-  "ses-pocos-datos": () => "Pasa a otra página para comprobarla",
-  "ses-cid-cambia": (p) => "El client_id cambió a mitad del recorrido (" + rcC(p.antes) + " a " + rcC(p.ahora) + "). GA4 lo cuenta como otro usuario",
-  "ses-caduca": (p) => "Sesión nueva tras " + rcE(p.min) + " min sin actividad. Es normal",
-  "ses-anuncio": () => "Sesión nueva al volver a entrar desde un anuncio",
-  "ses-reinicio-tiempo": (p) => "La sesión se reinició tras " + rcE(p.min) + " min. Es normal si acortaste el tiempo de sesión de GA4; si no, algo borra la cookie " + rcC("_ga_"),
-  "ses-reinicio": () => "La sesión se reinició sin motivo. Algo borra o reescribe la cookie " + rcC("_ga_"),
-  "ses-estable": () => "Mismo client_id y misma sesión de principio a fin",
-  "vuelta-sin-hits": (p) => "Vuelves desde " + rcC(p.de) + " pero no llega ningún hit de GA4",
-  "vuelta-ignorada": (p) => "Vuelves desde " + rcC(p.de) + " y GA4 no la cuenta como referencia",
-  "vuelta-referencia": (p) => "Vuelves desde " + rcC(p.de) + ". Si no está en referencias no deseadas de GA4, la venta se atribuye a esa web",
-  "vuelta-limpia": (p) => "Vuelves desde " + rcC(p.de) + " sin romper la atribución",
-  "salto-sin-ga": (p) => "a " + rcC(p.a) + ", sin GA4. No afecta",
-  "comprobando-salto": (p) => "a " + rcC(p.a) + ". Mirando si tiene GA4...",
-  "salto-otra-prop": (p) => "a " + rcC(p.a) + ", con otra propiedad (" + rcE(p.tid) + "). No comparten usuario",
-  "salto-sin-consent": (p) => "a " + rcC(p.a) + ". No se puede comparar el client_id",
-  "salto-ok": (p) => "a " + rcC(p.a) + " con el mismo client_id",
-  "salto-gl-ignorado": (p) => "a " + rcC(p.a) + " con " + rcC("_gl") + ", pero allí GA4 crea otro client_id. Añade los dos dominios en Configurar dominios de GA4",
-  "salto-sin-gl": (p) => "a " + rcC(p.a) + " sin " + rcC("_gl") + ". Allí GA4 crea otro usuario. Añade los dos dominios en Configurar dominios de GA4",
+  "ses-sin-consent": () => t("Sin consentimiento de analítica no hay sesión que comprobar"),
+  "ses-pocos-datos": () => t("Pasa a otra página para comprobarla"),
+  "ses-cid-cambia": (p) => t("El client_id cambió a mitad del recorrido ({antes} a {ahora}). GA4 lo cuenta como otro usuario", { antes: rcC(p.antes), ahora: rcC(p.ahora) }),
+  "ses-caduca": (p) => t("Sesión nueva tras {min} min sin actividad. Es normal", { min: rcE(p.min) }),
+  "ses-anuncio": () => t("Sesión nueva al volver a entrar desde un anuncio"),
+  "ses-reinicio-tiempo": (p) => t("La sesión se reinició tras {min} min. Es normal si acortaste el tiempo de sesión de GA4; si no, algo borra la cookie {cookie}", { min: rcE(p.min), cookie: rcC("_ga_") }),
+  "ses-reinicio": () => t("La sesión se reinició sin motivo. Algo borra o reescribe la cookie {cookie}", { cookie: rcC("_ga_") }),
+  "ses-estable": () => t("Mismo client_id y misma sesión de principio a fin"),
+  "vuelta-sin-hits": (p) => t("Vuelves desde {de} pero no llega ningún hit de GA4", { de: rcC(p.de) }),
+  "vuelta-ignorada": (p) => t("Vuelves desde {de} y GA4 no la cuenta como referencia", { de: rcC(p.de) }),
+  "vuelta-referencia": (p) => t("Vuelves desde {de}. Si no está en referencias no deseadas de GA4, la venta se atribuye a esa web", { de: rcC(p.de) }),
+  "vuelta-limpia": (p) => t("Vuelves desde {de} sin romper la atribución", { de: rcC(p.de) }),
+  "salto-sin-ga": (p) => t("a {a}, sin GA4. No afecta", { a: rcC(p.a) }),
+  "comprobando-salto": (p) => t("a {a}. Mirando si tiene GA4...", { a: rcC(p.a) }),
+  "salto-otra-prop": (p) => t("a {a}, con otra propiedad ({tid}). No comparten usuario", { a: rcC(p.a), tid: rcE(p.tid) }),
+  "salto-sin-consent": (p) => t("a {a}. No se puede comparar el client_id", { a: rcC(p.a) }),
+  "salto-ok": (p) => t("a {a} con el mismo client_id", { a: rcC(p.a) }),
+  "salto-gl-ignorado": (p) => t("a {a} con {gl}, pero allí GA4 crea otro client_id. Añade los dos dominios en Configurar dominios de GA4", { a: rcC(p.a), gl: rcC("_gl") }),
+  "salto-sin-gl": (p) => t("a {a} sin {gl}. Allí GA4 crea otro usuario. Añade los dos dominios en Configurar dominios de GA4", { a: rcC(p.a), gl: rcC("_gl") }),
   // 3. Compra
-  "esperando-compra": () => "Esperando la compra",
-  "ga-sin-compra": () => "No se ha enviado ningún purchase",
+  "esperando-compra": () => t("Esperando la compra"),
+  "ga-sin-compra": () => t("No se ha enviado ningún purchase"),
   "ga-compra": (p) => (p.varias ? rcE(p.tid) + ", " : "") + "purchase " + rcE(rcValor(p.value, p.cu)) +
-    (p.txid ? ", transaction_id " + rcC(p.txid) : "") + (p.mismoCid ? ", mismo client_id" : ""),
-  "ga-compra-sin-valor": () => "Sin value. La venta llega sin importe",
-  "ga-compra-sin-moneda": () => "Sin currency. GA4 descarta el importe",
-  "ga-compra-sin-txid": () => "Sin transaction_id. GA4 no puede quitar duplicados",
-  "ga-compra-otro-cid": () => "Con otro client_id que al entrar. La venta no se une al anuncio",
-  "compra-repetida": (p) => "Enviada " + rcE(p.n) + " veces",
-  "ads-sin-conversion": () => "No se ha visto la conversión. Si la mandas desde servidor o la importas de GA4, es normal",
-  "ads-sin-conversion-ni-clic": () => "No se ha visto ninguna conversión de Google Ads",
-  "ads-conv": (p) => "conversión " + rcE(rcValor(p.value, p.cu)) + (p.clic ? " con " + rcE(p.clic) : ""),
-  "ads-conv-sin-valor": () => "Sin value. La conversión llega sin importe",
-  "ads-conv-sin-moneda": () => "Sin currency_code. Se usa la moneda de la cuenta",
-  "ads-conv-sin-clic": () => "No lleva el clic. Google Ads no puede atribuirla",
-  "ads-conv-sin-clic-consent": () => "Sin clic porque ad_storage está denegado",
-  "ads-conv-sin-oid": () => "Sin transaction_id. Puede contarse dos veces",
-  "ads-conv-sin-em": () => "Sin conversiones mejoradas",
-  "meta-sin-compra": () => "No se ha visto el Purchase. Si lo mandas por CAPI, es normal",
-  "meta-compra": (p) => "Purchase " + rcE(rcValor(p.value, p.cu)) + (p.fbc ? " con fbc" : ""),
-  "meta-compra-sin-valor": () => "Sin value. La compra llega sin importe",
-  "meta-compra-sin-moneda": () => "Sin currency. Meta descarta el importe",
-  "meta-compra-sin-fbc": () => "Sin fbc. Meta no la une al clic",
-  "meta-compra-sin-eid": () => "Sin eventID. Si también la mandas por CAPI se cuenta dos veces",
+    (p.txid ? ", transaction_id " + rcC(p.txid) : "") + (p.mismoCid ? ", " + t("mismo client_id") : ""),
+  "ga-compra-sin-valor": () => t("Sin value. La venta llega sin importe"),
+  "ga-compra-sin-moneda": () => t("Sin currency. GA4 descarta el importe"),
+  "ga-compra-sin-txid": () => t("Sin transaction_id. GA4 no puede quitar duplicados"),
+  "ga-compra-otro-cid": () => t("Con otro client_id que al entrar. La venta no se une al anuncio"),
+  "compra-repetida": (p) => t("Enviada {n} veces", { n: rcE(p.n) }),
+  "ads-sin-conversion": () => t("No se ha visto la conversión. Si la mandas desde servidor o la importas de GA4, es normal"),
+  "ads-sin-conversion-ni-clic": () => t("No se ha visto ninguna conversión de Google Ads"),
+  "ads-conv": (p) => t("conversión {valor}", { valor: rcE(rcValor(p.value, p.cu)) }) + (p.clic ? " " + t("con {clic}", { clic: rcE(p.clic) }) : ""),
+  "ads-conv-sin-valor": () => t("Sin value. La conversión llega sin importe"),
+  "ads-conv-sin-moneda": () => t("Sin currency_code. Se usa la moneda de la cuenta"),
+  "ads-conv-sin-clic": () => t("No lleva el clic. Google Ads no puede atribuirla"),
+  "ads-conv-sin-clic-consent": () => t("Sin clic porque ad_storage está denegado"),
+  "ads-conv-sin-oid": () => t("Sin transaction_id. Puede contarse dos veces"),
+  "ads-conv-sin-em": () => t("Sin conversiones mejoradas"),
+  "meta-sin-compra": () => t("No se ha visto el Purchase. Si lo mandas por CAPI, es normal"),
+  "meta-compra": (p) => "Purchase " + rcE(rcValor(p.value, p.cu)) + (p.fbc ? " " + t("con {clic}", { clic: "fbc" }) : ""),
+  "meta-compra-sin-valor": () => t("Sin value. La compra llega sin importe"),
+  "meta-compra-sin-moneda": () => t("Sin currency. Meta descarta el importe"),
+  "meta-compra-sin-fbc": () => t("Sin fbc. Meta no la une al clic"),
+  "meta-compra-sin-eid": () => t("Sin eventID. Si también la mandas por CAPI se cuenta dos veces"),
 };
 
 function rcTexto(code, p) {
@@ -4674,7 +4708,9 @@ function rcTexto(code, p) {
 function rcMotivo(fila) {
   if (!fila) return "";
   const n = fila.notas && fila.notas[0];
-  return (RC_PLAT[fila.plat] || fila.plat) + ". " + (n ? rcTexto(n.code, n.p) : rcTexto(fila.code, fila.p));
+  // Los textos de salida empiezan por "a {dominio}": "Salida a otra.com sin _gl"
+  const sep = fila.plat === "salto" && !n ? " " : ". ";
+  return (RC_PLAT[fila.plat] || fila.plat) + sep + (n ? rcTexto(n.code, n.p) : rcTexto(fila.code, fila.p));
 }
 
 function rcVeredicto(v, activo) {
@@ -4682,43 +4718,46 @@ function rcVeredicto(v, activo) {
   let titulo = "", texto = "";
   if (v.code === "v-fallo") {
     const bien = (p.bien || []).filter((g) => p.fallan.indexOf(g) === -1 && p.revisar.indexOf(g) === -1);
-    titulo = (bien.length ? rcLista(bien) + " bien, " : "") + rcLista(p.fallan) + (p.fallan.length > 1 ? " con fallos" : " con un fallo");
+    const fallos = p.fallan.length > 1
+      ? t("{lista} con fallos", { lista: rcLista(p.fallan) })
+      : t("{lista} con un fallo", { lista: rcLista(p.fallan) });
+    titulo = bien.length ? t("{lista} bien", { lista: rcLista(bien) }) + ", " + fallos : fallos;
     texto = rcMotivo(v.fila);
   } else if (v.code === "v-revisa") {
-    titulo = "Revisa " + rcLista(p.revisar);
+    titulo = t("Revisa {lista}", { lista: rcLista(p.revisar) });
     texto = rcMotivo(v.fila);
   } else if (v.code === "v-grabando") {
-    titulo = "Grabando";
-    texto = "Haz la compra y vuelve a abrir esta ventana en la página de gracias.";
+    titulo = t("Grabando");
+    texto = t("Haz la compra y vuelve a abrir esta ventana en la página de gracias.");
   } else if (v.code === "v-sin-compra") {
-    titulo = "Recorrido sin compra";
-    texto = "No se ha visto ninguna compra. Repítelo hasta la página de gracias.";
+    titulo = t("Recorrido sin compra");
+    texto = t("No se ha visto ninguna compra. Repítelo hasta la página de gracias.");
   } else {
-    titulo = "Todo bien en " + rcLista(p.bien || []);
-    texto = p.mejorable ? "Hay detalles mejorables abajo." : "Cada plataforma recibe lo necesario para atribuir la venta.";
+    titulo = t("Todo bien en {lista}", { lista: rcLista(p.bien || []) });
+    texto = p.mejorable ? t("Hay detalles mejorables abajo.") : t("Cada plataforma recibe lo necesario para atribuir la venta.");
   }
-  if (v.code === "v-grabando" && !activo) titulo = "Sin datos";
+  if (v.code === "v-grabando" && !activo) titulo = t("Sin datos");
   const cls = { err: "rc-v-err", warn: "rc-v-warn" }[v.nivel] || (v.code === "v-ok" ? "rc-v-ok" : "rc-v-mut");
   return '<div class="rc-veredicto ' + cls + '"><strong>' + rcE(titulo) + "</strong>" + (texto ? "<span>" + texto + "</span>" : "") + "</div>";
 }
 
-function rcSubtitulo(t) {
-  if (t.id === "aterrizaje") {
-    const ps = t.p.params || [];
-    return ps.length ? rcLista(ps) + " en la URL" : "sin parámetros de anuncio";
+function rcSubtitulo(tr) {
+  if (tr.id === "aterrizaje") {
+    const ps = tr.p.params || [];
+    return ps.length ? t("{lista} en la URL", { lista: rcLista(ps) }) : t("sin parámetros de anuncio");
   }
-  if (t.id === "navegacion") {
-    const pg = t.p.paginas, d = t.p.dominios;
-    return pg + (pg === 1 ? " página" : " páginas") + (d > 1 ? ", " + d + " dominios" : "");
+  if (tr.id === "navegacion") {
+    const pg = tr.p.paginas, d = tr.p.dominios;
+    return (pg === 1 ? t("1 página") : t("{n} páginas", { n: pg })) + (d > 1 ? ", " + t("{n} dominios", { n: d }) : "");
   }
-  if (!t.p.ts) return "sin compra todavía";
+  if (!tr.p.ts) return t("sin compra todavía");
   let ruta = "";
-  try { ruta = new URL(t.p.url).pathname; } catch (e) {}
-  const hora = new Date(t.p.ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  try { ruta = new URL(tr.p.url).pathname; } catch (e) {}
+  const hora = new Date(tr.p.ts).toLocaleTimeString(AC_LOCALE, { hour: "2-digit", minute: "2-digit" });
   return (ruta && ruta !== "/" ? ruta + ", " : "") + hora;
 }
 
-const RC_TRAMO = { aterrizaje: "1. Aterrizaje", navegacion: "2. Navegación", compra: "3. Compra" };
+const RC_TRAMO = { aterrizaje: t("1. Aterrizaje"), navegacion: t("2. Navegación"), compra: t("3. Compra") };
 
 function rcFilaHtml(f, activo) {
   let desc = rcTexto(f.code, f.p);
@@ -4727,7 +4766,7 @@ function rcFilaHtml(f, activo) {
   }
   if (activo && (f.code === "ads-sin-clic" || f.code === "meta-sin-clic")) {
     const param = f.code === "ads-sin-clic" ? "gclid" : "fbclid";
-    desc += '<button type="button" class="rc-mini" data-rc-prueba="' + param + '">Entrar con ' + param + " de prueba</button>";
+    desc += '<button type="button" class="rc-mini" data-rc-prueba="' + param + '">' + t("Entrar con {param} de prueba", { param: param }) + "</button>";
   }
   return '<div class="rc-fila">' +
     '<span class="rc-plat">' + rcE(RC_PLAT[f.plat] || f.plat) + "</span>" +
@@ -4738,11 +4777,11 @@ function rcFilaHtml(f, activo) {
 function rcInformeHtml(r) {
   const activo = !!(r.info && r.info.activo);
   let html = rcVeredicto(r.veredicto, activo);
-  for (const t of r.tramos) {
-    if (!t.filas.length) continue;
-    html += '<div class="rc-tramo"><div class="rc-tramo-cab">' + RC_TRAMO[t.id] +
-      " <small>" + rcE(rcSubtitulo(t)) + "</small></div>" +
-      t.filas.map((f) => rcFilaHtml(f, activo)).join("") + "</div>";
+  for (const tr of r.tramos) {
+    if (!tr.filas.length) continue;
+    html += '<div class="rc-tramo"><div class="rc-tramo-cab">' + RC_TRAMO[tr.id] +
+      " <small>" + rcE(rcSubtitulo(tr)) + "</small></div>" +
+      tr.filas.map((f) => rcFilaHtml(f, activo)).join("") + "</div>";
   }
   return html;
 }
@@ -4771,9 +4810,9 @@ function rcPintar(state, report) {
   const fin = state.endTime || Date.now();
   const min = Math.max(0, Math.round((fin - state.startTime) / 60000));
   const paginas = (report && report.info && report.info.paginas) || 1;
-  const dur = (min < 1 ? "menos de 1 min" : min + " min") + ", " + paginas + (paginas === 1 ? " página" : " páginas");
-  rcRecTexto.innerHTML = (rcActivo ? "Grabando en " : "Recorrido en ") + rcE(state.startHostname) +
-    " <em>" + (rcActivo ? "" : "terminado, ") + rcE(dur) + "</em>";
+  const dur = (min < 1 ? t("menos de 1 min") : min + " min") + ", " + (paginas === 1 ? t("1 página") : t("{n} páginas", { n: paginas }));
+  rcRecTexto.innerHTML = (rcActivo ? t("Grabando en {sitio}", { sitio: rcE(state.startHostname) }) : t("Recorrido en {sitio}", { sitio: rcE(state.startHostname) })) +
+    " <em>" + (rcActivo ? "" : t("terminado") + ", ") + rcE(dur) + "</em>";
   rcPunto.classList.toggle("rc-punto-off", !rcActivo);
   rcTerminarBtn.classList.toggle("hidden", !rcActivo);
   rcNuevoBtn.classList.toggle("hidden", rcActivo);
@@ -4782,7 +4821,7 @@ function rcPintar(state, report) {
     rcInforme.innerHTML = report ? rcInformeHtml(report) : "";
   } catch (e) {
     console.error("[Copilot] Error al pintar el recorrido:", e);
-    rcInforme.innerHTML = '<div class="dl-empty">No se pudo pintar el informe: ' + rcE(e.message) + "</div>";
+    rcInforme.innerHTML = '<div class="dl-empty">' + t("No se pudo pintar el informe: {msg}", { msg: rcE(e.message) }) + "</div>";
   }
 
   caInitialSnapshot = state.snapshot;
@@ -4825,7 +4864,7 @@ async function rcPedirPermisos() {
 async function caStartAudit(prueba) {
   const permisos = await rcPedirPermisos();
   if (!permisos) {
-    rcMostrarAviso("Sin permiso para leer cookies y peticiones no se puede grabar el recorrido.");
+    rcMostrarAviso(t("Sin permiso para leer cookies y peticiones no se puede grabar el recorrido."));
     return;
   }
   const tabId = await getActiveTabId();
@@ -4834,7 +4873,7 @@ async function caStartAudit(prueba) {
   chrome.runtime.sendMessage({ type: "audit-start", tabId, prueba: typeof prueba === "string" ? prueba : null }, (resp) => {
     rcEmpezarBtn.disabled = false;
     if (chrome.runtime.lastError || !resp || !resp.ok) {
-      rcMostrarAviso("No se pudo empezar. Abre la web que quieres probar y vuelve a intentarlo.");
+      rcMostrarAviso(t("No se pudo empezar. Abre la web que quieres probar y vuelve a intentarlo."));
       return;
     }
     caLoadState();
@@ -4894,9 +4933,9 @@ function caRenderDetalle() {
   const prevScroll = (caResults.querySelector(".ca-tl2-body") || {}).scrollTop || 0;
   const cookies = (caCurrentSnapshot && caCurrentSnapshot.cookies) || caInitialSnapshot.cookies || [];
   const tl = caTimelineEvents.filter((e) => !(e.type === "cookie" && e.name && /^_ga_/.test(e.name) && !e.removed && e.oldValue));
-  const tabs = [["cookies", "Cookies"], ["timeline", "Cronología (" + tl.length + ")"]];
-  let html = '<div class="cm-tabs">' + tabs.map((t) =>
-    '<button type="button" class="cm-tab' + (caActiveSubTab === t[0] ? " is-active" : "") + '" data-catab="' + t[0] + '">' + t[1] + "</button>"
+  const tabs = [["cookies", "Cookies"], ["timeline", t("Cronología ({n})", { n: tl.length })]];
+  let html = '<div class="cm-tabs">' + tabs.map((tb) =>
+    '<button type="button" class="cm-tab' + (caActiveSubTab === tb[0] ? " is-active" : "") + '" data-catab="' + tb[0] + '">' + tb[1] + "</button>"
   ).join("") + "</div>";
   html += caActiveSubTab === "cookies"
     ? caRenderCookies(caInitialSnapshot, cookies, caETLDplus1)
@@ -4985,6 +5024,53 @@ const CA_HELP_CONTENT = `
   </section>
 `;
 
+const CA_HELP_CONTENT_EN = `
+  <section>
+    <h4>What it checks</h4>
+    <p>That everything needed to attribute a sale makes it from the ad to the purchase, in the same browser.</p>
+    <ul>
+      <li><strong>Landing</strong>. If you arrive with <code>gclid</code> or <code>fbclid</code>, it gets stored in its cookie (<code>_gcl_aw</code>, <code>_fbc</code>) and no redirect drops it.</li>
+      <li><strong>Browsing</strong>. GA4 keeps the same client_id and session, jumps to your other domains carry <code>_gl</code>, and coming back from the payment gateway doesn't steal the sale.</li>
+      <li><strong>Purchase</strong>. The GA4 purchase, the Google Ads conversion and the Meta Purchase carry value, currency, transaction ID and the click.</li>
+    </ul>
+  </section>
+  <section>
+    <h4>How to use it</h4>
+    <ol>
+      <li>Open the site and press <strong>Enter with test gclid</strong> (or fbclid). It reloads the page as if you came from an ad.</li>
+      <li>Browse and buy like a customer. You can close this window, it keeps recording, also on the payment gateway.</li>
+      <li>On the thank you page, open it again and read the report.</li>
+    </ol>
+  </section>
+  <section>
+    <h4>What each status means</h4>
+    <dl class="ca-help-dl">
+      <dt>Fail</dt><dd>The sale isn't attributed or arrives without a value.</dd>
+      <dt>Check</dt><dd>It may be fine depending on your setup, but it's worth a look.</dd>
+      <dt>Improvable</dt><dd>It works, but something that improves measurement is missing (enhanced conversions, transaction_id).</dd>
+      <dt>Info</dt><dd>No impact or expected (no consent, gateway without GA4).</dd>
+    </dl>
+  </section>
+  <section>
+    <h4>Limits</h4>
+    <ul>
+      <li>It only sees what the browser sends. Anything you send from a server (CAPI, sGTM, GA4 import into Google Ads) doesn't show up.</li>
+      <li>With consent denied there are no cookies to follow. Accept the banner to test the full journey.</li>
+    </ul>
+  </section>
+  <section>
+    <h4>Cookies it follows</h4>
+    <dl class="ca-help-dl">
+      <dt><code>_ga</code>, <code>_ga_&lt;ID&gt;</code></dt>
+      <dd>GA4 user and session. If they change mid-journey, GA4 counts it as another user or session.</dd>
+      <dt><code>_gcl_aw</code>, <code>_gcl_dc</code>, <code>_gcl_gb</code>, <code>_gcl_ag</code></dt>
+      <dd>Google Ads click (<code>gclid</code>, <code>dclid</code>, <code>wbraid</code>, <code>gbraid</code>). The prefix can be changed in the Conversion Linker, and with server-side GTM they are <code>FPGCLAW</code> and similar.</dd>
+      <dt><code>_fbc</code>, <code>_fbp</code></dt>
+      <dd>Click and browser for Meta.</dd>
+    </dl>
+  </section>
+`;
+
 (function initCookieAuditHelp() {
   const popover = document.getElementById("caHelpPopover");
   const body = document.getElementById("caHelpBody");
@@ -4994,7 +5080,7 @@ const CA_HELP_CONTENT = `
   const close = () => popover.classList.add("hidden");
   btns.forEach((btn) => btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (!body.innerHTML) body.innerHTML = CA_HELP_CONTENT;
+    if (!body.innerHTML) body.innerHTML = AC_LANG === "en" ? CA_HELP_CONTENT_EN : CA_HELP_CONTENT;
     popover.classList.toggle("hidden");
   }));
   if (closeBtn) closeBtn.addEventListener("click", close);
@@ -5054,13 +5140,13 @@ async function labPintarAmbito() {
   el.classList.remove("lab-scope-warn");
   if (labDomain && labHayAlgoActivo()) {
     el.textContent = labDomain === aqui || !aqui
-      ? "Activo solo en " + labDomain + " y sus subdominios."
-      : "Activo en " + labDomain + ". Si guardas aquí, pasa a " + aqui + ".";
+      ? t("Activo solo en {dominio} y sus subdominios.", { dominio: labDomain })
+      : t("Activo en {dominio}. Si guardas aquí, pasa a {aqui}.", { dominio: labDomain, aqui: aqui });
   } else if (labHayAlgoActivo()) {
-    el.textContent = "Activo en todas las webs. Guarda para limitarlo a " + (aqui || "esta web") + ".";
+    el.textContent = t("Activo en todas las webs. Guarda para limitarlo a {aqui}.", { aqui: aqui || t("esta web") });
     el.classList.add("lab-scope-warn");
   } else {
-    el.textContent = "Al guardar, solo actuará en " + (aqui || "esta web") + " y sus subdominios.";
+    el.textContent = t("Al guardar, solo actuará en {aqui} y sus subdominios.", { aqui: aqui || t("esta web") });
   }
 }
 
@@ -5158,7 +5244,7 @@ function renderLabBlocks() {
   if (!labBlockList) return;
   updateLabCardStates();
   if (labBlocks.length === 0) {
-    labBlockList.innerHTML = '<div class="lab-block-empty">Aún no hay reglas. Añade desde los atajos o escribe un patrón.</div>';
+    labBlockList.innerHTML = '<div class="lab-block-empty">' + t("Aún no hay reglas. Añade desde los atajos o escribe un patrón.") + '</div>';
     return;
   }
   labBlockList.innerHTML = labBlocks.map(b => `
@@ -5167,7 +5253,7 @@ function renderLabBlocks() {
         <input type="checkbox" ${b.enabled ? "checked" : ""} data-block-id="${b.id}">
       </label>
       <span class="lab-block-pattern">${escapeHtml(b.pattern)}</span>
-      <button class="lab-block-remove" data-block-id="${b.id}" title="Eliminar"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>
+      <button class="lab-block-remove" data-block-id="${b.id}" title="${t("Eliminar")}"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>
     </div>
   `).join("");
 
@@ -5191,7 +5277,7 @@ function labApplyBlockRules() {
 async function labApplyBlockRulesNow() {
   // Guard: declarativeNetRequest may not be available if extension wasn't reloaded after manifest change
   if (!chrome.declarativeNetRequest) {
-    labShowStatus("Recarga la extensión en chrome://extensions para activar el bloqueo de requests");
+    labShowStatus(t("Recarga la extensión en chrome://extensions para activar el bloqueo de requests"));
     return;
   }
 
@@ -5219,14 +5305,14 @@ async function labApplyBlockRulesNow() {
     });
   } catch (err) {
     console.error("Lab — Error applying block rules:", err);
-    labShowStatus("Error en bloqueo: " + err.message);
+    labShowStatus(t("Error en bloqueo: {msg}", { msg: err.message }));
   }
 }
 
 // ---- Save & Reload ----
 async function labSaveAndReload() {
   if (!await ensureHostPermissions()) {
-    labShowStatus("Se necesitan permisos de acceso a páginas web");
+    labShowStatus(t("Se necesitan permisos de acceso a páginas web"));
     return;
   }
 
@@ -5241,10 +5327,10 @@ async function labSaveAndReload() {
     if (labRules.length > 0) {
       labShowStatus(`${labRules.length} regla${labRules.length > 1 ? "s" : ""} activa${labRules.length > 1 ? "s" : ""}. Recargando...`);
     } else {
-      labShowStatus("Guardado. Recargando página...");
+      labShowStatus(t("Guardado. Recargando página..."));
     }
   } else {
-    labShowStatus("Guardado. Recargando página...");
+    labShowStatus(t("Guardado. Recargando página..."));
   }
 
   const tabId = await getActiveTabId();
@@ -5262,7 +5348,7 @@ async function labPushDataLayerNow() {
   try {
     parsed = JSON.parse(code);
   } catch (e) {
-    labShowStatus("Solo JSON válido (comillas dobles), p.ej. {\"event\": \"test\"}");
+    labShowStatus(t("Solo JSON válido (comillas dobles), p. ej. {ejemplo}", { ejemplo: '{"event": "test"}' }));
     return;
   }
 
@@ -5280,7 +5366,7 @@ async function labPushDataLayerNow() {
       args: [parsed],
       world: "MAIN",
     });
-    labShowStatus("Push al dataLayer ejecutado");
+    labShowStatus(t("Push al dataLayer ejecutado"));
   } catch (err) {
     labShowStatus("Error: " + err.message);
   }
@@ -5299,7 +5385,7 @@ async function labClearAll() {
   updateLabCardStates();
   await labSaveConfig();
   await labApplyBlockRules();
-  labShowStatus("Todo limpiado");
+  labShowStatus(t("Todo limpiado"));
 }
 
 function labShowStatus(msg) {
