@@ -58,8 +58,8 @@ jobs:
         run: |
           v=${{ steps.version.outputs.version }}
           mkdir -p dist
-          zip -qr "dist/analytics-copilot-v$v-store.zip" manifest.json background.js ui content icons
-          zip -qr "dist/analytics-copilot-v$v.zip" manifest.json background.js ui content icons README.md ARQUITECTURA.md PRIVACY.md LICENSE
+          zip -qr "dist/analytics-copilot-v$v-store.zip" manifest.json background.js recorrido.js ui content icons _locales
+          zip -qr "dist/analytics-copilot-v$v.zip" manifest.json background.js recorrido.js ui content icons _locales README.md ARQUITECTURA.md PRIVACY.md LICENSE
 
       - name: Release de GitHub
         if: steps.version.outputs.nueva == 'si'

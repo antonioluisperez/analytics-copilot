@@ -328,10 +328,10 @@ chrome.webNavigation.onCommitted.addListener(async (details) => {
 });
 
 // =====================================================================
-// COOKIE AUDIT — Cross-domain session & cookie monitoring
+// RECORRIDO DE COMPRA (antes Cookie Audit): cookies, sesión y hits por pestaña
 // =====================================================================
 
-const auditState = new Map(); // tabId -> { active, startTime, startUrl, snapshot, history, alerts, timeline, eTLDplus1 }
+const auditState = new Map(); // tabId -> { active, startTime, endTime, startUrl, snapshot, current, history, timeline, hits, landings, prueba, eTLDplus1 }
 
 // Cache of last-known cookie values, keyed by `${domain}|${name}`.
 // Used to diff oldValue→newValue on chrome.cookies.onChanged events.
@@ -372,17 +372,7 @@ function getAuditState(tabId) {
   return auditState.get(tabId) || null;
 }
 
-// Append a timeline event to an audit; caps the timeline at 500 entries
-// and notifies the popup so it can re-render in real time.
-// Añade una alerta evitando duplicados por título y con tope (30) para que
-// una sesión larga de navegación no acumule alertas sin fin.
-function pushAuditAlert(state, alert) {
-  if (!state.alerts) state.alerts = [];
-  if (state.alerts.some(a => a.title === alert.title)) return;
-  state.alerts.push(alert);
-  if (state.alerts.length > 30) state.alerts = state.alerts.slice(-30);
-}
-
+// Añade un evento a la cronología (tope 500) y avisa al popup si está abierto.
 function addTimelineEvent(state, event) {
   if (!state.timeline) state.timeline = [];
   const entry = Object.assign({ ts: Date.now() }, event);
@@ -747,75 +737,13 @@ chrome.permissions.onAdded.addListener((perms) => {
   if (perms.permissions?.includes("cookies")) registerCookieListener();
 });
 
-// Compare current cookies against snapshot
-function compareAuditCookies(snapshot, current) {
-  const alerts = [];
-  const cookieDiff = [];
-
-  // Index current cookies by name
-  const currentMap = new Map();
-  for (const c of current.cookies) currentMap.set(c.name, c);
-
-  // Check each snapshot cookie
-  for (const sc of snapshot.cookies) {
-    const cc = currentMap.get(sc.name);
-    if (!cc) {
-      // LOST
-      cookieDiff.push({ name: sc.name, status: "lost", oldValue: sc.value, domain: sc.domain, expirationDate: sc.expirationDate });
-      if (sc.name === "_ga") {
-        alerts.push({ type: "error", title: "Client ID perdido", detail: `Cookie _ga eliminada — GA4 asignará un nuevo usuario`, timestamp: Date.now() });
-      } else if (/^_ga_/.test(sc.name)) {
-        alerts.push({ type: "error", title: "Sesión GA4 perdida", detail: `Cookie ${sc.name} eliminada — se creará una sesión nueva`, timestamp: Date.now() });
-      } else {
-        alerts.push({ type: "warn", title: `Cookie perdida: ${sc.name}`, detail: `Domain: ${sc.domain}`, timestamp: Date.now() });
-      }
-    } else if (cc.value !== sc.value) {
-      // CHANGED
-      cookieDiff.push({ name: sc.name, status: "changed", oldValue: sc.value, newValue: cc.value, domain: cc.domain, expirationDate: cc.expirationDate });
-    } else {
-      // OK
-      cookieDiff.push({ name: sc.name, status: "ok", value: sc.value, domain: sc.domain, expirationDate: sc.expirationDate });
-    }
-    currentMap.delete(sc.name);
-  }
-
-  // New cookies not in snapshot
-  for (const [name, cc] of currentMap) {
-    cookieDiff.push({ name, status: "new", value: cc.value, domain: cc.domain, expirationDate: cc.expirationDate });
-  }
-
-  // Check client ID change — a true anomaly (client_id should be stable for 2 years)
-  if (snapshot.clientId && current.clientId && snapshot.clientId !== current.clientId) {
-    alerts.push({ type: "error", title: "Client ID cambiado", detail: `Antes: ${snapshot.clientId} → Ahora: ${current.clientId}. El usuario será contado como uno nuevo.`, timestamp: Date.now() });
-  }
-
-  // Check session count / session start change. _ss=1 alone is NOT an alert —
-  // it's expected on a user's first hit. We only flag it when a prior session
-  // existed in the snapshot and has now been replaced.
-  if (snapshot.sessions.length > 0 && current.sessions.length > 0) {
-    const oldSess = snapshot.sessions[0];
-    const newSess = current.sessions.find(s => s.measurementId === oldSess.measurementId) || current.sessions[0];
-    if (oldSess.sessionCount && newSess.sessionCount && newSess.sessionCount > oldSess.sessionCount) {
-      alerts.push({ type: "warn", title: "Session count incrementado", detail: `Sesión #${oldSess.sessionCount} → #${newSess.sessionCount}. GA4 considera que empezó una nueva sesión.`, timestamp: Date.now() });
-    } else if (oldSess.sessionStart && newSess.sessionStart && newSess.sessionStart > oldSess.sessionStart + 60) {
-      // New sessionStart timestamp ⇒ the session cookie was replaced entirely (session reset).
-      alerts.push({ type: "error", title: "Sesión GA4 reiniciada", detail: `Se detectó un sessionStart nuevo. La sesión anterior se perdió y GA4 ha abierto una nueva.`, timestamp: Date.now() });
-    }
-  }
-
-  return { cookieDiff, alerts };
-}
-
 // Persist audit state to session storage. Throttled to 1s because cookie events
 // can fire many times per second on tracking-heavy pages.
 let _persistAuditTimer = null;
 async function _doPersistAuditState() {
   const data = {};
-  for (const [tabId, state] of auditState) {
-    if (state.active) {
-      data[tabId] = state;
-    }
-  }
+  // También los terminados: el informe se tiene que poder ver después
+  for (const [tabId, state] of auditState) data[tabId] = state;
   try {
     await chrome.storage.session.set({ auditTabs: data });
   } catch (e) {}
@@ -852,6 +780,37 @@ async function restoreAuditState() {
 // que lo despierta (una navegación cross-domain, un cambio de cookie) se pierde.
 const auditListo = restoreAuditState();
 
+// Recorrido de compra: lectura de hits y veredicto
+importScripts("recorrido.js");
+
+// Color del icono elegido en Ajustes. Chrome olvida el icono dinámico al
+// reiniciarse o actualizar la extensión, así que se vuelve a poner al arrancar.
+importScripts("ui/icono.js");
+function restaurarIcono() {
+  chrome.storage.local.get("iconColor").then((r) => {
+    if (r.iconColor && r.iconColor !== ICONO_OFICIAL) return aplicarIcono(r.iconColor);
+  }).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
+}
+restaurarIcono();
+chrome.runtime.onStartup.addListener(restaurarIcono);
+chrome.runtime.onInstalled.addListener(restaurarIcono);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.iconColor) {
+    aplicarIcono(changes.iconColor.newValue).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
+  }
+});
+rcRegistrarColector();
+chrome.permissions.onAdded.addListener((perms) => {
+  if (perms.permissions?.includes("webRequest")) rcRegistrarColector();
+});
+
+function rcInforme(state) {
+  try { return rcEvaluar(state); } catch (e) {
+    console.warn("[Copilot] Error al evaluar el recorrido:", e);
+    return null;
+  }
+}
+
 // Message handlers for audit
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message.type?.startsWith("audit-")) return;
@@ -872,14 +831,19 @@ function manejarMensajeAudit(message, sendResponse) {
           tabId,
           active: true,
           startTime: Date.now(),
+          endTime: null,
           startUrl: snapshot.url,
           startHostname: snapshot.hostname,
           eTLDplus1: snapshot.eTLDplus1 || getETLDplus1(snapshot.hostname),
           lastHostname: snapshot.hostname,
           snapshot,
+          current: snapshot,
           history: [{ url: snapshot.url, hostname: snapshot.hostname, timestamp: Date.now(), cookieCount: snapshot.cookies.length }],
           alerts: [],
           timeline: [],
+          hits: [],
+          landings: [],
+          prueba: null,
         };
         addTimelineEvent(state, {
           type: "nav",
@@ -888,13 +852,24 @@ function manejarMensajeAudit(message, sendResponse) {
           initial: true,
         });
         auditState.set(tabId, state);
+        rcRegistrarAterrizaje(state, tabId, snapshot.url);
+        if (message.prueba) rcEntrarConPrueba(state, tabId, message.prueba);
         persistAuditState();
         pushWidgetUpdate(tabId);
-        sendResponse({ ok: true, snapshot });
+        sendResponse({ ok: true, snapshot, report: rcInforme(state) });
       }).catch(err => {
         sendResponse({ ok: false, error: err.message });
       });
       return true; // async
+    }
+
+    case "audit-prueba": {
+      const state = auditState.get(message.tabId);
+      if (!state || !state.active) { sendResponse({ ok: false, error: "No hay recorrido activo" }); break; }
+      const ok = rcEntrarConPrueba(state, message.tabId, message.param);
+      persistAuditState();
+      sendResponse({ ok });
+      break;
     }
 
     case "audit-get-timeline": {
@@ -915,7 +890,18 @@ function manejarMensajeAudit(message, sendResponse) {
 
     case "audit-stop": {
       const state = auditState.get(message.tabId);
-      if (state) state.active = false;
+      if (state && state.active) {
+        state.active = false;
+        state.endTime = Date.now();
+      }
+      persistAuditState();
+      pushWidgetUpdate(message.tabId);
+      sendResponse({ ok: true, report: state ? rcInforme(state) : null });
+      break;
+    }
+
+    case "audit-reset": {
+      auditState.delete(message.tabId);
       persistAuditState();
       pushWidgetUpdate(message.tabId);
       sendResponse({ ok: true });
@@ -924,35 +910,28 @@ function manejarMensajeAudit(message, sendResponse) {
 
     case "audit-get-state": {
       const state = getAuditState(message.tabId);
-      sendResponse({ state });
+      sendResponse({ state, report: state ? rcInforme(state) : null });
       break;
     }
 
+    // Foto nueva de las cookies (si sigue grabando) e informe actualizado
     case "audit-check": {
       const tabId = message.tabId;
       const state = auditState.get(tabId);
-      if (!state || !state.active) {
-        sendResponse({ ok: false, error: "No hay audit activo" });
+      if (!state) {
+        sendResponse({ ok: false, error: "No hay recorrido" });
+        break;
+      }
+      if (!state.active) {
+        sendResponse({ ok: true, current: state.current || state.snapshot, report: rcInforme(state), state });
         break;
       }
       captureAuditSnapshot(tabId).then(current => {
-        if (!current) {
-          sendResponse({ ok: false, error: "No se pudo leer cookies" });
-          return;
-        }
-        const { cookieDiff, alerts } = compareAuditCookies(state.snapshot, current);
-        // Accumulate alerts (deduplicate by title)
-        if (state.alerts.length > 30) state.alerts = state.alerts.slice(-30);
-        const existingTitles = new Set(state.alerts.map(a => a.title));
-        for (const a of alerts) {
-          if (!existingTitles.has(a.title)) {
-            state.alerts.push(a);
-            existingTitles.add(a.title);
-          }
-        }
-        sendResponse({ ok: true, current, cookieDiff, alerts: state.alerts, history: state.history });
-      }).catch(err => {
-        sendResponse({ ok: false, error: err.message });
+        if (current && getETLDplus1(current.hostname) === state.eTLDplus1) state.current = current;
+        persistAuditState();
+        sendResponse({ ok: true, current: state.current || state.snapshot, report: rcInforme(state), state });
+      }).catch(() => {
+        sendResponse({ ok: true, current: state.current || state.snapshot, report: rcInforme(state), state });
       });
       return true; // async
     }
@@ -985,6 +964,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
       hostname,
       prevHostname,
     });
+
+    rcRegistrarAterrizaje(state, tabId, changeInfo.url);
 
     // Cross-domain detection
     const prevETLD = getETLDplus1(prevHostname);
@@ -1030,19 +1011,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
           hasLinker,
           url: changeInfo.url,
         });
-        // Surface as a persistent alert too so it doesn't get lost in the timeline
-        const title = hasLinker
-          ? "Salto cross-domain con linker"
-          : "Salto cross-domain sin linker";
-        const detail = hasLinker
-          ? `${prevETLD} → ${newETLD} · _gl presente, GA4 puede pasar el client_id.`
-          : `${prevETLD} → ${newETLD} · falta el parámetro _gl — el client_id de GA4 se pierde y la sesión se rompe.`;
-        pushAuditAlert(state, {
-          type: hasLinker ? "info" : "error",
-          title,
-          detail,
-          timestamp: Date.now(),
-        });
+        // No se avisa aquí: salir a la pasarela de pago es normal. El
+        // Recorrido decide con los hits de GA4 del destino si el salto importa.
       }
     }
 

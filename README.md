@@ -2,7 +2,7 @@
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Añadir%20a%20Chrome-2563EB?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/analytics-copilot/icnecmnkghkklcjmolmmcljdodeglfpe)
 
-Extensión de Chrome (Manifest V3) con **10 herramientas para QA de analítica web**: auditar Consent Mode, verificar la atribución de Google Ads de punta a punta, vigilar la sesión de GA4, generar eventos de dataLayer y más. Pensada para quien implementa y depura GA4 / GTM / Google Ads a diario.
+Toda tu medición web en una extensión. **10 herramientas para QA de analítica web**: comprobar que GA4, Google Ads y Meta reciben cada venta del anuncio a la compra, auditar Consent Mode, generar eventos de dataLayer y más. Pensada para quien implementa y depura GA4, GTM, Google Ads y Meta a diario. En español e inglés.
 
 Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools** (pestaña "Analytics Copilot"), con un widget flotante que avisa de las features activas en la página.
 
@@ -14,7 +14,7 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 |---|---|---|
 | 🏷 | **Tags** | Escanea la página y detecta 40+ herramientas de tracking (GTM, GA4, Meta, TikTok, Hotjar…) con sus IDs, y permite bloquearlas al vuelo |
 | 🔒 | **Consent** | Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificados, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, auditoría con 18 reglas y copia de informe |
-| 🍪 | **Cookie Audit** | Vigila la sesión GA4 en tiempo real (client_id, countdown de inactividad), la **atribución de Google Ads** (gclid → `_gcl_aw`, Conversion Linker) y las **conversiones** (value, currency, label, enhanced conversions) — ideal para probar clics de anuncio reales |
+| 🍪 | **Recorrido de compra** | Haz el camino de un cliente, del anuncio a la página de gracias. Comprueba que el clic se guarda (`_gcl_aw`, `_fbc`), que la sesión de GA4 no se corta entre dominios y que la compra llega a **GA4, Google Ads y Meta** con value, currency, transaction_id, conversiones mejoradas, `fbc` y `eventID` |
 | 📈 | **Eventos GA4** | Generador de `dataLayer.push()` para el funnel ecommerce completo y eventos recomendados; copia el snippet o púshalo a la página |
 | ⏩ | **Time Travel** | Simula otra fecha/hora en el navegador (`Date` override) para probar configuraciones programadas |
 | 🔄 | **Cache** | Limpia cookies, storage, cache y service workers del sitio actual y recarga |
@@ -37,18 +37,17 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 
 > ⚠ En modo desarrollador, no muevas ni borres la carpeta: Chrome carga la extensión desde ahí.
 
-## Ejemplo: auditar un clic de anuncio de Google Ads
+## Ejemplo: comprobar que una venta de anuncio se atribuye
 
-1. **Cookie Audit → Iniciar Audit** antes de hacer clic en el anuncio
-2. Haz clic en el anuncio — el audit se re-ancla al dominio de destino y marca el aterrizaje con su `gclid`
-3. Verifica en **Sesión** que el gclid se guardó en `_gcl_aw` ("coincide con la URL ✓") y que el Conversion Linker está activo
-4. Completa la compra — la sección **Conversiones** muestra cada objetivo con su value, currency, label, si viajó el gclid y si lleva enhanced conversions
+1. Abre **Recorrido de compra** y entra en la web como desde un anuncio, con su `gclid` o `fbclid` (o con los botones de prueba)
+2. Navega y paga, también en la pasarela. Puedes cerrar la ventana, sigue grabando
+3. En la página de gracias vuelve a abrirla. El informe va por tramos (aterrizaje, navegación y compra) y dice qué recibió cada plataforma y qué falla
 
-Todo sin abrir la pestaña Network.
+Todo sin abrir la pestaña Network. Lo que se manda desde servidor (CAPI, sGTM) no se ve desde el navegador, y el informe lo avisa.
 
 | | |
 |---|---|
-| ![Consent Mode](docs/screenshots/consent-mode.jpg) | ![Cookie Audit](docs/screenshots/cookies.jpg) |
+| ![Consent Mode](docs/screenshots/consent-mode.jpg) | ![Recorrido de compra](docs/screenshots/cookies.jpg) |
 
 Y para documentar lo que encuentres, captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles.
 
@@ -58,13 +57,15 @@ Y para documentar lo que encuentres, captura de página completa con editor: fle
 
 - **Todo es local**: la extensión no envía ningún dato a ningún servidor. Solo lee lo que ya ocurre en las páginas que visitas.
 - Permisos fijos mínimos (`storage`, `scripting`, `browsingData`, `webNavigation`, `declarativeNetRequest`, `activeTab`).
-- Los permisos sensibles son **opcionales y se piden al usarlos**: `cookies` (al iniciar Cookie Audit) y acceso a sitios (`http/https`, al usar cualquier herramienta que inspeccione la página).
+- Los permisos sensibles son **opcionales y se piden al usarlos**: `cookies` y `webRequest` (al empezar un recorrido de compra) y acceso a sitios (`http/https`, al usar cualquier herramienta que inspeccione la página).
 
 ## Estructura
 
 ```
 manifest.json      Manifest V3
-background.js      Service worker (motor del Cookie Audit, inyecciones, Lab)
+background.js      Service worker (inyecciones, Lab y estado del recorrido)
+recorrido.js       Motor del recorrido de compra
+_locales/          Nombre y descripción en español e inglés
 ui/                Popup, panel DevTools, visor de capturas, lógica y estilos
 content/           Content scripts dinámicos (Time Travel, widget, captura de consola)
 icons/             Iconos y fuentes SVG

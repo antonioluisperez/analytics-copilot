@@ -7,14 +7,20 @@
 ```
 manifest.json          Manifest V3. Permisos mínimos al instalar, opcionales bajo demanda
 background.js          Service Worker. Hub central: mensajes, inyección, auditoría, Lab
-icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/48/128 + icons.svg sprite fuente)
+recorrido.js           Motor del recorrido de compra (lo carga background.js)
+_locales/              Nombre y descripción en español e inglés
+icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/128 + icons.svg sprite fuente)
 ui/
   popup.html           UI del popup (Inicio + 10 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
   popup.js             Lógica de todas las herramientas (popup y panel)
+  i18n.js              Idiomas: t(), tDom() y setLang(). El texto en español es la clave
+  en.js                Traducciones al inglés (I18N_EN)
+  icono.js             Color del icono de la barra (también lo carga background.js)
   shot.html            Visor/editor de la última captura (pestaña propia)
   shot.js              Anotaciones sobre la captura (flechas, cajas, texto, difuminado)
   styles.css           Estilos del popup y panel
+  fonts/               Instrument Sans (woff2, solo latin) con su licencia OFL
   devtools.html        Página DevTools que carga el panel
   devtools.js          Registra el panel en DevTools
 content/
@@ -61,26 +67,31 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
 ### 4. Cache & Storage
 - Borrar cookies, localStorage, cache, service workers por sitio
 
-### 5. Consent Mode (estilo Consent Mode Inspector)
-- Escanea el estado del Consent Mode de Google; badge v1/v2 y modo Básico vs Avanzado
+### 5. Consent Mode
+- Escanea el estado del Consent Mode de Google, la versión v1/v2 y el modo Básico o Avanzado
 - Detecta CMP (Cookiebot, OneTrust, etc.) y ajustes: wait_for_update, ads_data_redaction, url_passthrough, region
-- Muestra estado de cada señal (ad_storage, analytics_storage, etc.) con transición default→update
+- Vista de un vistazo (`renderConsentVista`): un veredicto que sale de la auditoría ("Consent Mode
+  funciona", "Default correcto, falta elegir" o "N fallos que revisar" con los fallos debajo) y una
+  tabla compacta con las 7 señales, al cargar (default) y ahora (update), que cabe sin scroll. Si el
+  update no toca una señal, sigue valiendo su default. Sin declarar va en ocre en las señales
+  sensibles porque Google la trata como concedida
 - Historial de hits de Google (GA4/Ads/DoubleClick) con GCS decodificado al momento del disparo
   (interceptor en vivo + performance entries para hits previos al escaneo)
 - Calculadora GCD interactiva y botón "Copiar informe" para compartir
 - Auditoría declarativa `CONSENT_AUDIT_RULES` (18 reglas basadas en documentación de Google)
 
-### 6. Cookie Audit
-- Banner-respuesta: ¿la sesión GA4 está estable, con avisos o en riesgo? (y por qué)
-- Sub-pestañas: Sesión (client_id, sesión #, countdown de inactividad, alertas),
-  Cookies (tabla actual + perdidas, problemas de atributos como ⚠ con tooltip),
-  Timeline (eventos compactos: nav, x-domain con/sin _gl, cookies creadas/borradas)
-- Filtra ruido: updates de _ga_* que sólo cambian el timestamp interno no se muestran
-- Atribución Google Ads: captura del gclid al aterrizar, verificación gclid↔_gcl_aw,
-  Conversion Linker (_gcl_au), wbraid; roturas de atribución en el banner de estado
-- Conversiones: captura los pings de compra (GA4 purchase con value/currency/transaction_id
-  y Google Ads /pagead/conversion con value, currency_code, label y gclid) vía performance entries
-- Motor en background: snapshot + chrome.cookies.onChanged + detección cross-domain
+### 6. Recorrido de compra
+- Sustituye al Cookie Audit. Motor en `recorrido.js` (cargado con `importScripts`), sobre el
+  estado de auditoría de `background.js` (snapshot, `chrome.cookies.onChanged`, timeline)
+- Los hits de GA4, Google Ads y Meta llegan por `webRequest` (opcional, se pide al empezar),
+  también los lotes de GA4 en el cuerpo del POST y los que salen justo antes de navegar
+- `rcEvaluar()` devuelve códigos con parámetros, no frases. El popup los traduce
+  (`RC_TEXTOS`), así la lógica no depende del idioma
+- Tres tramos con una fila por plataforma: aterrizaje (clic en `_gcl_aw`/`_fbc`, client_id),
+  navegación (sesión, saltos con o sin `_gl`, vuelta desde la pasarela) y compra (value,
+  currency, transaction_id, conversiones mejoradas, `fbc`, `eventID`, envíos repetidos)
+- Veredicto arriba y detalle de cookies y cronología plegado debajo
+- Lo enviado desde servidor (CAPI, sGTM) no se ve y el informe lo dice
 
 ### 7. Lab (Inyectar & Bloquear)
 - Inyectar contenedor GTM de prueba (por ID)
@@ -181,7 +192,7 @@ aparecen solo cuando ya hay una captura guardada).
 
 ## Widget Flotante
 - Se inyecta dinámicamente en las páginas cuando hay features activas
-- Muestra pills: Time Travel, Cookie Audit, Lab
+- Muestra pills: Time Travel, Recorrido de compra, Lab (en el idioma elegido, leído de `chrome.storage.local.lang`)
 - Se colapsa a un icono circular
 - Se actualiza en tiempo real sin recargar la página
 
@@ -202,7 +213,8 @@ aparecen solo cuando ya hay una captura guardada).
 ### Opcionales (bajo demanda)
 | Permiso | Cuándo se pide | Uso |
 |---|---|---|
-| `cookies` | Al iniciar Cookie Audit | Leer metadatos de cookies (HttpOnly, domain, etc.) y escuchar cambios |
+| `cookies` | Al empezar un recorrido | Leer metadatos de cookies (HttpOnly, domain, etc.) y escuchar cambios |
+| `webRequest` | Al empezar un recorrido | Leer los hits a GA4, Google Ads y Meta de la pestaña grabada |
 | `http://*/*`, `https://*/*` | Al usar cualquier herramienta que acceda a la página | Inyectar scripts, escanear tags, widget flotante |
 
 ---

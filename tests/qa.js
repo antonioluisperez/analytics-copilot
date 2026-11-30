@@ -28,7 +28,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Copia de la extensión con permisos concedidos ----------
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-ext-'));
-for (const f of ['manifest.json', 'background.js', 'ui', 'content', 'icons']) {
+for (const f of ['manifest.json', 'background.js', 'recorrido.js', 'ui', 'content', 'icons', '_locales']) {
     fs.cpSync(path.join(RAIZ, f), path.join(ext, f), { recursive: true });
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
@@ -64,6 +64,8 @@ chrome.stdio[4].on('data', (d) => {
         const m = JSON.parse(buf.slice(0, i));
         buf = buf.slice(i + 1);
         if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); continue; }
+        // Google Ads y Meta no salen a internet: se contestan aquí con un 204
+        if (m.method === 'Fetch.requestPaused') { cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 204 }, m.sessionId); continue; }
         if (m.method === 'Runtime.exceptionThrown') errores.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split('\n')[0]);
         if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errores.push(m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
         if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && m.params.entry.source !== 'network') errores.push(m.params.entry.text.slice(0, 200));
@@ -87,6 +89,8 @@ async function abrirPopup() {
     await cdp('Log.enable', {}, pop);
     await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 640, deviceScaleFactor: 1, mobile: false }, pop);
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: STUB_TABS }, pop);
+    // Las comprobaciones leen textos en español: sin idioma elegido, español
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!localStorage.getItem('ac-lang')) localStorage.setItem('ac-lang', 'es'); } catch (e) {}" }, pop);
     await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html` }, pop);
     await espera(1500);
 }
@@ -102,6 +106,26 @@ async function foto(nombre) {
 }
 const pestanaAuditada = `(async () => Number(Object.keys((await chrome.storage.session.get('auditTabs')).auditTabs || {})[0]))()`;
 
+// Recorrido de compra: empieza a grabar en la tienda falsa y lee el informe
+async function grabarEn(url) {
+    await navegar(url);
+    await ev("navigateTo('crossdomain'); caStartAudit(); 1"); await espera(2000);
+}
+async function informe() {
+    return ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+        return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-check', tabId: id }, x => r(x && x.report))); })()`);
+}
+// "aterrizaje.ads" -> "ok ads-guardado"
+function filas(r) {
+    const o = {};
+    for (const t of r.tramos) for (const f of t.filas) o[t.id + '.' + f.plat] = f.nivel + ' ' + f.code + (f.notas.length ? ' [' + f.notas.map((n) => n.code).join(',') + ']' : '');
+    return o;
+}
+function comparar(o, esperado) {
+    const mal = Object.keys(esperado).filter((k) => !(o[k] || '').startsWith(esperado[k]));
+    return mal.length ? mal.map((k) => `${k}: "${o[k] || 'no está'}" en vez de "${esperado[k]}"`).join('; ') : null;
+}
+
 // ---------- Casos: cada uno devuelve null si pasa o el motivo si falla ----------
 const CASOS = [
     ['Consent Mode lee el snippet estándar de gtag (arguments, no arrays)', async () => {
@@ -112,6 +136,101 @@ const CASOS = [
         if (d.p !== true || d.x !== true) return 'url_passthrough/ads_data_redaction no leídos';
         const falsos = d.reglas.filter((r) => ['wait-for-update-missing', 'url-passthrough-hint', 'ads-data-redaction-recommended'].includes(r));
         return falsos.length ? 'avisos falsos: ' + falsos.join(', ') : null;
+    }],
+    ['Consent da un veredicto y enseña las 7 señales al cargar y ahora', async () => {
+        const r = await ev(`(() => {
+            const d = JSON.parse(JSON.stringify(lastConsentData));
+            const s = (def, upd) => ({ default: def, update: upd, current: upd || def });
+            d.signals.analytics_storage = s('denied', 'granted');
+            d.signals.ad_storage = s('denied', 'denied');
+            d.signals.ad_user_data = s('denied', 'denied');
+            d.signals.ad_personalization = s('denied', null);
+            d.cmp = 'Cookiebot';
+            d.detected = true; d.v2 = true;
+            renderConsentResults(d);
+            const tl = document.getElementById('consentTimeline');
+            const celdas = (k) => [...tl.querySelector('[data-senal="' + k + '"]').querySelectorAll('.cmv-v')].map((c) => c.textContent).join('/');
+            const ok = {
+                titular: document.getElementById('consentBadge').textContent,
+                tono: document.getElementById('consentBanner').dataset.tono,
+                lead: document.getElementById('consentLead').textContent,
+                oculto: tl.classList.contains('hidden'),
+                filas: tl.querySelectorAll('.cmv-r[data-senal]').length,
+                an: celdas('analytics_storage'),
+                rmk: celdas('ad_personalization') };
+            // Sin ad_user_data es un fallo de v2: el veredicto tiene que decirlo
+            const m = JSON.parse(JSON.stringify(d));
+            delete m.signals.ad_user_data;
+            renderConsentResults(m);
+            ok.malTitular = document.getElementById('consentBadge').textContent;
+            ok.malTono = document.getElementById('consentBanner').dataset.tono;
+            ok.malLista = document.querySelectorAll('#consentFallos li').length;
+            renderConsentResults(d);
+            return ok;
+        })()`);
+        await foto('consent-elegido');
+        await ev('runConsentScan().then(() => 1)');
+        if (r.titular !== 'Consent Mode funciona' || r.tono !== 'bien') return 'veredicto: ' + r.titular + ' ' + r.tono;
+        if (!r.lead.includes('Cookiebot')) return 'frase: ' + r.lead;
+        if (r.oculto || r.filas !== 7) return 'tabla: oculta=' + r.oculto + ' filas=' + r.filas;
+        if (r.an !== 'denied/granted') return 'analítica: ' + r.an;
+        // ad_personalization no viene en el update: sigue el default
+        if (r.rmk !== 'denied/denied') return 'remarketing: ' + r.rmk;
+        if (!/fallo/.test(r.malTitular) || r.malTono !== 'mal' || r.malLista < 1) return 'con fallo: ' + r.malTitular + ' ' + r.malTono + ' ' + r.malLista;
+        return null;
+    }],
+    ['La sombra de abajo avisa de que hay más contenido y se va al llegar al final', async () => {
+        const r = await ev(`(async () => {
+            const f = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+            const extra = document.createElement('div');
+            extra.style.height = '2000px';
+            document.querySelector('.tab-content:not(.hidden)').appendChild(extra);
+            const sc = document.scrollingElement;
+            sc.scrollTop = 0; await f();
+            const sombra = document.querySelector('.scroll-sombra');
+            const arriba = sombra.classList.contains('is-visible');
+            sc.scrollTop = sc.scrollHeight; await f();
+            const abajo = sombra.classList.contains('is-visible');
+            extra.remove(); sc.scrollTop = 0; await f();
+            return { arriba, abajo };
+        })()`);
+        if (!r.arriba) return 'no sale la sombra con contenido debajo';
+        return r.abajo ? 'la sombra sigue al llegar al final' : null;
+    }],
+    ['La Consola en vivo cuenta errores, avisos y logs y enseña los últimos mensajes', async () => {
+        await ev("navigateTo('console'); 1"); await espera(1500);
+        const r = await ev(`(() => {
+            consoleHostname = 'tienda.test';
+            consoleCapturing = true; consoleLiveSync(); clearInterval(consoleTimer); consoleTimer = 1;
+            consoleStartTs = Date.now() - 83000;
+            setConsoleToggleUI(true);
+            const ahora = Date.now();
+            const logs = [
+                { level: 'log', ts: ahora - 9000, text: 'GTM cargado' },
+                { level: 'warn', ts: ahora - 7000, text: 'gtag: consent default tardío' },
+                { level: 'log', ts: ahora - 5000, text: 'dataLayer.push view_item' },
+                { level: 'error', ts: ahora - 3000, text: 'Uncaught TypeError: fbq is not a function' },
+                { level: 'info', ts: ahora - 1000, text: 'add_to_cart enviado' } ];
+            renderConsoleLogs(logs);
+            consoleTick();
+            const q = (id) => document.getElementById(id);
+            return {
+                visible: !q('conLive').classList.contains('hidden'),
+                vacio: !q('conEmpty').classList.contains('hidden'),
+                nums: [q('conNumErr').textContent, q('conNumWarn').textContent, q('conNumLog').textContent].join('/'),
+                host: q('conLiveHost').textContent,
+                tiempo: q('conLiveTime').textContent,
+                feed: [...q('conLiveFeed').children].map((li) => li.className.split(' ')[1]).join(' '),
+                primero: q('conLiveFeed').firstElementChild.textContent };
+        })()`);
+        await foto('consola-en-vivo');
+        await ev(`(() => { consoleTimer = null; setConsoleToggleUI(false); renderConsoleLogs([]); return 1; })()`);
+        if (!r.visible || r.vacio) return 'vista: visible=' + r.visible + ' vacío=' + r.vacio;
+        if (r.nums !== '1/1/3') return 'contadores: ' + r.nums;
+        if (r.host !== 'Grabando en tienda.test') return 'host: ' + r.host;
+        if (r.tiempo !== '01:23') return 'cronómetro: ' + r.tiempo;
+        if (r.feed !== 'con-ev-log con-ev-error con-ev-log con-ev-warn') return 'últimos: ' + r.feed;
+        return r.primero.includes('add_to_cart') ? null : 'el más reciente no va arriba: ' + r.primero;
     }],
     ['La calculadora gcd lee las mayúsculas (declare y delegación) sin inventar estados', async () => {
         // Ejemplos de la librería analytics-debugger/consent-string (Thyngster, nov 2026)
@@ -180,6 +299,38 @@ const CASOS = [
         if (!gtmAqui) return 'no inyecta el GTM en su dominio';
         return gtmFuera ? 'inyecta el GTM en otra web' : null;
     }],
+    ['Recorrido de compra: del anuncio a la compra pasando por la pasarela', async () => {
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?gclid=QAgclid1&fbclid=QAfbclid1');
+        await navegar(WEB + 'tienda.html?paso=carrito');
+        await navegar(OTRA_WEB + 'pasarela.html');
+        await cdp('Page.navigate', { url: WEB + 'tienda.html?paso=gracias', referrer: OTRA_WEB + 'pasarela.html' }, web);
+        await espera(3000);
+        const r = await informe();
+        await ev("navigateTo('crossdomain'); 1"); await espera(800); await foto('recorrido');
+        if (!r) return 'sin informe';
+        return comparar(filas(r), {
+            'aterrizaje.ga4': 'ok ga-cid', 'aterrizaje.ads': 'ok ads-guardado', 'aterrizaje.meta': 'ok meta-guardado',
+            'navegacion.sesion': 'ok ses-estable', 'navegacion.salto': 'info salto-sin-ga', 'navegacion.vuelta': 'warn vuelta-referencia',
+            'compra.ga4': 'ok ga-compra', 'compra.ads': 'mej ads-conv [ads-conv-sin-em]', 'compra.meta': 'warn meta-compra [meta-compra-sin-eid]',
+        }) || (r.veredicto.code !== 'v-revisa' ? 'veredicto ' + r.veredicto.code : null);
+    }],
+    ['Recorrido de compra: sesión reiniciada y salto a otro dominio con GA4 sin _gl', async () => {
+        await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?paso=carrito');
+        await navegar(WEB + 'tienda.html?sid=1700000001');
+        await navegar(WEB + 'tienda.html?gclid=QAgclid2&sid=1700000002');
+        await navegar(OTRA_WEB + 'tienda.html');
+        const r = await informe();
+        await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+        if (!r) return 'sin informe';
+        return comparar(filas(r), {
+            'navegacion.sesion': 'err ses-reinicio [ses-anuncio]', 'navegacion.salto': 'err salto-sin-gl',
+        }) || (r.veredicto.code !== 'v-fallo' ? 'veredicto ' + r.veredicto.code : null);
+    }],
     ['Inicio enlaza a "Proponer una mejora" con plantillas de issue en el repo', async () => {
         const url = 'https://github.com/antonioluisperez/analytics-copilot/issues/new/choose';
         const enlaces = ['popup.html', 'panel.html'].map((f) => {
@@ -216,7 +367,8 @@ const CASOS = [
         if (cortado) return 'texto cortado en la caja de la ruta';
         return /Directo a Google/.test(directa) && !/🛡/.test(directa) ? null : 'la web normal no sale como directa: ' + JSON.stringify(directa);
     }],
-    ['Cookie Audit registra el salto cross-domain aunque Chrome duerma el worker', async () => {
+    ['El recorrido registra el salto cross-domain aunque Chrome duerma el worker', async () => {
+        await navegar(WEB);
         await ev("navigateTo('crossdomain'); caStartAudit(); 1"); await espera(2500);
         await cdp('Target.closeTarget', { targetId: popT }); await espera(1500);
         const workers = (await cdp('Target.getTargets')).result.targetInfos.filter((t) => t.type === 'service_worker' && t.url.includes(extId));
@@ -226,8 +378,83 @@ const CASOS = [
         await abrirPopup();
         const tl = await ev(`(async () => { const id = await ${pestanaAuditada};
             return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-get-timeline', tabId: id, since: 0 }, x => r(x && x.ok ? x.items.map(e => e.type) : [x && x.error]))); })()`);
-        await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('cookie-audit');
+        await ev("navigateTo('crossdomain'); 1"); await espera(1000); await foto('recorrido-worker');
         return tl.includes('xdomain') ? null : 'timeline: ' + tl.join(', ');
+    }],
+    ['El color del icono elegido en Ajustes se aplica y se guarda', async () => {
+        await ev("document.getElementById('ajustesBtn').click(); document.querySelector('[data-color-icono=terracota]').click(); 1");
+        await espera(800);
+        await foto('ajustes-color');
+        const r = await ev(`(async () => {
+            const px = iconoImageData('terracota', 16).data;
+            let err = null;
+            try { await aplicarIcono('terracota'); } catch (e) { err = e.message; }
+            return {
+                guardado: (await chrome.storage.local.get('iconColor')).iconColor,
+                cabecera: document.querySelector('.header-logo').src.slice(0, 40),
+                marcado: document.querySelector('[aria-checked=true][data-color-icono]')?.dataset.colorIcono,
+                fondo: [px[(8 * 16 + 2) * 4], px[(8 * 16 + 2) * 4 + 1], px[(8 * 16 + 2) * 4 + 2]].join(','),
+                err };
+        })()`);
+        await ev("document.querySelector('[data-color-icono=negro]').click(); document.getElementById('ajustesBtn').click(); 1");
+        await espera(500);
+        if (r.err) return 'setIcon falla: ' + r.err;
+        if (r.guardado !== 'terracota') return 'no se guarda: ' + r.guardado;
+        if (r.marcado !== 'terracota') return 'la muestra no queda marcada';
+        if (!r.cabecera.startsWith('data:image/svg+xml')) return 'la cabecera no cambia: ' + r.cabecera;
+        if (r.fondo !== '180,85,58') return 'el icono no sale terracota: ' + r.fondo;
+        const vuelta = await ev("(async () => (await chrome.storage.local.get('iconColor')).iconColor)()");
+        return vuelta === 'negro' ? null : 'no vuelve al oficial: ' + vuelta;
+    }],
+    ['En inglés no queda ningún texto sin traducir', async () => {
+        // 1. Estática: toda clave t("...") del código tiene su traducción en en.js
+        const sinClave = await ev(`(async () => {
+            const falta = [];
+            for (const f of ['popup.js', 'shot.js']) {
+                const src = await (await fetch(f)).text();
+                for (const m of src.matchAll(/\\bt\\(("(?:[^"\\\\]|\\\\.)*")/g)) {
+                    const k = JSON.parse(m[1]);
+                    if (!Object.prototype.hasOwnProperty.call(I18N_EN, k)) falta.push(k);
+                }
+            }
+            return falta; })()`);
+        if (sinClave.length) return 'sin traducción en en.js: ' + sinClave.slice(0, 5).join(' | ');
+        // 2. En vivo: popup en inglés, cada herramienta abierta y un recorrido con informe
+        await ev("localStorage.setItem('ac-lang', 'en'); 1");
+        await cdp('Page.reload', {}, pop); await espera(1500);
+        try {
+            await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+                return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+            for (const k of ['tags', 'timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
+                await ev(`navigateTo('${k}'); 1`); await espera(700);
+            }
+            await grabarEn(WEB + 'tienda.html');
+            await navegar(WEB + 'tienda.html?gclid=QAgclid3&fbclid=QAfbclid3');
+            await navegar(OTRA_WEB + 'tienda.html');
+            await ev("navigateTo('crossdomain'); 1"); await espera(2000);
+            await ev("document.querySelectorAll('#tabCrossDomain details').forEach(d => d.open = true); 1");
+            await foto('ingles-recorrido');
+            const r = await ev(`(() => {
+                const sospechosos = [];
+                const ES = /[áéíóúñ¿¡]|\b(de|la|el|los|las|que|con|sin|para|una|del|esta|este|hay|tu|tus|en|por|y|al|su|sus|desde|hasta|inicio|ver|abrir|cerrar|grabando|copiar|borrar|limpiar|guardar|ajustes|idioma)\b/i;
+                const claves = new Set(Object.keys(I18N_EN).filter(k => I18N_EN[k] !== k));
+                const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                while (w.nextNode()) {
+                    const n = w.currentNode, p = n.parentElement;
+                    if (!p || p.closest('script,style,svg,code,pre,textarea,[data-no-i18n]')) continue;
+                    const s = n.nodeValue.replace(/\\s+/g, ' ').trim();
+                    if (/[A-Za-zÀ-ÿ]{2}/.test(s) && (ES.test(s) || claves.has(s))) sospechosos.push(s);
+                }
+                return { lang: AC_LANG, faltan: window.__i18nFaltan, sospechosos: [...new Set(sospechosos)] }; })()`);
+            await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
+                return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
+            if (r.lang !== 'en') return 'el popup no cambió a inglés';
+            const mal = [...r.faltan, ...r.sospechosos];
+            return mal.length ? 'en español: ' + mal.slice(0, 6).join(' | ') : null;
+        } finally {
+            await ev("localStorage.setItem('ac-lang', 'es'); 1");
+            await cdp('Page.reload', {}, pop); await espera(1500);
+        }
     }],
 ];
 
@@ -240,6 +467,7 @@ const CASOS = [
     web = (await cdp('Target.attachToTarget', { targetId: webT, flatten: true })).result.sessionId;
     await cdp('Page.enable', {}, web);
     await cdp('Runtime.enable', {}, web);
+    await cdp('Fetch.enable', { patterns: [{ urlPattern: '*googleadservices.com*' }, { urlPattern: '*facebook.com/tr*' }] }, web);
     await espera(3500);
     await abrirPopup();
     await foto('inicio');

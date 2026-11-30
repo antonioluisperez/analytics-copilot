@@ -13,6 +13,18 @@
 
   let collapsed = false;
 
+  // Idioma: el que se eligió en la extensión (chrome.storage.local.lang) o,
+  // si no hay, el de Chrome. Un content script no ve el localStorage de la extensión.
+  const EN = {
+    "Minimizar": "Minimise",
+    "Capturando consola": "Capturing console",
+    "Recorrido de compra": "Purchase journey",
+  };
+  let lang = "en";
+  try { lang = /^es\b/i.test(chrome.i18n.getUILanguage()) ? "es" : "en"; } catch (e) {}
+  const tr = (s) => (lang === "en" && EN[s]) || s;
+  const locale = () => (lang === "en" ? "en-GB" : "es-ES");
+
   // --- Create Shadow DOM host ---
   const host = document.createElement("div");
   host.id = WIDGET_ID;
@@ -197,21 +209,21 @@
         const d = new Date(states.timeTravel.target);
         label +=
           " " +
-          d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }) +
+          d.toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" }) +
           " " +
-          d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+          d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
       }
       pills.push('<span class="pw-pill pw-pill-tt">\u23E9 ' + label + "</span>");
     }
 
     // Console Capture
     if (states.consoleCapture && states.consoleCapture.active) {
-      pills.push('<span class="pw-pill pw-pill-console">\uD83D\uDCDF Capturando consola</span>');
+      pills.push('<span class="pw-pill pw-pill-console">\uD83D\uDCDF ' + tr("Capturando consola") + '</span>');
     }
 
     // Cookie Audit
     if (states.audit && states.audit.active) {
-      pills.push('<span class="pw-pill pw-pill-audit">\uD83C\uDF6A Cookie Audit</span>');
+      pills.push('<span class="pw-pill pw-pill-audit">\uD83C\uDF6A ' + tr("Recorrido de compra") + '</span>');
     }
 
     // Lab features
@@ -282,7 +294,8 @@
   // --- Listen for storage changes (Time Travel, Lab config) ---
   try {
     chrome.storage.onChanged.addListener(function (changes, area) {
-      if (area === "local" && (changes.timeTravelEnabled || changes.timeTravelTarget || changes.labConfig)) {
+      if (area === "local" && changes.lang) aplicarIdioma(changes.lang.newValue);
+      if (area === "local" && (changes.lang || changes.timeTravelEnabled || changes.timeTravelTarget || changes.labConfig)) {
         fetchStatus();
       }
     });
@@ -298,10 +311,24 @@
   } catch (e) {}
 
   // --- Mount and initial fetch ---
+  function aplicarIdioma(v) {
+    if (v === "es" || v === "en") lang = v;
+    const btn = shadow.querySelector(".pw-collapse");
+    if (btn) btn.title = tr("Minimizar");
+  }
+
   function mount() {
     if (!document.documentElement) return;
     document.documentElement.appendChild(host);
-    fetchStatus();
+    aplicarIdioma(lang);
+    try {
+      chrome.storage.local.get("lang", function (r) {
+        aplicarIdioma(r && r.lang);
+        fetchStatus();
+      });
+    } catch (e) {
+      fetchStatus();
+    }
   }
 
   if (document.readyState === "loading") {

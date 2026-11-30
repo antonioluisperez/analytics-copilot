@@ -193,6 +193,18 @@
         <button id="quickShotBtn" class="shot-icon-btn shot-icon-main" title="Captura de la página completa, ocultando cabeceras fijas" aria-label="Captura de la página completa">
           <svg class="icon icon-sm"><use href="#i-camera"/></svg>
         </button>
+        <button id="ajustesBtn" class="shot-icon-btn" title="Ajustes" aria-label="Ajustes" aria-expanded="false" aria-controls="ajustesPop">
+          <svg class="icon icon-sm"><use href="#i-settings"/></svg>
+        </button>
+      </div>
+      <div id="ajustesPop" class="ajustes-pop hidden" role="dialog" aria-label="Ajustes">
+        <div class="ajustes-titulo">Idioma</div>
+        <div class="ajustes-opciones" role="radiogroup" aria-label="Idioma" data-no-i18n>
+          <button type="button" class="ajustes-op" data-lang="es" role="radio">Español</button>
+          <button type="button" class="ajustes-op" data-lang="en" role="radio">English</button>
+        </div>
+        <div class="ajustes-titulo ajustes-titulo-sep">Color del icono</div>
+        <div id="ajustesColores" class="ajustes-colores" role="radiogroup" aria-label="Color del icono"></div>
       </div>
     </div>
 
@@ -225,8 +237,8 @@
       </button>
       <button class="home-card" data-tab="crossdomain">
         <span class="home-icon"><svg><use href="#i-cookie"/></svg></span>
-        <span class="home-label">Cookie Audit</span>
-        <span class="home-desc">Monitoriza cookies y sesiones</span>
+        <span class="home-label">Recorrido de compra</span>
+        <span class="home-desc">Del anuncio a la venta</span>
       </button>
       <button class="home-card" data-tab="html">
         <span class="home-icon"><svg><use href="#i-code"/></svg></span>
@@ -244,8 +256,8 @@
         <span class="home-desc">Generador de dataLayer</span>
       </button>
       <div class="home-credit">
-        <a class="home-credit-name" href="https://www.antonioluisperez.com" target="_blank" rel="noopener noreferrer">by <strong>Antonio Luis Pérez</strong></a>
-        <a class="home-credit-in" href="https://www.linkedin.com/in/antonio-luis-perez-carmona/" target="_blank" rel="noopener noreferrer" title="LinkedIn — Antonio Luis Pérez Carmona"><svg><use href="#i-linkedin"/></svg></a>
+        <a class="home-credit-name" data-no-i18n href="https://www.antonioluisperez.com" target="_blank" rel="noopener noreferrer">by <strong>Antonio Luis Pérez</strong></a>
+        <a class="home-credit-in" data-no-i18n href="https://www.linkedin.com/in/antonio-luis-perez-carmona/" target="_blank" rel="noopener noreferrer" title="LinkedIn, Antonio Luis Pérez Carmona"><svg><use href="#i-linkedin"/></svg></a>
         <span class="home-credit-sep" aria-hidden="true">·</span>
         <a id="feedbackLink" class="home-credit-feedback" href="https://github.com/antonioluisperez/analytics-copilot/issues/new/choose" target="_blank" rel="noopener noreferrer" title="Abre GitHub para proponer una mejora o avisar de un fallo">Proponer una mejora</a>
       </div>
@@ -302,6 +314,22 @@
         <button id="conRefreshBtn" class="btn-icon" title="Actualizar"><svg><use href="#i-refresh"/></svg></button>
       </div>
 
+      <!-- Mientras graba: cronómetro, contadores y últimos mensajes en vivo -->
+      <div id="conLive" class="con-live hidden">
+        <div class="con-live-top">
+          <span class="con-live-dot" aria-hidden="true"></span>
+          <span id="conLiveHost" class="con-live-host">Grabando</span>
+          <span id="conLiveTime" class="con-live-time">00:00</span>
+        </div>
+        <div class="con-live-nums">
+          <div class="con-num con-num-error"><b id="conNumErr">0</b><span>errores</span></div>
+          <div class="con-num con-num-warn"><b id="conNumWarn">0</b><span>avisos</span></div>
+          <div class="con-num"><b id="conNumLog">0</b><span>logs</span></div>
+        </div>
+        <ol id="conLiveFeed" class="con-live-feed"></ol>
+        <p id="conLiveWait" class="con-live-wait">Esperando mensajes. Recarga la página para capturarla desde el inicio.</p>
+      </div>
+
       <div id="conMeta" class="con-meta hidden">
         <span id="conCount" class="con-count">0 mensajes</span>
         <div class="con-actions">
@@ -356,7 +384,7 @@
       </button>
       <div id="ttInfoPopover" class="tt-info-popover hidden" role="dialog" aria-labelledby="ttInfoBtn">
         <p>Al activar, la página se recargará con la fecha simulada. El tiempo avanza normalmente desde la fecha elegida.</p>
-        <p>Afecta a <code>new Date()</code>, <code>Date.now()</code> y <code>Intl.DateTimeFormat</code> de la página.</p>
+        <p data-i18n>Afecta a <code>new Date()</code>, <code>Date.now()</code> y <code>Intl.DateTimeFormat</code> de la página.</p>
         <p>Se mantiene activo mientras navegas. Desactiva para volver a la fecha real.</p>
       </div>
 
@@ -443,33 +471,25 @@
       <div id="consentPermPrompt" class="hidden"></div>
       <div id="consentResults" class="cm-results">
 
-        <!-- Status banner with inline info + refresh -->
-        <div id="consentBanner" class="cm-banner cm-banner-unknown">
-          <div class="cm-banner-left">
-            <span class="cm-banner-icon"><svg><use href="#i-lock"/></svg></span>
-            <span class="cm-banner-label">Consentimiento:</span>
+        <!-- Veredicto: ¿funciona o no? -->
+        <div id="consentBanner" class="cmv-ver" data-tono="neutro">
+          <span class="cmv-ico" aria-hidden="true"><svg><use id="consentIco" href="#i-info"/></svg></span>
+          <div class="cmv-ver-txt">
+            <h2 id="consentBadge" class="cmv-titular">…</h2>
+            <p id="consentLead" class="cmv-lead"></p>
+            <ul id="consentFallos" class="cmv-fallos hidden"></ul>
           </div>
-          <div class="cm-banner-right">
-            <span id="consentVersionChip" class="cm-version-chip hidden"></span>
-            <span id="consentBadge" class="cm-badge">—</span>
-            <span id="consentChoiceChip" class="cm-choice-chip hidden"></span>
+          <span class="cmv-tools">
             <button id="consentRulesBtn" class="cm-rules-btn" title="Ver reglas de auditoría" aria-expanded="false"><svg><use href="#i-info"/></svg></button>
             <button id="consentCopyBtn" class="cm-refresh-btn" title="Copiar informe"><svg><use href="#i-clipboard"/></svg></button>
             <button id="consentScanBtn" class="cm-refresh-btn" title="Re-escanear"><svg><use href="#i-refresh"/></svg></button>
-          </div>
+          </span>
         </div>
 
-        <!-- CMP detection -->
-        <div id="consentCMPRow" class="cm-cmp hidden">
-          <span class="cm-cmp-label">CMP detectado:</span>
-          <span id="consentCMPName" class="cm-cmp-name"></span>
+        <!-- Las 7 señales a la vista: al cargar y ahora -->
+        <div id="consentTimeline" class="cmv-tabla hidden">
+          <div id="consentSignalsBody"></div>
         </div>
-
-        <!-- Implementación y ajustes (estilo Consent Mode Inspector) -->
-        
-
-        <!-- Audit findings (plegable) -->
-        
 
         <!-- Sub-pestañas -->
         <div class="cm-tabs">
@@ -478,10 +498,6 @@
         </div>
 
         <div id="cmTabEstado">
-          <!-- Señales: tabla grande, solo estados -->
-          <div class="cm-section">
-            <div id="consentSignalsBody" class="cm-sig-table"></div>
-          </div>
 <div id="consentAuditSection" class="cm-audit hidden">
           <details id="consentAuditDetails" class="cm-audit-details">
             <summary id="consentAuditSummary" class="cm-audit-summary">Auditoría</summary>
@@ -537,8 +553,8 @@
             <button id="consentHitsInfoBtn" class="cm-mini-info" aria-label="Qué significa esto">i</button>
           </div>
           <div id="consentHitsInfoPop" class="cm-hits-pop hidden">
-            <p>Cada fila es un hit real enviado a Google con su consentimiento <em>en el momento del disparo</em>: <strong>✓</strong> todo concedido, <strong>parcial</strong>, <strong>✕</strong> todo denegado. Los hits sin información de consentimiento se ocultan.</p>
-            <p><strong>⚠ Ping sin consentimiento</strong>: con todo denegado, el modo Avanzado envía igualmente pings <em>sin cookies ni identificadores</em> que Google usa para modelar conversiones. No es un error de implementación y Google lo permite; pero si tu política exige cero comunicación sin consentimiento, la web debería usar el modo Básico (bloquear los tags hasta que el usuario acepte).</p>
+            <p data-i18n>Cada fila es un hit real enviado a Google con su consentimiento <em>en el momento del disparo</em>: <strong>✓</strong> todo concedido, <strong>parcial</strong>, <strong>✕</strong> todo denegado. Los hits sin información de consentimiento se ocultan.</p>
+            <p data-i18n><strong>⚠ Ping sin consentimiento</strong>: con todo denegado, el modo Avanzado envía igualmente pings <em>sin cookies ni identificadores</em> que Google usa para modelar conversiones. No es un error de implementación y Google lo permite; pero si tu política exige cero comunicación sin consentimiento, la web debería usar el modo Básico (bloquear los tags hasta que el usuario acepte).</p>
           </div>
           <div id="consentNetworkBody" class="cm-network"></div>
         </div>
@@ -556,30 +572,51 @@
     </div>
 
     <!-- ============================================= -->
-    <!-- TAB: Cookie Audit                              -->
+    <!-- TAB: Recorrido de compra                       -->
     <!-- ============================================= -->
     <div id="tabCrossDomain" class="tab-content hidden">
 
-      <div class="ca-controls">
-        <button id="caStartBtn" class="btn btn-primary"><svg class="icon"><use href="#i-link"/></svg><span>Iniciar Audit</span></button>
-        <button id="caStopBtn" class="btn ca-stop-btn hidden"><svg class="icon"><use href="#i-stop"/></svg><span>Detener Audit</span></button>
-        <button id="caCheckBtn" class="btn-icon hidden" title="Comprobar ahora"><svg><use href="#i-refresh"/></svg></button>
-        <button id="caClearBtn" class="btn-icon hidden" title="Borrar auditoría"><svg><use href="#i-trash"/></svg></button>
-        <button id="caHelpBtn" class="btn-icon" title="Ayuda — cómo funcionan las cookies"><svg><use href="#i-info"/></svg></button>
-        <span id="caStatus" class="ca-badge ca-badge-idle">Inactivo</span>
+      <div id="rcInicio" class="rc-inicio">
+        <div class="rc-intro-fila">
+          <p class="rc-intro">Haz el camino de un cliente, del anuncio a la compra. Te digo si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta.</p>
+          <button class="btn-icon" data-rc-ayuda title="Cómo funciona"><svg><use href="#i-info"/></svg></button>
+        </div>
+        <ol class="rc-pasos">
+          <li><span class="rc-num">1</span><div><strong>Entra como desde un anuncio</strong><span>Con los botones de abajo, o pegando tu URL con gclid o fbclid.</span></div></li>
+          <li><span class="rc-num">2</span><div><strong>Navega y paga</strong><span>Puedes cerrar esta ventana. Sigue grabando, también en la pasarela.</span></div></li>
+          <li><span class="rc-num">3</span><div><strong>Vuelve a abrirla en la página de gracias</strong><span>Verás qué recibió cada plataforma.</span></div></li>
+        </ol>
+        <button id="rcEmpezarBtn" class="btn btn-primary rc-empezar">Empezar a grabar</button>
+        <div class="rc-pruebas">
+          <button id="rcGclidBtn" type="button">Entrar con gclid de prueba</button>
+          <button id="rcFbclidBtn" type="button">Entrar con fbclid de prueba</button>
+        </div>
+        <p class="rc-nota">Solo ve lo que envía el navegador. Lo que mandes desde servidor (CAPI, sGTM) no aparece aquí.</p>
+        <div id="rcAviso" class="rc-aviso hidden"></div>
       </div>
 
-      <!-- Help / glossary popover -->
+      <div id="rcGrabando" class="hidden">
+        <div class="rc-rec">
+          <span id="rcPunto" class="rc-punto"></span>
+          <span id="rcRecTexto" class="rc-rec-texto"></span>
+          <button id="rcTerminarBtn" type="button" class="rc-rec-btn">Terminar</button>
+          <button id="rcNuevoBtn" type="button" class="rc-rec-btn hidden">Nuevo recorrido</button>
+          <button class="btn-icon" data-rc-ayuda title="Cómo funciona"><svg><use href="#i-info"/></svg></button>
+        </div>
+        <div id="rcInforme"></div>
+        <details class="rc-detalle">
+          <summary>Ver cookies y cronología</summary>
+          <div id="caResults" class="ca-results"></div>
+        </details>
+      </div>
+
+      <!-- Ayuda -->
       <div id="caHelpPopover" class="ca-help-popover hidden" role="dialog">
         <div class="ca-help-header">
-          <strong>Cómo funciona esta auditoría</strong>
+          <strong>Cómo funciona el recorrido</strong>
           <button id="caHelpClose" class="ca-help-close" aria-label="Cerrar">✕</button>
         </div>
         <div id="caHelpBody" class="ca-help-body"></div>
-      </div>
-
-      <div id="caResults" class="ca-results">
-        <div class="dl-empty">Pulsa "Iniciar Audit" para capturar las cookies actuales, monitorizar cambios en tiempo real y diagnosticar por qué se pierde la sesión de GA4.</div>
       </div>
 
     </div>
@@ -686,6 +723,9 @@
     <div id="status" class="status hidden"></div>
   </div>
 
+  <script src="icono.js"></script>
+  <script src="i18n.js"></script>
+  <script src="en.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
