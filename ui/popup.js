@@ -5494,3 +5494,32 @@ document.querySelectorAll("#tabLab .lab-card-header").forEach((header) => {
     }
   });
 });
+
+// ---- Sombra inferior: avisa de que hay más contenido debajo ----
+// En el popup se desplaza el body; en el panel, la pestaña visible.
+(function () {
+  var sombra = document.createElement("div");
+  sombra.className = "scroll-sombra";
+  sombra.setAttribute("aria-hidden", "true");
+  document.body.appendChild(sombra);
+  var pendiente = false;
+  function quedan(el) { return el ? el.scrollHeight - el.clientHeight - el.scrollTop : 0; }
+  function medir() {
+    pendiente = false;
+    var resto = IS_PANEL
+      ? quedan(document.querySelector(".tab-content:not(.hidden)"))
+      : quedan(document.scrollingElement);
+    var hayMas = resto > 4;
+    if (sombra.classList.contains("is-visible") !== hayMas) sombra.classList.toggle("is-visible", hayMas);
+  }
+  function pedir() {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(medir);
+  }
+  document.addEventListener("scroll", pedir, true);
+  window.addEventListener("resize", pedir);
+  new MutationObserver(pedir).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "open"] });
+  document.addEventListener("toggle", pedir, true);
+  pedir();
+})();

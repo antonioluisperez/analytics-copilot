@@ -179,6 +179,24 @@ const CASOS = [
         if (!/fallo/.test(r.malTitular) || r.malTono !== 'mal' || r.malLista < 1) return 'con fallo: ' + r.malTitular + ' ' + r.malTono + ' ' + r.malLista;
         return null;
     }],
+    ['La sombra de abajo avisa de que hay más contenido y se va al llegar al final', async () => {
+        const r = await ev(`(async () => {
+            const f = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+            const extra = document.createElement('div');
+            extra.style.height = '2000px';
+            document.querySelector('.tab-content:not(.hidden)').appendChild(extra);
+            const sc = document.scrollingElement;
+            sc.scrollTop = 0; await f();
+            const sombra = document.querySelector('.scroll-sombra');
+            const arriba = sombra.classList.contains('is-visible');
+            sc.scrollTop = sc.scrollHeight; await f();
+            const abajo = sombra.classList.contains('is-visible');
+            extra.remove(); sc.scrollTop = 0; await f();
+            return { arriba, abajo };
+        })()`);
+        if (!r.arriba) return 'no sale la sombra con contenido debajo';
+        return r.abajo ? 'la sombra sigue al llegar al final' : null;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
