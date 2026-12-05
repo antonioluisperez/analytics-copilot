@@ -1579,7 +1579,8 @@ async function runTagScan() {
     let html = "";
 
     html += `<div class="tags-summary">`;
-    html += `<span class="tags-summary-badge"><span class="tags-summary-num">${detected.length}</span> herramienta${detected.length !== 1 ? "s" : ""}</span>`;
+    const numHerr = `<span class="tags-summary-num">${detected.length}</span>`;
+    html += `<span class="tags-summary-badge">${detected.length !== 1 ? t("{n} herramientas", { n: numHerr }) : t("1 herramienta").replace("1", numHerr)}</span>`;
     html += `<span class="tags-summary-badge"><span class="tags-summary-num">${totalIds}</span> ID${totalIds !== 1 ? "s" : ""}</span>`;
     html += `</div>`;
 
@@ -4992,6 +4993,7 @@ const RC_TEXTOS = {
   "ga-compra-sin-valor": () => t("Sin value. La venta llega sin importe"),
   "ga-compra-sin-moneda": () => t("Sin currency. GA4 descarta el importe"),
   "ga-compra-sin-txid": () => t("Sin transaction_id. GA4 no puede quitar duplicados"),
+  "ga-compra-txid-relleno": (p) => t("transaction_id {v} no es un ID de pedido. GA4 junta en una todas las compras que lo llevan", { v: rcC(p.v) }),
   "ga-compra-otro-cid": () => t("Con otro client_id que al entrar. La venta no se une al anuncio"),
   "compra-repetida": (p) => t("Enviada {n} veces", { n: rcE(p.n) }),
   "ads-sin-conversion": () => t("No se ha visto la conversión. Si la mandas desde servidor o la importas de GA4, es normal"),
@@ -5002,6 +5004,7 @@ const RC_TEXTOS = {
   "ads-conv-sin-clic": () => t("No lleva el clic. Google Ads no puede atribuirla"),
   "ads-conv-sin-clic-consent": () => t("Sin clic porque ad_storage está denegado"),
   "ads-conv-sin-oid": () => t("Sin transaction_id. Puede contarse dos veces"),
+  "ads-conv-oid-relleno": (p) => t("transaction_id {v} no es un ID de pedido. Google Ads junta en una todas las conversiones que lo llevan", { v: rcC(p.v) }),
   "ads-conv-sin-em": () => t("Sin conversiones mejoradas"),
   "meta-sin-compra": () => t("No se ha visto el Purchase. Si lo mandas por CAPI, es normal"),
   "meta-compra": (p) => "Purchase " + rcE(rcValor(p.value, p.cu)) + (p.fbc ? " " + t("con {clic}", { clic: "fbc" }) : ""),

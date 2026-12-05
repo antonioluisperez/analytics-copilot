@@ -228,6 +228,16 @@ function rcFila(plat, nivel, code, p, notas) {
   return { plat, nivel, code, p: p || {}, notas: notas || [] };
 }
 
+// transaction_id que no es un ID de pedido, como una variable de GTM sin resolver
+// o un valor fijo. GA4 y Google Ads quitan duplicados por este ID, así que todas
+// las compras que lo lleven se quedan en una y se pierden ventas.
+// GA4: support.google.com/analytics/answer/12313109
+// Google Ads: support.google.com/google-ads/answer/6386790
+function rcTxidRelleno(v) {
+  const s = String(v).trim();
+  return /^(undefined|null|nan|\(not set\)|not set|none|false|true|0|-)$/i.test(s) || /\{\{|\}\}|\$\{/.test(s);
+}
+
 function rcPeor(niveles) {
   let peor = "ok";
   for (const n of niveles) if (RC_PESO[n] > RC_PESO[peor]) peor = n;
@@ -475,6 +485,7 @@ function rcEvaluar(state, ahora) {
       if (c.value == null || c.value === "") notas.push({ nivel: "err", code: "ga-compra-sin-valor" });
       else if (!c.cu) notas.push({ nivel: "err", code: "ga-compra-sin-moneda" });
       if (!c.txid) notas.push({ nivel: "mej", code: "ga-compra-sin-txid" });
+      else if (rcTxidRelleno(c.txid)) notas.push({ nivel: "err", code: "ga-compra-txid-relleno", p: { v: c.txid } });
       const cidInicio = (gaP[0] || {}).cid;
       const mismoCid = !!(cidInicio && c.cid === cidInicio);
       if (cidInicio && c.cid && !mismoCid && concedido(c)) notas.push({ nivel: "err", code: "ga-compra-otro-cid" });
@@ -499,6 +510,7 @@ function rcEvaluar(state, ahora) {
       ? { nivel: "info", code: "ads-conv-sin-clic-consent" }
       : { nivel: "err", code: "ads-conv-sin-clic" });
     if (!g.oid) notas.push({ nivel: "mej", code: "ads-conv-sin-oid" });
+    else if (rcTxidRelleno(g.oid)) notas.push({ nivel: "err", code: "ads-conv-oid-relleno", p: { v: g.oid } });
     if (!g.em) notas.push({ nivel: "mej", code: "ads-conv-sin-em" });
     notas.sort((x, y) => RC_PESO[y.nivel] - RC_PESO[x.nivel]);
     f3.push(rcFila("ads", rcPeor(notas.map((n) => n.nivel)), "ads-conv",
