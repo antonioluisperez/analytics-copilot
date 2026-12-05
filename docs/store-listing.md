@@ -197,6 +197,19 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.8.2 (diciembre 2026)
+
+Versión de correcciones, sin permisos nuevos.
+
+- El Recorrido de compra daba un falso fallo ("_gcl_aw guarda otro clic") cuando se entraba dos veces con un gclid o un fbclid distinto en la misma grabación. Ahora compara la cookie con el último clic.
+- Con varias cookies de clic de Google Ads con prefijos distintos, busca la que lleva el gclid.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Arreglado un falso fallo del Recorrido de compra cuando entrabas dos veces con un gclid o un fbclid distinto en la misma grabación.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> Fixed a false error in the purchase journey when you landed twice with a different gclid or fbclid in the same recording.
+
 ## Actualización v1.8.1 (diciembre 2026)
 
 Versión de correcciones, sin permisos nuevos.
