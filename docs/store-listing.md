@@ -194,3 +194,18 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 **Texto para "Qué hay de nuevo" (EN)**:
 > New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Consent redesigned so you see the state at a glance. Now in English, with a new logo and a choice of icon colours.
+
+---
+
+## Actualización v1.8.1 (diciembre 2026)
+
+Versión de correcciones, sin permisos nuevos.
+
+- El Recorrido de compra avisa cuando el transaction_id de la compra (GA4) o de la conversión (Google Ads) es un valor de relleno, como una variable de GTM sin resolver (`{{...}}`), `undefined`, `null` o `0`. Solo lee un parámetro más de los hits que ya leía.
+- Tags decía "5 herramientas" en inglés en vez de traducirlo.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> El Recorrido de compra avisa si el transaction_id llega con un valor de relleno, como una variable de GTM sin resolver o "undefined". GA4 y Google Ads juntarían en una todas esas compras. Y una traducción que faltaba en Tags.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> The purchase journey now warns when the transaction_id carries a placeholder, such as an unresolved GTM variable or "undefined". GA4 and Google Ads would merge all those purchases into one. Plus a missing translation in Tags.

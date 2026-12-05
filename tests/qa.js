@@ -331,6 +331,21 @@ const CASOS = [
             'navegacion.sesion': 'err ses-reinicio [ses-anuncio]', 'navegacion.salto': 'err salto-sin-gl',
         }) || (r.veredicto.code !== 'v-fallo' ? 'veredicto ' + r.veredicto.code : null);
     }],
+    ['Recorrido de compra: avisa del transaction_id de relleno en GA4 y Google Ads', async () => {
+        const reset = `(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`;
+        await ev(reset);
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?gclid=QAgclid3');
+        await navegar(WEB + 'tienda.html?paso=gracias&txid=' + encodeURIComponent('{{DLV - transaction_id}}'));
+        await espera(3000);
+        const r = await informe();
+        await ev(reset);
+        if (!r) return 'sin informe';
+        return comparar(filas(r), {
+            'compra.ga4': 'err ga-compra [ga-compra-txid-relleno]', 'compra.ads': 'err ads-conv [ads-conv-oid-relleno',
+        });
+    }],
     ['Inicio enlaza a "Proponer una mejora" con plantillas de issue en el repo', async () => {
         const url = 'https://github.com/antonioluisperez/analytics-copilot/issues/new/choose';
         const enlaces = ['popup.html', 'panel.html'].map((f) => {

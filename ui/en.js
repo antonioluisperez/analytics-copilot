@@ -366,6 +366,8 @@ const I18N_EN = {
   "No lleva el clic. Google Ads no puede atribuirla": "It doesn't carry the click. Google Ads can't attribute it",
   "Sin clic porque ad_storage está denegado": "No click because ad_storage is denied",
   "Sin transaction_id. Puede contarse dos veces": "No transaction_id. It may be counted twice",
+  "transaction_id {v} no es un ID de pedido. GA4 junta en una todas las compras que lo llevan": "transaction_id {v} isn't an order ID. GA4 merges every purchase that carries it into one",
+  "transaction_id {v} no es un ID de pedido. Google Ads junta en una todas las conversiones que lo llevan": "transaction_id {v} isn't an order ID. Google Ads merges every conversion that carries it into one",
   "Sin conversiones mejoradas": "No enhanced conversions",
   "No se ha visto el Purchase. Si lo mandas por CAPI, es normal": "No Purchase seen. That's normal if you send it through CAPI",
   "Sin value. La compra llega sin importe": "No value. The purchase arrives without an amount",

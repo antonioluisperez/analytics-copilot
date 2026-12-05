@@ -40,12 +40,14 @@ Google Ads y Meta, hits de GA4 a /g/collect y, en ?paso=gracias, la compra.</p>
     return;
   }
 
-  // Página de gracias: GA4 en lote (una línea por evento), Google Ads y Meta
+  // Página de gracias: GA4 en lote (una línea por evento), Google Ads y Meta.
+  // ?txid= cambia el ID de pedido, para probar valores de relleno
+  var txid = encodeURIComponent(q.has('txid') ? q.get('txid') : 'A-1042');
   navigator.sendBeacon('/g/collect?' + comun,
-    'en=page_view\r\nen=purchase&epn.value=89.9&cu=EUR&ep.transaction_id=A-1042');
+    'en=page_view\r\nen=purchase&epn.value=89.9&cu=EUR&ep.transaction_id=' + txid);
   var gcl = (leer('_gcl_aw') || '').split('.')[2];
   fetch('https://www.googleadservices.com/pagead/conversion/123456789/?label=QAlabel1&value=89.9' +
-    '&currency_code=EUR&oid=A-1042' + (gcl ? '&gclaw=' + gcl : '') +
+    '&currency_code=EUR&oid=' + txid + (gcl ? '&gclaw=' + gcl : '') +
     '&url=' + encodeURIComponent(location.href), { mode: 'no-cors' }).catch(function () {});
   new Image().src = pixel + '&ev=Purchase&cd[value]=89.9&cd[currency]=EUR';
 })();
