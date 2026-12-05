@@ -19,8 +19,12 @@ pie de Inicio, a las plantillas de issue idea/fallo (v1.5.0). Aviso de page_view
 duplicado en la tarjeta de GA4 del Tag Scanner (v1.6.0). Consent decodifica el gcd por bits,
 con declare y delegación (v1.6.1), y tiene «Copiar informe». El Tag Scanner dice desde dónde se
 sirven las etiquetas de Google: ruta propia (gateway / server-side) o directo, y si hay hits de GA4
-que se saltan la ruta propia (v1.7.0). Cookie Audit > Conversiones avisa de las compras sin
-transaction_id, vacío o de relleno (v1.8.0). Todo local. Detalle en
+que se saltan la ruta propia (v1.7.0). Desde la v1.8.0 (hecha por Antonio, 30-11): Cookie Audit pasa a ser el **Recorrido de compra**
+(GA4, Google Ads y Meta del anuncio a la compra: clic en _gcl_aw y _fbc, sesión sin cortes, _gl,
+vuelta de la pasarela, compra con value, currency, transaction_id, enhanced, fbc y eventID),
+Consent rediseñado (veredicto y tabla de señales), consola en vivo, interfaz en español e inglés
+y logo nuevo. La v1.8.1 (suya) detecta transaction_id de relleno. Todo local. Antes de trabajar,
+lee las últimas notas de versión de docs/release-notes/ en main: puede haber cambios que no son tuyos. Detalle en
 ARQUITECTURA.md del repo. **Mantén esta sección al día** cuando una PR tuya añada algo.
 
 ## 🟢 Paso 0. Antes de nada
@@ -44,6 +48,12 @@ momento un mensaje aparte, antes del parte:
 
 Nada de códigos de error ni jerga. El 2-11 se perdió una semana de trabajo por un permiso
 de GitHub que solo podía dar Antonio, y no lo entendió hasta dos días después.
+
+## 🟢 Paso 0b. Qué está haciendo Antonio
+
+- Lista todas las ramas (gh api repos/…/branches) y las PR abiertas. Si hay una rama suya de
+  versión (release-*, vX.Y.Z) o una PR abierta que toca una herramienta, esa herramienta queda
+  fuera esta semana (05-12: la PR #5 se cerró porque él rehacía Cookie Audit en paralelo).
 
 ## 🟢 Paso 1. Recoge candidatas de seis fuentes
 

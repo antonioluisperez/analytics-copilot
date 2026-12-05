@@ -22,6 +22,7 @@ esa semana no hay PR.
 | Idea | De dónde sale | Impacto | Encaje | Prueba | Riesgo | Total |
 |---|---|---|---|---|---|---|
 | Tag Scanner: avisar de «instalación no soportada»: un ID G-/AW-/DC- cargado por gtm.js (gtm.js?id=G-…) o gtag('config') sueltos junto a gtm.js. Google actualiza los snippets para que GTM deje de esperar esos config (anunciado 17-11 para enero de 2027, «pronto» en la ayuda) y avisó por correo a los contenedores afectados | Pista del 18-11 + noticia [Ext] del 18-11 (Antonio la marcó útil en la encuesta) + support.google.com/tagmanager/answer/17231523, confirmado el 23-11 | 3 | 3 | 3 | 2 | 11 |
+| (05-12) OJO: las ideas de «Conversiones» y «Cookie Audit» de abajo se escribieron para el Cookie Audit antiguo. Desde la v1.8.0 es el Recorrido de compra (GA4, Ads y Meta): revisar en su código si ya lo hace antes de puntuarlas otra vez | — | | | | | |
 | Conversiones: avisar si dos compras distintas (value u hora distintos) llevan el mismo transaction_id en la misma auditoría: ID fijo, Google las junta en una y se cuentan de menos. Sigue a v1.8.0 | Investigación 30-11 (otras herramientas de QA + ayuda de GA4 answer/12313109: «the same transaction ID shouldn't be used» / «undercount») | 2 | 3 | 3 | 3 | 11 |
 | Conversiones GA4: avisar si un purchase lleva value pero no currency (GA4 no calcula ingresos sin currency). Hoy solo se omite la moneda | Investigación 30-11 (eventos ecommerce de GA4: currency obligatorio si hay value) | 2 | 3 | 3 | 3 | 11 |
 | Visor del dataLayer: lista de cada push en orden (evento, claves, de qué dataLayer o contenedor), como dataslayer o el resumen de Tag Assistant. Hoy la extensión solo enseña el historial de consentimiento. Grande: herramienta nueva → propuesta 7 | Investigación 30-11 (otras herramientas de QA: dataslayer 2.0, Omnibug 2.1, Tag Assistant unificado) | 3 | 2 | 3 | 1 | 9 |
@@ -44,7 +45,6 @@ esa semana no hay PR.
 
 | Idea | Versión |
 |---|---|
-| Cookie Audit > Conversiones avisa de las compras sin transaction_id, vacío o de relleno (GA4 purchase/refund y Ads con value) | v1.8.0 (PR #5, abierta 30-11) |
 | Tag Scanner dice desde dónde se sirven las etiquetas de Google: ruta propia (gateway / server-side) o directo a Google, y avisa si hay hits de GA4 que se saltan la ruta propia (propuesta 5, «sí 5» del 16-11) | v1.7.0 (PR #4, fusionada 24-11) |
 | Consent lee el gcd por bits: mayúsculas con declare y delegación, sin estados falsos (idea de Antonio, 12-11) | v1.6.1 (PR #3, fusionada 16-11) |
 | Tag Scanner avisa del `page_view` de GA4 duplicado (mismo ID y URL, ≤ 3 s) | v1.6.0 (PR #2, fusionada 09-11) |
@@ -67,5 +67,6 @@ esa semana no hay PR.
 | Geolocalización de google_tag_data.xcd (Thyngster, 10-11) | No documentada por Google y no cambia una comprobación de QA hoy (16-11) |
 | Conversion Lift, ValueTrack de AI Max, EDPB interés legítimo (semana 10-16/11) | No se ven desde el navegador (16-11) |
 | Safari arregla los beacons de pagehide (Technology Preview 257, 20-11) | La extensión solo corre en Chrome: no se ve desde ella (23-11) |
+| Cookie Audit > Conversiones avisa de las compras sin transaction_id, vacío o de relleno (PR #5) | Cerrada por Antonio el 05-12: Cookie Audit pasó a ser el Recorrido de compra en su v1.8.0, que ya avisa del transaction_id ausente; los valores de relleno los rehace él en la v1.8.1 |
 | GPC en WebKit (18-11), Cloudflare Search for Agents, Meta Muse, ChatGPT Ads, informes de empleo (semana 24-30/11) | Safari no es Chrome; el resto no se ve desde el navegador o no cambia una comprobación de QA (30-11) |
 | Search Journey Awareness, Ads Decoded A/B, Business Hub de ChatGPT, Shopify network_access y abandonedCheckoutUrl (semana 17-23/11) | No se ven desde el navegador o no cambian una comprobación de QA en la web (23-11) |
