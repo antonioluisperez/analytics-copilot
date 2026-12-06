@@ -6,7 +6,7 @@
 #   2. Crea el tag vX.Y.Z y la release de GitHub con el ZIP completo.
 #   3. Sube el ZIP de la Store y lo envía a revisión de Google (1-3 días).
 #
-# El paso 3 necesita cinco secretos del repo (Settings → Secrets → Actions):
+# El paso 3 necesita cinco secretos del entorno "store" (Settings → Environments):
 # CWS_EXTENSION_ID, CWS_PUBLISHER_ID, CWS_CLIENT_ID, CWS_CLIENT_SECRET y
 # CWS_REFRESH_TOKEN.
 # Sin ellos se salta y la release queda hecha igualmente.
@@ -28,6 +28,9 @@ concurrency:
 jobs:
   publicar:
     runs-on: ubuntu-latest
+    # Los secretos CWS_* viven en el entorno "store", que solo puede usar main:
+    # una rama cualquiera no puede leerlos aunque cambie este archivo
+    environment: store
     steps:
       - uses: actions/checkout@v4
 
