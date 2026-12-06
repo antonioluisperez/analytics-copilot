@@ -1,0 +1,8 @@
+{
+  "name": "subida-store",
+  "private": true,
+  "description": "Herramienta de subida a la Chrome Web Store, con versiones bloqueadas en package-lock.json",
+  "dependencies": {
+    "chrome-webstore-upload-cli": "4.0.2"
+  }
+}
