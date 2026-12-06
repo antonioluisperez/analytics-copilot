@@ -34,7 +34,6 @@ const SOURCES = [
   { name: "Lukas Oldenburg", area: "expertos", type: "rss", url: "https://lukas-oldenburg.medium.com/feed" },
   { name: "Quantable", area: "expertos", type: "rss", url: "https://www.quantable.com/feed/" },
   { name: "Analytics Power Hour", area: "expertos", type: "rss", url: "https://analyticshour.io/feed/podcast/" },
-  { name: "Product Hackers", area: "cro", type: "rss", url: "https://producthackers.com/es/blog/feed/" },
   // Noticias rápidas EE. UU.
   { name: "Search Engine Roundtable", area: "google", type: "rss", url: "https://www.seroundtable.com/index.rdf", filter: true },
   { name: "PPC Land", area: "google", type: "rss", url: "https://ppc.land/rss/", filter: true, max: 12 },

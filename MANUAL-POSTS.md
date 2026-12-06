@@ -115,7 +115,7 @@ en una sesión con Antonio.
 - Cifras solo con fuente. De la extensión: gratuita y de código abierto; 137
   instalaciones en sus primeros 90 días según la Chrome Web Store. Si falta un dato,
   {{dato}} y avisa.
-- Nunca: datos o nombres de clientes de Product Hackers ni de Paraty Tech; "motor de
+- Nunca: nombres ni datos de sus empresas (la actual y las anteriores) ni de sus clientes; "motor de
   reservas" junto a "hoteles"; vender servicios; criticar a personas con nombre.
 - Filtro final, tres síes o reescribe: ¿cambia algo que alguien hará mañana?, ¿puede
   defender cada dato?, ¿lo entiende alguien que empieza?

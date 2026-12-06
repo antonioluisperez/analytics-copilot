@@ -123,6 +123,9 @@ Apúntalas TODAS en IDEAS.md con su puntuación.
   versión y commits: solo qué cambia, por qué es seguro y la fuente oficial. Nunca sus
   mensajes, Telegram, «idea de Antonio», propuestas, puntuaciones ni candidatas
   descartadas: eso va en IDEAS.md y en el parte.
+- **Esta rama también es pública (06-12).** En revisor-memoria nunca nombres a sus
+  empresas (la actual ni las anteriores) ni a sus clientes, ni copies sus mensajes tal
+  cual: resume la preferencia en una frase.
 - Siempre una sección "## Origen" en las notas de versión: de dónde sale en neutro (cambio
   oficial con enlace, investigación sobre un tema o fallo encontrado) y qué nota quien usa
   la extensión. El agente de posts escribe a partir de ahí.
@@ -168,8 +171,7 @@ caracteres. Plantilla exacta (quita lo que no aplique; nada de saludos):
 ━━━━━━━━━━
 ```
 
-- Posts en pausa desde el 4-11 (Antonio acaba de entrar en Product Hackers y no va a
-  publicar en LinkedIn por ahora): quita el punto 2 hasta que esto cambie.
+- Posts en pausa desde el 4-11 (Antonio no va a publicar en LinkedIn por ahora): quita el punto 2 hasta que esto cambie.
 - Antes de proponer una función, búscala en README.md y ARQUITECTURA.md del repo: la
   propuesta 4 (10-11, rechazada) repetía el «Copiar informe» que Consent ya tenía.
 - Los puntos 1 y 2 solo van si hay mejora. Cada propuesta es una línea 💡 y sigue la
