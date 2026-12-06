@@ -18,8 +18,7 @@ on:
     paths: [manifest.json]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: publicar
@@ -31,10 +30,15 @@ jobs:
     # Los secretos CWS_* viven en el entorno "store", que solo puede usar main:
     # una rama cualquiera no puede leerlos aunque cambie este archivo
     environment: store
+    # Solo este trabajo puede crear el tag y la release
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
@@ -88,6 +92,8 @@ jobs:
             echo "::warning::Faltan los secretos de la Chrome Web Store: la release está hecha, pero la subida a la Store queda para hacerla a mano."
             exit 0
           fi
-          npx --yes chrome-webstore-upload-cli@4.0.2 \
+          # Versiones exactas de .github/cws/package-lock.json, sin scripts de instalación
+          npm ci --prefix .github/cws --ignore-scripts --no-audit --no-fund
+          .github/cws/node_modules/.bin/chrome-webstore-upload \
             --source "dist/analytics-copilot-v${{ steps.version.outputs.version }}-store.zip" \
             --extension-id "$EXTENSION_ID"
