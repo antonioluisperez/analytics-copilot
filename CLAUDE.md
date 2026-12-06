@@ -62,7 +62,7 @@ Aprobar (fusionar) la PR que sube la versión **es** publicar: `.github/workflow
 3. `docs/store-listing.md` (texto de "Qué hay de nuevo") y `docs/landing-brief.md` si cambia el número de herramientas
 4. `tests/qa.js` en verde, sin `new Function`/`eval` y sin referencias a empresas, correos ni a Claude
 
-Los secretos `CWS_*` van en el entorno `store` de GitHub, que solo puede usar main (nunca como secretos del repo, porque cualquier rama podría leerlos). Si faltan, la release se crea igual y la subida a la Store queda para hacerla a mano. Los ZIP también se pueden generar en local, en `dist/`.
+Los secretos `CWS_*` van en el entorno `store` de GitHub, que solo puede usar main (nunca como secretos del repo, porque cualquier rama podría leerlos). La herramienta de subida se instala desde `.github/cws/package-lock.json` (versiones exactas, sin scripts). Las acciones de los workflows van fijadas por commit y con permisos mínimos, y `scorecard.yml` mide la seguridad cada lunes (resultados en Security). Si faltan, la release se crea igual y la subida a la Store queda para hacerla a mano. Los ZIP también se pueden generar en local, en `dist/`.
 
 ## Revisor semanal
 

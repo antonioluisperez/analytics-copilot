@@ -4530,7 +4530,7 @@ function renderConsentResults(data) {
       row.className = "cm-gcd-row";
       row.innerHTML =
         '<span class="cm-gcd-type">' + type + '</span>' +
-        '<span class="cm-gcd-char">' + entry.char + '</span>' +
+        '<span class="cm-gcd-char">' + escapeHtml(entry.char) + '</span>' +
         '<span class="cm-gcd-meaning cm-gcd-' + entry.info.cls + '">' + entry.info.label + '</span>';
       consentGCDDecoded.appendChild(row);
     });
