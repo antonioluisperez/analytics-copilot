@@ -244,17 +244,21 @@ function rcPeor(niveles) {
   return peor;
 }
 
-// Cookie del clic de Google Ads: <prefijo>_aw|dc|gb|ag o FPGCLAW... (sGTM)
-function rcCookieClic(cookies, suf) {
+// Cookie del clic de Google Ads: <prefijo>_aw|dc|gb|ag o FPGCLAW... (sGTM).
+// Con varios prefijos (dos contenedores) gana la que guarda el clic `id`
+function rcCookieClic(cookies, suf, id) {
   for (const name of Object.keys(cookies)) {
     if (new RegExp("^FPGCL" + suf + "$", "i").test(name)) return { name, value: cookies[name], sgtm: true };
   }
+  let primera = null;
   for (const name of Object.keys(cookies)) {
     if (new RegExp("^.+_" + suf + "$", "i").test(name) && /^(GCL\.\d+\.|2\.\d+\.)/.test(cookies[name] || "")) {
-      return { name, value: cookies[name], sgtm: false };
+      const ck = { name, value: cookies[name], sgtm: false };
+      if (id && ck.value.indexOf(id) !== -1) return ck;
+      if (!primera) primera = ck;
     }
   }
-  return null;
+  return primera;
 }
 
 function rcSufijoAds(param, gclsrc) {
@@ -323,8 +327,10 @@ function rcEvaluar(state, ahora) {
 
   // ---------- 1. Aterrizaje ----------
   const f1 = [];
-  const aterAds = landings.find((l) => RC_PARAMS_ADS.some((k) => l.params[k]));
-  const aterMeta = landings.find((l) => l.params.fbclid);
+  // El último clic: la cookie guarda siempre el más reciente, así que si se
+  // entra dos veces (o con el botón de prueba) se compara con ese
+  const aterAds = landings.filter((l) => RC_PARAMS_ADS.some((k) => l.params[k])).pop();
+  const aterMeta = landings.filter((l) => l.params.fbclid).pop();
   const prueba = state.prueba;
   const pruebaPerdida = prueba && desde(prueba.ts) > 6000 &&
     !landings.some((l) => l.params[prueba.param] === prueba.valor);
@@ -347,7 +353,7 @@ function rcEvaluar(state, ahora) {
     const param = RC_PARAMS_ADS.find((k) => aterAds.params[k]);
     const id = aterAds.params[param];
     const suf = rcSufijoAds(param, aterAds.gclsrc);
-    const ck = rcCookieClic(rcCookiesTras(state, aterAds), suf);
+    const ck = rcCookieClic(rcCookiesTras(state, aterAds), suf, id);
     const esperado = "_gcl_" + suf;
     if (ck && (ck.sgtm || suf === "gb" || suf === "ag" || (ck.value || "").indexOf(id) !== -1)) {
       f1.push(rcFila("ads", "ok", "ads-guardado", { param, cookie: ck.name, sgtm: ck.sgtm }));

@@ -346,6 +346,19 @@ const CASOS = [
             'compra.ga4': 'err ga-compra [ga-compra-txid-relleno]', 'compra.ads': 'err ads-conv [ads-conv-oid-relleno',
         });
     }],
+    ['Recorrido de compra: con dos clics de anuncio compara la cookie con el último', async () => {
+        const reset = `(async () => { const id = (await chrome.tabs.query({}))[0].id;
+            return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`;
+        await ev(reset);
+        await grabarEn(WEB + 'tienda.html');
+        await navegar(WEB + 'tienda.html?gclid=QAgclidA&fbclid=QAfbclidA');
+        await navegar(WEB + 'tienda.html?gclid=QAgclidB&fbclid=QAfbclidB');
+        await espera(2000);
+        const r = await informe();
+        await ev(reset);
+        if (!r) return 'sin informe';
+        return comparar(filas(r), { 'aterrizaje.ads': 'ok ads-guardado', 'aterrizaje.meta': 'ok meta-guardado' });
+    }],
     ['Inicio enlaza a "Proponer una mejora" con plantillas de issue en el repo', async () => {
         const url = 'https://github.com/antonioluisperez/analytics-copilot/issues/new/choose';
         const enlaces = ['popup.html', 'panel.html'].map((f) => {
