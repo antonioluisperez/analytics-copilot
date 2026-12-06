@@ -197,6 +197,21 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.9.0 (diciembre 2026)
+
+Mejora de Consent, sin permisos nuevos.
+
+- Decodifica el `gcd` completo de los hits que ya leía (GPC, Consent Mode activo, señales de anuncios y defaults del contenedor).
+- Lee el estado de consentimiento que aplica la etiqueta de Google en la página (`google_tag_data.ics`), igual que ya leía sus valores de default y update. No sale nada del navegador.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Consent lee el gcd entero y avisa de tres fallos que antes no se veían: cookies permitidas de forma implícita por el país del visitante, hits enviados antes del default y defaults del contenedor que pisan los de la página.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> Consent now reads the whole gcd and flags three issues you could not see before: cookies implicitly granted by the visitor's country, hits sent before the default, and container defaults that override the page's own.
+
+---
+
 ## Actualización v1.8.2 (diciembre 2026)
 
 Versión de correcciones, sin permisos nuevos.

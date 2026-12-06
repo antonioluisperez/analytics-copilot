@@ -252,6 +252,27 @@ const CASOS = [
         if (cortadas) return cortadas + ' etiquetas cortadas en la calculadora';
         return /ad_storage/.test(delegado[2]) && /denegado/i.test(delegado[2]) ? null : 'ad_user_data delegado: ' + delegado[2];
     }],
+    ['El gcd enseña su cola (GPC, Consent Mode activo, defaults del contenedor) y la auditoría la usa', async () => {
+        const r = await ev(`(() => {
+            navigateTo('consent');
+            const cola = (gcd) => { consentGcdCalcInput.value = gcd; consentGcdCalcInput.dispatchEvent(new Event('input'));
+                return [...consentGcdCalcOut.querySelectorAll('.cm-gcd-nota')].map(e => e.textContent).join('|'); };
+            const NUEVAS = ['implicit-granted', 'hits-before-consent', 'container-scoped-defaults', 'gpc-honoured', 'ads-signals-off'];
+            const reglas = (d) => auditConsent(d).map(f => f.ruleId).filter(id => NUEVAS.includes(id)).sort().join(',');
+            const base = JSON.parse(JSON.stringify(lastConsentData));
+            const mal = JSON.parse(JSON.stringify(base));
+            mal.effective = { ad_storage: 2, analytics_storage: 3 };
+            mal.gcdRaw = '13p3p3p3pfG6';
+            mal.networkHits = [{ gcs: 'G1--', gcd: '13l3l3l3l1l1', vendor: 'GA4', timestamp: 1 }, { gcs: 'G100', gcd: '13p3p3p3pfG6', vendor: 'GA4', timestamp: 2 }];
+            const out = { normal: cola('13l3l3R2l5l1'), contenedor: cola('13p3p3p3p1G6'), base: reglas(base), mal: reglas(mal) };
+            consentGcdCalcInput.value = ''; consentGcdCalcInput.dispatchEvent(new Event('input'));
+            return out;
+        })()`);
+        if (r.normal !== 'Activo cuando salió el hit|No aplica|Sin fijar|No se usan') return '13l3l3R2l5l1: ' + r.normal;
+        if (!/^Nada fijado/.test(r.contenedor) || !/Sí, pisan/.test(r.contenedor)) return '13p3p3p3p1G6: ' + r.contenedor;
+        if (r.base) return 'avisos falsos en la web de prueba: ' + r.base;
+        return r.mal === 'ads-signals-off,container-scoped-defaults,gpc-honoured,hits-before-consent,implicit-granted' ? null : 'reglas: ' + r.mal;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
