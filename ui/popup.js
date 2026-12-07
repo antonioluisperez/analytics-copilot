@@ -3552,6 +3552,60 @@ function scanConsentMode() {
   return result;
 }
 
+// ---- MAIN world: lo que la CMP publica para el resto de la publicidad ----
+// TCF (IAB, Europa) y GPP (IAB, EE. UU.) por sus API estándar, y la señal GPC del
+// navegador. Solo se lee; las API responden por callback, así que hay tope de espera.
+function scanPrivacyFrameworks() {
+  var out = { gpc: null, tcf: null, gpp: null };
+  try {
+    if (typeof navigator.globalPrivacyControl === "boolean") out.gpc = navigator.globalPrivacyControl;
+  } catch (e) {}
+  function conTope(llamar) {
+    return new Promise(function (resolver) {
+      var hecho = false;
+      var fin = function (v) { if (!hecho) { hecho = true; clearTimeout(tope); resolver(v); } };
+      var tope = setTimeout(function () { fin(null); }, 1500);
+      try { llamar(fin); } catch (e) { fin(null); }
+    });
+  }
+  var tcfP = typeof window.__tcfapi === "function"
+    ? conTope(function (cb) { window.__tcfapi("getTCData", 2, function (d, ok) { cb(ok === false ? null : d); }); })
+    : Promise.resolve(null);
+  var gppP = typeof window.__gpp === "function"
+    ? conTope(function (cb) { window.__gpp("ping", function (d, ok) { cb(ok === false ? null : d); }); })
+    : Promise.resolve(null);
+  return Promise.all([tcfP, gppP]).then(function (r) {
+    var d = r[0];
+    if (d && typeof d === "object") {
+      var pc = (d.purpose && d.purpose.consents) || {};
+      var vc = (d.vendor && d.vendor.consents) || {};
+      var aceptados = [];
+      for (var i = 1; i <= 11; i++) if (pc[i] === true) aceptados.push(i);
+      var nVendors = 0;
+      Object.keys(vc).forEach(function (k) { if (vc[k] === true) nVendors++; });
+      out.tcf = {
+        gdprApplies: d.gdprApplies,
+        eventStatus: d.eventStatus || null,
+        cmpId: d.cmpId || null,
+        tcString: String(d.tcString || ""),
+        purposes: aceptados,
+        google: vc[755] === true,  // 755 = Google Advertising Products en la lista del IAB
+        vendors: nVendors,
+      };
+    }
+    var g = r[1];
+    if (g && typeof g === "object") {
+      out.gpp = {
+        gppString: String(g.gppString || ""),
+        applicable: Array.isArray(g.applicableSections) ? g.applicableSections : [],
+        supported: Array.isArray(g.supportedAPIs) ? g.supportedAPIs : [],
+        signalStatus: g.signalStatus || null,
+      };
+    }
+    return out;
+  });
+}
+
 // ---- MAIN world: intercept GA4 network requests to capture GCS/GCD ----
 function consentNetworkInterceptor() {
   if (window.__AA_CONSENT_NET) return;
@@ -4118,6 +4172,53 @@ const CONSENT_AUDIT_RULES = [
     },
   },
   {
+    id: "tcf-vs-consent-mode",
+    title: t("TCF y Consent Mode dicen cosas distintas"),
+    description: t("Si la web usa TCF, la CMP debería dar lo mismo a los dos. El propósito 1 de TCF (guardar y leer en el dispositivo) va con ad_storage, y los propósitos 3 y 4 (perfil y anuncios personalizados) con ad_personalization. Si no cuadran, Google y el resto de proveedores reciben decisiones distintas del mismo usuario."),
+    severity: "warn",
+    docs: "https://developers.google.com/tag-platform/security/guides/implement-TCF-strings",
+    check: function (ctx) {
+      var tcf = ctx.tcf;
+      if (!tcf || tcf.gdprApplies !== true || !ctx.tcfDecidido) return;
+      var tiene = function (n) { return tcf.purposes.indexOf(n) !== -1; };
+      var msgs = [];
+      var p1 = tiene(1) ? "granted" : "denied";
+      if (ctx.ad && ctx.ad !== p1) {
+        msgs.push(t("ad_storage está {cm} en Consent Mode pero el propósito 1 de TCF está {tcf}. La CMP no da lo mismo a Google que al resto de proveedores.", { cm: ctx.ad, tcf: p1 }));
+      }
+      var p34 = tiene(3) && tiene(4) ? "granted" : "denied";
+      if (ctx.adPers && ctx.adPers !== p34) {
+        msgs.push(t("ad_personalization está {cm} en Consent Mode pero los propósitos 3 y 4 de TCF están {tcf}.", { cm: ctx.adPers, tcf: p34 }));
+      }
+      return msgs.length ? msgs : null;
+    },
+  },
+  {
+    id: "tcf-google-vendor-missing",
+    title: t("TCF sin Google como proveedor"),
+    description: t("Con TCF, las etiquetas de Google leen la cadena TC. Si el usuario acepta el propósito 1 pero Google (proveedor 755) no tiene consentimiento, Google Ads trata la visita como denegada aunque Consent Mode diga granted."),
+    severity: "warn",
+    docs: "https://developers.google.com/tag-platform/security/guides/implement-TCF-strings",
+    check: function (ctx) {
+      var tcf = ctx.tcf;
+      if (tcf && tcf.gdprApplies === true && ctx.tcfDecidido && tcf.purposes.indexOf(1) !== -1 && !tcf.google) {
+        return t("El usuario aceptó el propósito 1 de TCF pero Google (proveedor 755) no tiene consentimiento. Google Ads no usará estos datos. Revisa que Google esté en la lista de proveedores de la CMP.");
+      }
+    },
+  },
+  {
+    id: "gpc-ignored",
+    title: t("GPC del navegador sin respetar"),
+    description: t("Global Privacy Control es la señal de \"no vender ni compartir mis datos\" que manda el navegador. En California y otros estados de EE. UU. es obligatorio respetarla para publicidad."),
+    severity: "info",
+    docs: "https://globalprivacycontrol.org/",
+    check: function (ctx) {
+      if (ctx.gpcNavegador && (ctx.ad === "granted" || ctx.adPers === "granted")) {
+        return t("El navegador manda GPC y la web da los anuncios por permitidos. Si tienes tráfico de California u otros estados que lo exigen, la CMP debería tratarlo como un rechazo.");
+      }
+    },
+  },
+  {
     id: "ads-data-redaction-recommended",
     title: t("ads_data_redaction: minimización de datos con publicidad denegada"),
     description: t("Con ad_storage denegado, ads_data_redaction=true redacta los identificadores de clic (gclid/dclid) de los pings cookieless de Google Ads y Floodlight. Es una opción de minimización de datos, no una recomendación explícita de Google; no afecta a GA4 y no tiene efecto si ad_storage está granted."),
@@ -4216,6 +4317,10 @@ function buildConsentAuditContext(data) {
     usingAdsOrAnalytics: has("ad_storage") || has("analytics_storage") || has("ad_user_data") || has("ad_personalization"),
     bothDenied: ad === "denied" && an === "denied",
     networkHits: hits,
+    tcf: data && data.frameworks ? data.frameworks.tcf : null,
+    tcfDecidido: !!(data && data.frameworks && data.frameworks.tcf &&
+      (data.frameworks.tcf.eventStatus === "useractioncomplete" || data.frameworks.tcf.eventStatus === "tcloaded")),
+    gpcNavegador: !!(data && data.frameworks && data.frameworks.gpc === true),
     gcdFlags: decodeGCDFlags(data && data.gcdRaw),
     implicitGranted: implicitGranted,
     hitsSinConsent: hits.filter(function (h) { var f = decodeGCDFlags(h.gcd); return f && !f.active; }),
@@ -4542,6 +4647,8 @@ function renderConsentResults(data) {
     consentGCDSection.classList.add("hidden");
   }
 
+  renderConsentFrameworks(data.frameworks);
+
   // Consent history
   if (data.consentHistory.length > 0) {
     consentHistorySection.classList.remove("hidden");
@@ -4591,6 +4698,40 @@ function renderConsentResults(data) {
   } else {
     consentNetworkSection.classList.add("hidden");
   }
+}
+
+// TCF, GPP y GPC: una fila por marco que exista en la página
+function renderConsentFrameworks(fw) {
+  var sec = document.getElementById("consentFwSection");
+  var body = document.getElementById("consentFwBody");
+  if (!sec || !body) return;
+  body.innerHTML = "";
+  var filas = [];
+  if (fw && fw.tcf) {
+    var tc = fw.tcf;
+    var txt, cls;
+    if (tc.gdprApplies === false) {
+      txt = t("La CMP dice que el RGPD no aplica a esta visita"); cls = "muted";
+    } else if (!tc.purposes.length) {
+      txt = t("Ningún propósito aceptado"); cls = "denied";
+    } else {
+      txt = t("Propósitos aceptados {lista}. Google (755) {g}. {n} proveedores con consentimiento", {
+        lista: tc.purposes.join(", "), g: tc.google ? t("sí") : t("no"), n: tc.vendors });
+      cls = tc.purposes.indexOf(1) !== -1 && tc.google ? "granted" : "denied";
+    }
+    filas.push({ type: "TCF v2", char: tc.cmpId ? String(tc.cmpId) : "-", info: { label: txt, cls: cls, title: tc.tcString } });
+  }
+  if (fw && fw.gpp) {
+    var gp = fw.gpp;
+    filas.push({ type: "GPP", char: gp.applicable.length ? String(gp.applicable.join(",")) : "-", info: gp.applicable.length && gp.applicable[0] !== -1
+      ? { label: t("Secciones aplicadas {lista}", { lista: gp.applicable.join(", ") }), cls: "granted", title: gp.gppString }
+      : { label: t("Ninguna sección aplica a esta visita"), cls: "muted", title: gp.gppString } });
+  }
+  if (fw && fw.gpc === true) {
+    filas.push({ type: "GPC", char: "1", info: { label: t("El navegador pide no vender ni compartir datos"), cls: "denied" } });
+  }
+  filas.forEach(function (r) { body.appendChild(gcdFlagRowEl(r)); });
+  sec.classList.toggle("hidden", !filas.length);
 }
 
 // Una sola píldora de estado por hit: ✓ (todo), parcial, ✕ (nada)
@@ -4757,7 +4898,16 @@ async function runConsentScan() {
     });
 
     if (result && result.result) {
-      renderConsentResults(result.result);
+      var datos = result.result;
+      try {
+        const [fw] = await chrome.scripting.executeScript({
+          target: { tabId },
+          func: scanPrivacyFrameworks,
+          world: "MAIN",
+        });
+        datos.frameworks = (fw && fw.result) || null;
+      } catch (e2) { datos.frameworks = null; }
+      renderConsentResults(datos);
     }
   } catch (e) {
     showStatus(t("Error al escanear: {msg}", { msg: e.message }), "error");

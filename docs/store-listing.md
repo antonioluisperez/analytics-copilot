@@ -36,7 +36,7 @@ El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el q
 10 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
 
 🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
-🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD y auditoría con 18 reglas.
+🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 27 reglas.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
 📈 Eventos GA4: genera dataLayer.push() del funnel ecommerce completo.
 📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
@@ -51,7 +51,7 @@ En español e inglés. Sin cuentas ni telemetría: todo ocurre en tu navegador.
 10 tools for anyone who implements and audits GA4, GTM, Google Ads and Meta, on your own site or a client's:
 
 🍪 Purchase journey: walk the customer's path, from the ad to the thank you page, and see whether GA4, Google Ads and Meta get what they need to attribute the sale. The click stored in _gcl_aw and _fbc, the session holding up across domains and the purchase with value, currency, transaction_id, enhanced conversions, fbc and eventID.
-🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator and an audit with 18 rules.
+🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator, TCF, GPP and GPC, and an audit with 27 rules.
 🏷 Tag Scanner: detects 40+ tracking tools with their IDs and lets you block them for testing.
 📈 GA4 events: builds dataLayer.push() for the whole ecommerce funnel.
 📸 Full page screenshot with an editor: arrows, boxes, text and blur for sensitive data before you share it.
@@ -203,12 +203,13 @@ Mejora de Consent, sin permisos nuevos.
 
 - Decodifica el `gcd` completo de los hits que ya leía (GPC, Consent Mode activo, señales de anuncios y defaults del contenedor).
 - Lee el estado de consentimiento que aplica la etiqueta de Google en la página (`google_tag_data.ics`), igual que ya leía sus valores de default y update. No sale nada del navegador.
+- Lee lo que la CMP publica por las API estándar del IAB (`__tcfapi` para TCF y `__gpp` para GPP) y la señal `navigator.globalPrivacyControl`, en la pestaña que el usuario escanea. Solo lectura, con los permisos que ya tenía.
 
 **Texto para "Qué hay de nuevo" (ES)**:
-> Consent lee el gcd entero y avisa de tres fallos que antes no se veían: cookies permitidas de forma implícita por el país del visitante, hits enviados antes del default y defaults del contenedor que pisan los de la página.
+> Consent lee el gcd entero, TCF, GPP y GPC, y avisa de fallos que antes no se veían: cookies permitidas de forma implícita por el país del visitante, hits enviados antes del default, defaults del contenedor que pisan los de la página y una CMP que no da lo mismo a Google que al resto de proveedores.
 
 **Texto para "Qué hay de nuevo" (EN)**:
-> Consent now reads the whole gcd and flags three issues you could not see before: cookies implicitly granted by the visitor's country, hits sent before the default, and container defaults that override the page's own.
+> Consent now reads the whole gcd, TCF, GPP and GPC, and flags issues you could not see before: cookies implicitly granted by the visitor's country, hits sent before the default, container defaults that override the page's own, and a CMP that tells Google something different from the other vendors.
 
 ---
 

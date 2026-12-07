@@ -631,5 +631,25 @@ const I18N_EN = {
   "allow_ad_personalization_signals en false hace que los datos no se usen para anuncios personalizados ni remarketing, aunque el consentimiento lo permita.": "allow_ad_personalization_signals set to false stops the data being used for personalised ads or remarketing, even when consent allows it.",
   "allow_ad_personalization_signals está en false. Los datos no se usan para anuncios personalizados ni remarketing aunque el usuario lo haya aceptado.": "allow_ad_personalization_signals is false. The data is not used for personalised ads or remarketing even if the user accepted it.",
 
+  "TCF, GPP y GPC": "TCF, GPP and GPC",
+  "TCF y Consent Mode dicen cosas distintas": "TCF and Consent Mode disagree",
+  "Si la web usa TCF, la CMP debería dar lo mismo a los dos. El propósito 1 de TCF (guardar y leer en el dispositivo) va con ad_storage, y los propósitos 3 y 4 (perfil y anuncios personalizados) con ad_personalization. Si no cuadran, Google y el resto de proveedores reciben decisiones distintas del mismo usuario.": "If the site uses TCF, the CMP should give both the same answer. TCF purpose 1 (store and access on the device) maps to ad_storage, and purposes 3 and 4 (profile and personalised ads) to ad_personalization. If they disagree, Google and the other vendors get different decisions from the same user.",
+  "ad_storage está {cm} en Consent Mode pero el propósito 1 de TCF está {tcf}. La CMP no da lo mismo a Google que al resto de proveedores.": "ad_storage is {cm} in Consent Mode but TCF purpose 1 is {tcf}. The CMP does not tell Google the same as the other vendors.",
+  "ad_personalization está {cm} en Consent Mode pero los propósitos 3 y 4 de TCF están {tcf}.": "ad_personalization is {cm} in Consent Mode but TCF purposes 3 and 4 are {tcf}.",
+  "TCF sin Google como proveedor": "TCF without Google as a vendor",
+  "Con TCF, las etiquetas de Google leen la cadena TC. Si el usuario acepta el propósito 1 pero Google (proveedor 755) no tiene consentimiento, Google Ads trata la visita como denegada aunque Consent Mode diga granted.": "With TCF, Google tags read the TC string. If the user accepts purpose 1 but Google (vendor 755) has no consent, Google Ads treats the visit as denied even if Consent Mode says granted.",
+  "El usuario aceptó el propósito 1 de TCF pero Google (proveedor 755) no tiene consentimiento. Google Ads no usará estos datos. Revisa que Google esté en la lista de proveedores de la CMP.": "The user accepted TCF purpose 1 but Google (vendor 755) has no consent. Google Ads will not use this data. Check that Google is in the CMP's vendor list.",
+  "GPC del navegador sin respetar": "Browser GPC not honoured",
+  "Global Privacy Control es la señal de \"no vender ni compartir mis datos\" que manda el navegador. En California y otros estados de EE. UU. es obligatorio respetarla para publicidad.": "Global Privacy Control is the \"do not sell or share my data\" signal sent by the browser. In California and other US states it must be honoured for advertising.",
+  "El navegador manda GPC y la web da los anuncios por permitidos. Si tienes tráfico de California u otros estados que lo exigen, la CMP debería tratarlo como un rechazo.": "The browser sends GPC and the site treats ads as allowed. If you get traffic from California or other states that require it, the CMP should treat it as an opt-out.",
+  "La CMP dice que el RGPD no aplica a esta visita": "The CMP says GDPR does not apply to this visit",
+  "Ningún propósito aceptado": "No purpose accepted",
+  "Propósitos aceptados {lista}. Google (755) {g}. {n} proveedores con consentimiento": "Purposes accepted {lista}. Google (755) {g}. {n} vendors with consent",
+  "sí": "yes",
+  "no": "no",
+  "Secciones aplicadas {lista}": "Sections applied {lista}",
+  "Ninguna sección aplica a esta visita": "No section applies to this visit",
+  "El navegador pide no vender ni compartir datos": "The browser asks not to sell or share data",
+
 //@@FIN
 };
