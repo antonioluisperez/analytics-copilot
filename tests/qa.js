@@ -252,6 +252,61 @@ const CASOS = [
         if (cortadas) return cortadas + ' etiquetas cortadas en la calculadora';
         return /ad_storage/.test(delegado[2]) && /denegado/i.test(delegado[2]) ? null : 'ad_user_data delegado: ' + delegado[2];
     }],
+    ['El gcd enseña su cola (GPC, Consent Mode activo, defaults del contenedor) y la auditoría la usa', async () => {
+        const r = await ev(`(() => {
+            navigateTo('consent');
+            const cola = (gcd) => { consentGcdCalcInput.value = gcd; consentGcdCalcInput.dispatchEvent(new Event('input'));
+                return [...consentGcdCalcOut.querySelectorAll('.cm-gcd-nota')].map(e => e.textContent).join('|'); };
+            const NUEVAS = ['implicit-granted', 'hits-before-consent', 'container-scoped-defaults', 'gpc-honoured', 'ads-signals-off'];
+            const reglas = (d) => auditConsent(d).map(f => f.ruleId).filter(id => NUEVAS.includes(id)).sort().join(',');
+            // Sin lo que dice el tag real: fuera de ES y FR (GitHub corre en EE. UU.) Google da
+            // permitido implícito con razón, porque el default de la web lleva region
+            const base = JSON.parse(JSON.stringify(lastConsentData));
+            base.effective = null; base.gcdRaw = null; base.networkHits = [];
+            const mal = JSON.parse(JSON.stringify(base));
+            mal.effective = { ad_storage: 2, analytics_storage: 3 };
+            mal.gcdRaw = '13p3p3p3pfG6';
+            mal.networkHits = [{ gcs: 'G1--', gcd: '13l3l3l3l1l1', vendor: 'GA4', timestamp: 1 }, { gcs: 'G100', gcd: '13p3p3p3pfG6', vendor: 'GA4', timestamp: 2 }];
+            const out = { normal: cola('13l3l3R2l5l1'), contenedor: cola('13p3p3p3p1G6'), base: reglas(base), mal: reglas(mal) };
+            consentGcdCalcInput.value = ''; consentGcdCalcInput.dispatchEvent(new Event('input'));
+            return out;
+        })()`);
+        if (r.normal !== 'Activo cuando salió el hit|No aplica|Sin fijar|No se usan') return '13l3l3R2l5l1: ' + r.normal;
+        if (!/^Nada fijado/.test(r.contenedor) || !/Sí, pisan/.test(r.contenedor)) return '13p3p3p3p1G6: ' + r.contenedor;
+        if (r.base) return 'avisos falsos en la web de prueba: ' + r.base;
+        return r.mal === 'ads-signals-off,container-scoped-defaults,gpc-honoured,hits-before-consent,implicit-granted' ? null : 'reglas: ' + r.mal;
+    }],
+    ['Consent lee TCF, GPP y GPC de la CMP y avisa si no cuadran con Consent Mode', async () => {
+        // CMP falsa en la web: TCF con el propósito 1 aceptado pero sin Google (755), GPP y GPC
+        const fuente = await ev('scanPrivacyFrameworks.toString()');
+        const fw = await ev(`(() => {
+            window.__tcfapi = (cmd, v, cb) => setTimeout(() => cb({ gdprApplies: true, eventStatus: 'useractioncomplete', cmpId: 7, tcString: 'CPx',
+                purpose: { consents: { 1: true, 2: true, 3: false, 4: false } }, vendor: { consents: { 755: false, 91: true } } }, true), 50);
+            window.__gpp = (cmd, cb) => cb({ gppString: 'DBAB', applicableSections: [7], supportedAPIs: ['2:tcfeuv2'], signalStatus: 'ready' }, true);
+            Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true });
+            return (${fuente})();
+        })()`, web);
+        if (!fw || !fw.tcf || fw.tcf.purposes.join() !== '1,2' || fw.tcf.google !== false || fw.tcf.vendors !== 1) return 'TCF leído: ' + JSON.stringify(fw && fw.tcf);
+        if (!fw.gpp || fw.gpp.applicable.join() !== '7' || fw.gpc !== true) return 'GPP/GPC leídos: ' + JSON.stringify(fw);
+        const r = await ev(`(() => {
+            const d = JSON.parse(JSON.stringify(lastConsentData));
+            const s = (v) => ({ default: 'denied', update: v, current: v });
+            d.signals.ad_storage = s('granted'); d.signals.ad_personalization = s('granted');
+            d.frameworks = ${JSON.stringify(fw)};
+            const ids = auditConsent(d).map(f => f.ruleId).filter(id => /^(tcf|gpc-ignored)/.test(id)).sort().join(',');
+            renderConsentResults(d);
+            const filas = [...document.querySelectorAll('#consentFwBody .cm-gcd-type')].map(e => e.textContent).join(',');
+            const oculto = document.getElementById('consentFwSection').classList.contains('hidden');
+            const base = JSON.parse(JSON.stringify(lastConsentData)); base.frameworks = null;
+            const limpio = auditConsent(base).some(f => /^(tcf|gpc-ignored)/.test(f.ruleId || ''));
+            return { ids, filas, oculto, limpio };
+        })()`);
+        await ev('runConsentScan().then(() => 1)');
+        if (r.oculto || r.filas !== 'TCF v2,GPP,GPC') return 'filas: ' + r.filas + ' oculto=' + r.oculto;
+        if (r.limpio) return 'avisos de TCF/GPC sin CMP';
+        // ad_personalization granted contra 3 y 4 denegados; propósito 1 sí pero sin Google
+        return r.ids === 'gpc-ignored,tcf-google-vendor-missing,tcf-vs-consent-mode' ? null : 'reglas: ' + r.ids;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

@@ -1472,7 +1472,8 @@ h1 {
   text-align: center;
 }
 
-.cm-gcd-meaning {
+.cm-gcd-meaning,
+.cm-gcd-nota {
   font-size: 10px;
   font-weight: 600;
   min-width: 0;
