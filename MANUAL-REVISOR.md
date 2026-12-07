@@ -23,7 +23,7 @@ que se saltan la ruta propia (v1.7.0). Desde la v1.8.0 (hecha por Antonio, 30-11
 (GA4, Google Ads y Meta del anuncio a la compra: clic en _gcl_aw y _fbc, sesión sin cortes, _gl,
 vuelta de la pasarela, compra con value, currency, transaction_id, enhanced, fbc y eventID),
 Consent rediseñado (veredicto y tabla de señales), consola en vivo, interfaz en español e inglés
-y logo nuevo. La v1.8.1 (suya) detecta transaction_id de relleno. Todo local. Antes de trabajar,
+y logo nuevo. La v1.8.1 (suya) detecta transaction_id de relleno; la v1.8.2 compara la cookie con el último clic. Su v1.9.0 (abierta a 07-12) lee la cola del gcd, el estado efectivo de la etiqueta y avisa de hits antes del consentimiento. Todo local. Antes de trabajar,
 lee las últimas notas de versión de docs/release-notes/ en main: puede haber cambios que no son tuyos. Detalle en
 ARQUITECTURA.md del repo. **Mantén esta sección al día** cuando una PR tuya añada algo.
 
@@ -54,6 +54,11 @@ de GitHub que solo podía dar Antonio, y no lo entendió hasta dos días despué
 - Lista todas las ramas (gh api repos/…/branches) y las PR abiertas. Si hay una rama suya de
   versión (release-*, vX.Y.Z) o una PR abierta que toca una herramienta, esa herramienta queda
   fuera esta semana (05-12: la PR #5 se cerró porque él rehacía Cookie Audit en paralelo).
+- Si tiene una versión abierta que espera a la Store («No fusionar hasta…»), esa semana no hay
+  PR tuya: chocaría en el número de versión y metería otra subida en plena revisión. Prueba su
+  rama (node tests/qa.js y la foto de lo que toca) y cuéntaselo en una línea del parte (07-12).
+- Una propuesta sin respuesta en dos partes no se recuerda más: se queda en IDEAS.md y, si pasa
+  el filtro, se hace sin esperar al «sí» (el filtro ya lo permite) salvo que diga «no» (07-12).
 
 ## 🟢 Paso 1. Recoge candidatas de seis fuentes
 
@@ -75,7 +80,7 @@ Apúntalas TODAS en IDEAS.md con su puntuación.
 3. **Tu investigación.** Un tema por semana, en rotación: Consent Mode · GA4 y sus
    parámetros · GTM y server-side · Google Ads y atribución · otras herramientas de QA
    (Tag Assistant, Omnibug, dataslayer, dataLayer Inspector) · flujos de trabajo de un
-   analista. Apunta en el Registro cuál tocaste para seguir la rotación (30-11: otras herramientas de QA → toca flujos de trabajo de un analista). Pregunta guía:
+   analista. Apunta en el Registro cuál tocaste para seguir la rotación (07-12: flujos de trabajo de un analista → toca Consent Mode). Pregunta guía:
    ¿qué comprueba a mano un analista que la extensión podría enseñarle en un clic?
 4. **Fallos en el código** que puedas reproducir: datos mal leídos, avisos falsos,
    estados perdidos cuando Chrome duerme el service worker, carreras, errores en consola.

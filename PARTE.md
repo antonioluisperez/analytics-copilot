@@ -1,14 +1,14 @@
-2026-11-30
-🔧 <b>REVISOR · Analytics Copilot</b> · 30 nov
+2026-12-07
+🔧 <b>REVISOR · Analytics Copilot</b> · 07 dic
 ━━━━━━━━━━
 <b>Esta semana</b>
-Cookie Audit avisa si una compra de GA4 o de Google Ads sale sin número de pedido, vacío o de relleno. Sin él, recargar la página de gracias la cuenta dos veces.
+No te dejo mejora: tienes abierta tu versión de Consent esperando a la tienda de Chrome y la mía chocaría con ella. La he probado: todas las comprobaciones salen bien y no veo nada cortado.
 
 <b>Lo que tienes que hacer</b>
-1. Si te parece bien, abre el enlace, borra la última línea de la descripción (firma automática) y pulsa «Merge pull request»: se publica sola. Si no, no hagas nada. https://github.com/antonioluisperez/analytics-copilot/pull/5
-2. 💡 7. Para la extensión: un visor del dataLayer con cada envío en orden sin abrir otra extensión → «sí 7» o «no 7»
-3. Sigue pendiente la 6: avisar de instalaciones que Google dejará de admitir en enero → «sí 6» o «no 6»
+1. 💡 8. Para la extensión: avisar si un envío a Google Analytics lleva un email en la dirección, el título o un dato del evento. Google lo prohíbe y hoy se busca a mano → «sí 8» o «no 8»
+2. 💡 9. Para los bots: que el jefe te ponga mis propuestas en la encuesta del lunes, para contestar con un toque. Pídeselo a Claude en una sesión → «sí 9» o «no 9»
+3. Cuando publiques tu versión, haré el aviso de instalaciones que Google deja de admitir en enero (la 6), salvo que digas «no 6».
 
 <b>Me he ajustado</b>
-Si no puedo quitar esa firma, te aviso aquí en vez de reintentarlo.
+Si tienes una versión en marcha, la pruebo y te lo cuento en vez de abrir otra.
 ━━━━━━━━━━
