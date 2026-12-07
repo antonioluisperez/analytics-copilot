@@ -259,7 +259,10 @@ const CASOS = [
                 return [...consentGcdCalcOut.querySelectorAll('.cm-gcd-nota')].map(e => e.textContent).join('|'); };
             const NUEVAS = ['implicit-granted', 'hits-before-consent', 'container-scoped-defaults', 'gpc-honoured', 'ads-signals-off'];
             const reglas = (d) => auditConsent(d).map(f => f.ruleId).filter(id => NUEVAS.includes(id)).sort().join(',');
+            // Sin lo que dice el tag real: fuera de ES y FR (GitHub corre en EE. UU.) Google da
+            // permitido implícito con razón, porque el default de la web lleva region
             const base = JSON.parse(JSON.stringify(lastConsentData));
+            base.effective = null; base.gcdRaw = null; base.networkHits = [];
             const mal = JSON.parse(JSON.stringify(base));
             mal.effective = { ad_storage: 2, analytics_storage: 3 };
             mal.gcdRaw = '13p3p3p3pfG6';
