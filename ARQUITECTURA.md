@@ -11,7 +11,7 @@ recorrido.js           Motor del recorrido de compra (lo carga background.js)
 _locales/              Nombre y descripción en español e inglés
 icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/128 + icons.svg sprite fuente)
 ui/
-  popup.html           UI del popup (Inicio + 10 herramientas, sprite SVG incrustado)
+  popup.html           UI del popup (Inicio + 11 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
   popup.js             Lógica de todas las herramientas (popup y panel)
   i18n.js              Idiomas: t(), tDom() y setLang(). El texto en español es la clave
@@ -37,7 +37,7 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
 
 ---
 
-## Herramientas (Inicio + 9 en el menú + Captura rápida en la cabecera)
+## Herramientas (Inicio + 10 en el menú + Captura rápida en la cabecera)
 
 ### 1. Inicio (Home)
 - Dashboard con estado de features activas (Lab, Time Travel)
@@ -187,6 +187,20 @@ aparecen solo cuando ya hay una captura guardada).
 - Content script dinámico (`console-capture-cs.js`, world MAIN) registrado solo durante la captura
 - Los logs se guardan en `sessionStorage` de la página (sobreviven a recargas del mismo origen)
 - Copiar al portapapeles o descargar como `.txt`
+
+### 12. dataLayer en vivo
+- Graba cada `dataLayer.push` de una pestaña con todos sus datos, agrupado por página (un bloque por
+  documento y otro por cada cambio de URL en una SPA), aunque se navegue a otra página o dominio
+- `content/datalayer-hook.js` (world MAIN) lee los pushes y `content/datalayer-relay.js` (aislado) los
+  manda al service worker por `chrome.runtime.sendMessage` (`dl-push`). Los dos se registran para
+  todas las webs solo mientras alguna pestaña graba (`dlAjustarScripts`); el worker ignora el resto
+- No basta con envolver `push`: GTM lo sustituye y hay webs que reasignan `window.dataLayer`. El hook
+  convierte `window.dataLayer` en una propiedad con setter, lleva la cuenta de los elementos leídos
+  y revisa el array tras cada push y cada 500 ms
+- Los datos se limpian antes de enviarlos: funciones como `[función]`, nodos del DOM como
+  `<tag#id.clase>`, sin referencias circulares y con un tope de 20 KB por push
+- Estado en `dlState` (memoria) y `chrome.storage.session` (`dlTabs`), con tope de 1.500 pushes por
+  pestaña. La vista pregunta cada 800 ms (`dl-get`) y solo repinta si cambió la versión (`v`)
 
 ---
 

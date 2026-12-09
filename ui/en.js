@@ -651,5 +651,20 @@ const I18N_EN = {
   "Ninguna sección aplica a esta visita": "No section applies to this visit",
   "El navegador pide no vender ni compartir datos": "The browser asks not to sell or share data",
 
+  "dataLayer en vivo": "Live dataLayer",
+  "Pushes página a página": "Pushes page by page",
+  "Dejar de grabar": "Stop recording",
+  "Copiar todos los pushes en JSON": "Copy all pushes as JSON",
+  "Vaciar la lista": "Clear the list",
+  "Filtrar por evento o texto": "Filter by event or text",
+  "Ver gtm.*": "Show gtm.*",
+  "Pulsa \"Empezar a grabar\" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.": "Press \"Start recording\" and browse the site. Every dataLayer.push stays here, grouped by page, even when you change page or domain.",
+  "Grabando. Navega por la web y los pushes irán apareciendo aquí.": "Recording. Browse the site and the pushes will show up here.",
+  "push sin event": "push without event",
+  "1 producto": "1 item",
+  "{n} productos": "{n} items",
+  "No hay pushes grabados": "No pushes recorded",
+  "Pushes copiados en JSON": "Pushes copied as JSON",
+
 //@@FIN
 };

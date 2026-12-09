@@ -129,7 +129,7 @@ function ICON_SVG(name) {
 const IS_PANEL = document.body.classList.contains("panel-mode");
 
 // ---- Home grid navigation ----
-const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", events: "tabEvents" };
+const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", events: "tabEvents", datalayer: "tabDataLayer" };
 const homeGrid = document.getElementById("homeGrid");
 
 function navigateTo(tabKey, opts) {
@@ -155,6 +155,7 @@ function navigateTo(tabKey, opts) {
       if (tabKey === "tags") runTagScan();
       if (tabKey === "console") consoleOnOpen();
       if (tabKey === "events") evEnsureInit();
+      if (tabKey === "datalayer") dlvAbrir();
     } catch (e) {
       console.error("[Copilot] Error al abrir la herramienta:", tabKey, e);
     }
@@ -2131,6 +2132,195 @@ async function clearConsole() {
     showConsoleStatus("Error: " + e.message, "error");
   }
 }
+
+// =============================================
+// DATALAYER EN VIVO
+// =============================================
+// Los pushes los guarda el service worker (ver background.js), así que siguen
+// ahí aunque se cierre el popup o la web cambie de página o de dominio. La vista
+// pregunta cada poco y solo repinta si ha cambiado algo (st.v).
+
+const dlvToggleBtn = document.getElementById("dlvToggleBtn");
+const dlvCopyBtn = document.getElementById("dlvCopyBtn");
+const dlvClearBtn = document.getElementById("dlvClearBtn");
+const dlvBarra = document.getElementById("dlvBarra");
+const dlvFiltro = document.getElementById("dlvFiltro");
+const dlvGtm = document.getElementById("dlvGtm");
+const dlvLista = document.getElementById("dlvLista");
+const dlvVacio = document.getElementById("dlvVacio");
+const dlvStatus = document.getElementById("dlvStatus");
+const tabDataLayerEl = document.getElementById("tabDataLayer");
+let dlvSt = null, dlvTab = null, dlvTimer = null;
+const dlvAbiertos = new Set();
+
+function dlvAviso(msg, tipo) {
+  dlvStatus.textContent = msg;
+  dlvStatus.className = "con-status " + tipo;
+  dlvStatus.classList.remove("hidden");
+  setTimeout(() => dlvStatus.classList.add("hidden"), 3500);
+}
+
+// Nombre del push: el event, o el comando de gtag (gtag mete un arguments, que llega como array)
+function dlvNombre(d) {
+  if (Array.isArray(d)) {
+    if (d[0] === "event" && typeof d[1] === "string") return d[1];
+    return "gtag " + String(d[0]) + (typeof d[1] === "string" ? " " + d[1] : "");
+  }
+  if (d && typeof d === "object" && typeof d.event === "string") return d.event;
+  return t("push sin event");
+}
+
+function dlvResumen(d) {
+  var e = Array.isArray(d) ? d[2] : d;
+  if (!e || typeof e !== "object") return "";
+  var ec = e.ecommerce && typeof e.ecommerce === "object" ? e.ecommerce : (Array.isArray(d) ? e : null);
+  if (!ec) return "";
+  var partes = [];
+  if (ec.value != null) partes.push(ec.value + (ec.currency ? " " + ec.currency : ""));
+  if (Array.isArray(ec.items)) partes.push(ec.items.length === 1 ? t("1 producto") : t("{n} productos", { n: ec.items.length }));
+  if (ec.transaction_id) partes.push(String(ec.transaction_id));
+  return partes.join(", ");
+}
+
+function dlvHora(ts) { return new Date(ts).toLocaleTimeString(AC_LOCALE, { hour12: false }); }
+
+function dlvRutaCorta(url) {
+  try { var u = new URL(url); return { ruta: (u.pathname + u.search) || "/", host: u.hostname }; }
+  catch (e) { return { ruta: url, host: "" }; }
+}
+
+function dlvPintar() {
+  var st = dlvSt;
+  var grabando = !!(st && st.active);
+  dlvToggleBtn.innerHTML = grabando
+    ? '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Dejar de grabar") + '</span>'
+    : '<svg class="icon"><use href="#i-play"/></svg><span>' + t("Empezar a grabar") + '</span>';
+  dlvToggleBtn.classList.toggle("con-capturing", grabando);
+
+  var paginas = (st && st.paginas) || [];
+  var hay = paginas.some(function (p) { return p.pushes.length; });
+  dlvBarra.classList.toggle("hidden", !hay);
+  dlvVacio.classList.toggle("hidden", hay);
+  dlvVacio.textContent = grabando
+    ? t("Grabando. Navega por la web y los pushes irán apareciendo aquí.")
+    : t("Pulsa \"Empezar a grabar\" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.");
+
+  var filtro = (dlvFiltro.value || "").trim().toLowerCase();
+  var verGtm = dlvGtm.checked;
+  var scroll = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
+  dlvLista.innerHTML = "";
+  // La página más reciente arriba; dentro de cada página, en el orden en que llegaron
+  paginas.slice().reverse().forEach(function (pag) {
+    var filas = pag.pushes.filter(function (ps) {
+      var nom = dlvNombre(ps.datos);
+      if (!verGtm && /^gtm\./.test(nom)) return false;
+      if (!filtro) return true;
+      return nom.toLowerCase().indexOf(filtro) !== -1 || JSON.stringify(ps.datos).toLowerCase().indexOf(filtro) !== -1;
+    });
+    if (!filas.length) return;
+    var r = dlvRutaCorta(pag.url);
+    var bloque = document.createElement("section");
+    bloque.className = "dlv-pagina";
+    var cab = document.createElement("div");
+    cab.className = "dlv-pag-cab";
+    cab.title = pag.url;
+    cab.innerHTML = '<span class="dlv-pag-ruta"></span><span class="dlv-pag-host"></span><span class="dlv-pag-n"></span>';
+    cab.querySelector(".dlv-pag-ruta").textContent = r.ruta;
+    cab.querySelector(".dlv-pag-host").textContent = r.host + ", " + dlvHora(pag.ts);
+    cab.querySelector(".dlv-pag-n").textContent = String(filas.length);
+    bloque.appendChild(cab);
+    filas.forEach(function (ps) {
+      var nom = dlvNombre(ps.datos);
+      var det = document.createElement("details");
+      det.className = "dlv-push" + (/^gtm\./.test(nom) ? " dlv-push-gtm" : "");
+      det.dataset.n = ps.n;
+      if (dlvAbiertos.has(ps.n)) det.open = true;
+      var sum = document.createElement("summary");
+      sum.innerHTML = '<span class="dlv-n"></span><span class="dlv-ev"></span><span class="dlv-res"></span><span class="dlv-hora"></span>';
+      sum.querySelector(".dlv-n").textContent = ps.n;
+      sum.querySelector(".dlv-ev").textContent = nom;
+      sum.querySelector(".dlv-res").textContent = dlvResumen(ps.datos);
+      sum.querySelector(".dlv-hora").textContent = dlvHora(ps.ts);
+      var pre = document.createElement("pre");
+      pre.className = "dlv-json";
+      pre.textContent = JSON.stringify(ps.datos, null, 2);
+      det.appendChild(sum);
+      det.appendChild(pre);
+      det.addEventListener("toggle", function () {
+        if (det.open) dlvAbiertos.add(ps.n); else dlvAbiertos.delete(ps.n);
+      });
+      bloque.appendChild(det);
+    });
+    dlvLista.appendChild(bloque);
+  });
+  if (document.scrollingElement) document.scrollingElement.scrollTop = scroll;
+}
+
+async function dlvLeer() {
+  if (!dlvTab) return;
+  var r = await chrome.runtime.sendMessage({ type: "dl-get", tabId: dlvTab, v: dlvSt ? dlvSt.v : -1 }).catch(function () { return null; });
+  if (!r || r.igual) return;
+  dlvSt = r;
+  dlvPintar();
+}
+
+function dlvSondear() {
+  clearInterval(dlvTimer);
+  dlvTimer = setInterval(function () {
+    if (!tabDataLayerEl || tabDataLayerEl.classList.contains("hidden")) { clearInterval(dlvTimer); dlvTimer = null; return; }
+    dlvLeer();
+  }, 800);
+}
+
+async function dlvAbrir() {
+  dlvTab = await getActiveTabId();
+  dlvSt = null;
+  await dlvLeer();
+  if (!dlvSt) dlvPintar();
+  dlvSondear();
+}
+
+async function dlvAlternar() {
+  if (!dlvTab) dlvTab = await getActiveTabId();
+  if (!dlvTab) { dlvAviso(t("No se pudo acceder a la pestaña"), "error"); return; }
+  if (dlvSt && dlvSt.active) {
+    await chrome.runtime.sendMessage({ type: "dl-stop", tabId: dlvTab }).catch(function () {});
+  } else {
+    // Dentro del clic: pedir el permiso aquí no cierra el popup
+    if (!await ensureHostPermissions()) { dlvAviso(t("Se necesitan permisos de acceso a la página"), "error"); return; }
+    dlvAbiertos.clear();
+    await chrome.runtime.sendMessage({ type: "dl-start", tabId: dlvTab }).catch(function () {});
+  }
+  dlvSt = null;
+  await dlvLeer();
+  dlvSondear();
+}
+
+async function dlvCopiar() {
+  var paginas = (dlvSt && dlvSt.paginas) || [];
+  if (!paginas.length) { dlvAviso(t("No hay pushes grabados"), "error"); return; }
+  var salida = paginas.map(function (p) {
+    return { url: p.url, pushes: p.pushes.map(function (ps) { return ps.datos; }) };
+  });
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(salida, null, 2));
+    dlvAviso(t("Pushes copiados en JSON"), "success");
+  } catch (e) { dlvAviso(t("No se pudo copiar al portapapeles"), "error"); }
+}
+
+async function dlvVaciar() {
+  if (!dlvTab) return;
+  await chrome.runtime.sendMessage({ type: "dl-clear", tabId: dlvTab }).catch(function () {});
+  dlvAbiertos.clear();
+  dlvSt = null;
+  await dlvLeer();
+}
+
+if (dlvToggleBtn) dlvToggleBtn.addEventListener("click", dlvAlternar);
+if (dlvCopyBtn) dlvCopyBtn.addEventListener("click", dlvCopiar);
+if (dlvClearBtn) dlvClearBtn.addEventListener("click", dlvVaciar);
+if (dlvFiltro) dlvFiltro.addEventListener("input", dlvPintar);
+if (dlvGtm) dlvGtm.addEventListener("change", dlvPintar);
 
 if (conToggleBtn) conToggleBtn.addEventListener("click", toggleConsoleCapture);
 if (conRefreshBtn) conRefreshBtn.addEventListener("click", () => refreshConsoleLogs(false));

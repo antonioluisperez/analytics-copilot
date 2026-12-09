@@ -251,6 +251,11 @@
         <span class="home-label">Consola</span>
         <span class="home-desc">Capturar logs de la consola</span>
       </button>
+      <button class="home-card" data-tab="datalayer">
+        <span class="home-icon"><svg><use href="#i-radio"/></svg></span>
+        <span class="home-label">dataLayer en vivo</span>
+        <span class="home-desc">Pushes página a página</span>
+      </button>
       <button class="home-card" data-tab="events">
         <span class="home-icon"><svg><use href="#i-cart"/></svg></span>
         <span class="home-label">Eventos GA4</span>
@@ -345,6 +350,29 @@
       <div id="conEmpty" class="dl-empty">Pulsa "Iniciar captura", recarga la página e interactúa con ella, y vuelve aquí para copiar los logs.</div>
 
       <div id="conStatus" class="con-status hidden"></div>
+    </div>
+
+    <!-- ============================================= -->
+    <!-- TAB: dataLayer en vivo                        -->
+    <!-- ============================================= -->
+    <div id="tabDataLayer" class="tab-content hidden">
+
+      <div class="con-controls">
+        <button id="dlvToggleBtn" class="btn btn-primary"><svg class="icon"><use href="#i-play"/></svg><span>Empezar a grabar</span></button>
+        <button id="dlvCopyBtn" class="btn-icon" title="Copiar todos los pushes en JSON"><svg><use href="#i-clipboard"/></svg></button>
+        <button id="dlvClearBtn" class="btn-icon" title="Vaciar la lista"><svg><use href="#i-trash"/></svg></button>
+      </div>
+
+      <div id="dlvBarra" class="dlv-barra hidden">
+        <input id="dlvFiltro" class="dlv-filtro" type="search" placeholder="Filtrar por evento o texto" spellcheck="false">
+        <label class="dlv-gtm"><input id="dlvGtm" type="checkbox"> <span>Ver gtm.*</span></label>
+      </div>
+
+      <div id="dlvLista" class="dlv-lista"></div>
+
+      <div id="dlvVacio" class="dl-empty">Pulsa "Empezar a grabar" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.</div>
+
+      <div id="dlvStatus" class="con-status hidden"></div>
     </div>
 
     <!-- ============================================= -->

@@ -307,6 +307,42 @@ const CASOS = [
         // ad_personalization granted contra 3 y 4 denegados; propósito 1 sí pero sin Google
         return r.ids === 'gpc-ignored,tcf-google-vendor-missing,tcf-vs-consent-mode' ? null : 'reglas: ' + r.ids;
     }],
+    ['dataLayer en vivo guarda los pushes página a página aunque se cambie de página o de dominio', async () => {
+        await navegar(WEB);
+        await ev("navigateTo('datalayer'); 1"); await espera(800);
+        await ev("dlvAlternar().then(() => 1)"); await espera(1200);
+        // Pushes en la primera página, también si la web cambia push (como GTM) o reasigna el array
+        await ev(`(() => {
+            dataLayer.push({ event: 'view_item', ecommerce: { value: 10, currency: 'EUR', items: [{ item_id: 'A1' }] }, el: document.body, cb: function () {} });
+            const orig = dataLayer.push; dataLayer.push = function () { return orig.apply(dataLayer, arguments); };
+            dataLayer.push({ event: 'add_to_cart' });
+            return 1; })()`, web);
+        await espera(1200);
+        await navegar(WEB + 'tienda.html');
+        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'begin_checkout' }); window.dataLayer = [{ event: 'reasignado' }]; 1", web);
+        await espera(1200);
+        await navegar(OTRA_WEB + 'tienda.html');
+        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'purchase', ecommerce: { transaction_id: 'T-1', value: 25, currency: 'EUR', items: [{}, {}] } }); 1", web);
+        await espera(2000);
+        const r = await ev(`(async () => {
+            await dlvLeer();
+            const pags = dlvSt.paginas.map(p => p.pushes.map(ps => dlvNombre(ps.datos)).filter(n => !/^gtm\.|^gtag /.test(n)).join('+'));
+            const vista = dlvPintar(), cabs = document.querySelectorAll('#dlvLista .dlv-pagina').length;
+            const compra = [...document.querySelectorAll('#dlvLista .dlv-push')].find(d => d.querySelector('.dlv-ev').textContent === 'purchase');
+            const vi = dlvSt.paginas[0].pushes.find(ps => ps.datos && ps.datos.event === 'view_item');
+            return { pags, cabs, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
+                el: vi && vi.datos.el, cb: vi && vi.datos.cb };
+        })()`);
+        await foto('datalayer-en-vivo');
+        await ev("dlvAlternar().then(() => 1)");
+        await navegar(WEB);
+        const parado = await ev("(async () => { await dlvLeer(); return dlvSt.active; })()");
+        if (!r.grabando || parado) return 'grabando=' + r.grabando + ' tras parar=' + parado;
+        if (r.pags.join(' | ') !== 'view_item+add_to_cart | begin_checkout+reasignado | purchase') return 'páginas: ' + r.pags.join(' | ');
+        if (r.cabs !== 3) return r.cabs + ' bloques de página';
+        if (r.el !== '<body>' || r.cb !== '[función]') return 'nodo/función: ' + r.el + ' ' + r.cb;
+        return r.res === '25 EUR, 2 productos, T-1' ? null : 'resumen: ' + r.res;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

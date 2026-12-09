@@ -2,7 +2,7 @@
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Añadir%20a%20Chrome-2563EB?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/analytics-copilot/icnecmnkghkklcjmolmmcljdodeglfpe)
 
-Toda tu medición web en una extensión. **10 herramientas para QA de analítica web**: comprobar que GA4, Google Ads y Meta reciben cada venta del anuncio a la compra, auditar Consent Mode, generar eventos de dataLayer y más. Pensada para quien implementa y depura GA4, GTM, Google Ads y Meta a diario. En español e inglés.
+Toda tu medición web en una extensión. **11 herramientas para QA de analítica web**: comprobar que GA4, Google Ads y Meta reciben cada venta del anuncio a la compra, auditar Consent Mode, generar eventos de dataLayer y más. Pensada para quien implementa y depura GA4, GTM, Google Ads y Meta a diario. En español e inglés.
 
 Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools** (pestaña "Analytics Copilot"), con un widget flotante que avisa de las features activas en la página.
 
@@ -15,6 +15,7 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 | 🏷 | **Tags** | Escanea la página y detecta 40+ herramientas de tracking (GTM, GA4, Meta, TikTok, Hotjar…) con sus IDs, y permite bloquearlas al vuelo |
 | 🔒 | **Consent** | Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificados, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC, auditoría con 27 reglas y copia de informe |
 | 🍪 | **Recorrido de compra** | Haz el camino de un cliente, del anuncio a la página de gracias. Comprueba que el clic se guarda (`_gcl_aw`, `_fbc`), que la sesión de GA4 no se corta entre dominios y que la compra llega a **GA4, Google Ads y Meta** con value, currency, transaction_id, conversiones mejoradas, `fbc` y `eventID` |
+| 📡 | **dataLayer en vivo** | Graba cada `dataLayer.push` de la pestaña con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Ideal para seguir una compra de prueba de principio a fin |
 | 📈 | **Eventos GA4** | Generador de `dataLayer.push()` para el funnel ecommerce completo y eventos recomendados; copia el snippet o púshalo a la página |
 | ⏩ | **Time Travel** | Simula otra fecha/hora en el navegador (`Date` override) para probar configuraciones programadas |
 | 🔄 | **Cache** | Limpia cookies, storage, cache y service workers del sitio actual y recarga |
