@@ -356,20 +356,26 @@
     <!-- ============================================= -->
     <div id="tabDataLayer" class="tab-content hidden">
 
-      <div class="con-controls">
-        <button id="dlvToggleBtn" class="btn btn-primary"><svg class="icon"><use href="#i-play"/></svg><span>Empezar a grabar</span></button>
-        <button id="dlvCopyBtn" class="btn-icon" title="Copiar todos los pushes en JSON"><svg><use href="#i-clipboard"/></svg></button>
-        <button id="dlvClearBtn" class="btn-icon" title="Vaciar la lista"><svg><use href="#i-trash"/></svg></button>
+      <div id="dlvInicio" class="dlv-inicio">
+        <p class="rc-intro">Graba cada dataLayer.push de esta pestaña con todos sus datos, página a página. Sigue grabando aunque cambies de página o de dominio y aunque cierres esta ventana.</p>
+        <button id="dlvEmpezarBtn" class="btn btn-primary rc-empezar">Empezar a grabar</button>
       </div>
 
-      <div id="dlvBarra" class="dlv-barra hidden">
-        <input id="dlvFiltro" class="dlv-filtro" type="search" placeholder="Filtrar por evento o texto" spellcheck="false">
-        <label class="dlv-gtm"><input id="dlvGtm" type="checkbox"> <span>Ver gtm.*</span></label>
+      <div id="dlvSesion" class="hidden">
+        <div class="rc-rec">
+          <span id="dlvPunto" class="rc-punto"></span>
+          <span id="dlvRecTexto" class="rc-rec-texto"></span>
+          <button id="dlvToggleBtn" type="button" class="rc-rec-btn">Detener</button>
+        </div>
+        <div class="dlv-herr">
+          <input id="dlvFiltro" class="dlv-filtro" type="search" placeholder="Filtrar por evento o texto" spellcheck="false">
+          <label class="dlv-gtm" title="Enseñar también los eventos internos de GTM (gtm.js, gtm.dom, gtm.load…)"><input id="dlvGtm" type="checkbox"><span>Ver gtm.*</span></label>
+          <button id="dlvCopyBtn" class="btn-icon" title="Copiar todos los pushes en JSON"><svg><use href="#i-clipboard"/></svg></button>
+          <button id="dlvClearBtn" class="btn-icon" title="Vaciar la lista"><svg><use href="#i-trash"/></svg></button>
+        </div>
+        <div id="dlvLista" class="dlv-lista"></div>
+        <p id="dlvVacio" class="dlv-vacio hidden"></p>
       </div>
-
-      <div id="dlvLista" class="dlv-lista"></div>
-
-      <div id="dlvVacio" class="dl-empty">Pulsa "Empezar a grabar" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.</div>
 
       <div id="dlvStatus" class="con-status hidden"></div>
     </div>

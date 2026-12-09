@@ -2138,20 +2138,26 @@ async function clearConsole() {
 // =============================================
 // Los pushes los guarda el service worker (ver background.js), así que siguen
 // ahí aunque se cierre el popup o la web cambie de página o de dominio. La vista
-// pregunta cada poco y solo repinta si ha cambiado algo (st.v).
+// pregunta cada poco y solo repinta si ha cambiado algo (st.v). Se lee en orden,
+// de arriba abajo, con un paso numerado por página, como el Recorrido de compra.
 
+const dlvInicio = document.getElementById("dlvInicio");
+const dlvEmpezarBtn = document.getElementById("dlvEmpezarBtn");
+const dlvSesion = document.getElementById("dlvSesion");
+const dlvPunto = document.getElementById("dlvPunto");
+const dlvRecTexto = document.getElementById("dlvRecTexto");
 const dlvToggleBtn = document.getElementById("dlvToggleBtn");
 const dlvCopyBtn = document.getElementById("dlvCopyBtn");
 const dlvClearBtn = document.getElementById("dlvClearBtn");
-const dlvBarra = document.getElementById("dlvBarra");
 const dlvFiltro = document.getElementById("dlvFiltro");
 const dlvGtm = document.getElementById("dlvGtm");
 const dlvLista = document.getElementById("dlvLista");
 const dlvVacio = document.getElementById("dlvVacio");
 const dlvStatus = document.getElementById("dlvStatus");
 const tabDataLayerEl = document.getElementById("tabDataLayer");
-let dlvSt = null, dlvTab = null, dlvTimer = null;
+let dlvSt = null, dlvTab = null, dlvTimer = null, dlvPrimera = true;
 const dlvAbiertos = new Set();
+const dlvJsonAbiertos = new Set();
 
 function dlvAviso(msg, tipo) {
   dlvStatus.textContent = msg;
@@ -2170,10 +2176,21 @@ function dlvNombre(d) {
   return t("push sin event");
 }
 
+// Los parámetros del push: el objeto en un push normal, el tercer argumento en gtag('event')
+function dlvParams(d) {
+  if (Array.isArray(d)) return d[0] === "event" && d[2] && typeof d[2] === "object" ? d[2] : null;
+  return d && typeof d === "object" ? d : null;
+}
+
+function dlvEcommerce(d) {
+  var p = dlvParams(d);
+  if (!p) return null;
+  if (p.ecommerce && typeof p.ecommerce === "object") return p.ecommerce;
+  return Array.isArray(d) ? p : null;
+}
+
 function dlvResumen(d) {
-  var e = Array.isArray(d) ? d[2] : d;
-  if (!e || typeof e !== "object") return "";
-  var ec = e.ecommerce && typeof e.ecommerce === "object" ? e.ecommerce : (Array.isArray(d) ? e : null);
+  var ec = dlvEcommerce(d);
   if (!ec) return "";
   var partes = [];
   if (ec.value != null) partes.push(ec.value + (ec.currency ? " " + ec.currency : ""));
@@ -2182,35 +2199,147 @@ function dlvResumen(d) {
   return partes.join(", ");
 }
 
-function dlvHora(ts) { return new Date(ts).toLocaleTimeString(AC_LOCALE, { hour12: false }); }
+// gtag('config'|'set'|'js'|'consent') y gtm.*: lo que no es un evento de negocio
+function dlvEsRuido(nombre, d) {
+  return /^gtm\./.test(nombre) || (Array.isArray(d) && d[0] !== "event");
+}
 
-function dlvRutaCorta(url) {
+function dlvHora(ts, seg) {
+  return new Date(ts).toLocaleTimeString(AC_LOCALE, seg ? { hour12: false } : { hour12: false, hour: "2-digit", minute: "2-digit" });
+}
+
+function dlvRuta(url) {
   try { var u = new URL(url); return { ruta: (u.pathname + u.search) || "/", host: u.hostname }; }
   catch (e) { return { ruta: url, host: "" }; }
 }
 
-function dlvPintar() {
+function dlvValor(v) {
+  if (v === null) return "null";
+  if (typeof v === "object") { try { return JSON.stringify(v); } catch (e) { return String(v); } }
+  return String(v);
+}
+
+// Claves con la ruta que se escribiría en una variable de capa de datos de GTM
+// (ecommerce.value). Las listas de productos van aparte, en tabla.
+function dlvAplanar(obj, prefijo, filas, listas, prof) {
+  Object.keys(obj).forEach(function (k) {
+    if (!prefijo && (k === "event" || k === "gtm.uniqueEventId")) return;
+    var v = obj[k], ruta = prefijo ? prefijo + "." + k : k;
+    if (Array.isArray(v) && v.length && v.every(function (x) { return x && typeof x === "object" && !Array.isArray(x); })) {
+      listas.push({ ruta: ruta, filas: v });
+    } else if (v && typeof v === "object" && !Array.isArray(v) && prof < 2 && Object.keys(v).length) {
+      dlvAplanar(v, ruta, filas, listas, prof + 1);
+    } else {
+      filas.push([ruta, dlvValor(v)]);
+    }
+  });
+}
+
+function dlvTablaItems(lista) {
+  var frag = document.createDocumentFragment();
+  var tit = document.createElement("p");
+  tit.className = "dlv-items-tit";
+  tit.textContent = lista.ruta + " (" + lista.filas.length + ")";
+  frag.appendChild(tit);
+  var preferidas = ["item_id", "item_name", "price", "quantity"];
+  var todas = [];
+  lista.filas.forEach(function (it) { Object.keys(it).forEach(function (k) { if (todas.indexOf(k) === -1) todas.push(k); }); });
+  var cols = preferidas.filter(function (k) { return todas.indexOf(k) !== -1; });
+  if (!cols.length) cols = todas.slice(0, 3);
+  if (!cols.length) { tit.textContent += ", " + t("sin datos"); return frag; }
+  var tabla = document.createElement("table");
+  tabla.className = "dlv-items";
+  var cab = tabla.insertRow();
+  cols.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; cab.appendChild(th); });
+  lista.filas.slice(0, 50).forEach(function (it) {
+    var tr = tabla.insertRow();
+    cols.forEach(function (c) {
+      var td = tr.insertCell();
+      td.textContent = it[c] == null ? "" : dlvValor(it[c]);
+      td.title = td.textContent;
+    });
+  });
+  frag.appendChild(tabla);
+  return frag;
+}
+
+function dlvDetalle(ps) {
+  var det = document.createElement("div");
+  det.className = "dlv-det";
+  var d = ps.datos, filas = [], listas = [];
+  if (Array.isArray(d)) {
+    filas.push(["gtag", d.slice(0, 2).map(dlvValor).join(", ")]);
+    if (d[2] && typeof d[2] === "object") dlvAplanar(d[2], "", filas, listas, 0);
+  } else if (d && typeof d === "object") {
+    dlvAplanar(d, "", filas, listas, 0);
+  } else {
+    filas.push(["valor", dlvValor(d)]);
+  }
+  if (filas.length) {
+    var dl = document.createElement("dl");
+    dl.className = "dlv-kv";
+    filas.slice(0, 80).forEach(function (f) {
+      var dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = f[0]; dd.textContent = f[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    det.appendChild(dl);
+  }
+  listas.forEach(function (l) { det.appendChild(dlvTablaItems(l)); });
+  var jd = document.createElement("details");
+  jd.className = "dlv-json-d";
+  if (dlvJsonAbiertos.has(ps.n)) jd.open = true;
+  var js = document.createElement("summary");
+  js.textContent = t("Ver JSON");
+  var pre = document.createElement("pre");
+  pre.className = "dlv-json";
+  pre.textContent = JSON.stringify(d, null, 2);
+  jd.appendChild(js); jd.appendChild(pre);
+  jd.addEventListener("toggle", function () { if (jd.open) dlvJsonAbiertos.add(ps.n); else dlvJsonAbiertos.delete(ps.n); });
+  det.appendChild(jd);
+  return det;
+}
+
+// En el popup se desplaza el documento; en el panel de DevTools, la propia pestaña
+function dlvScroller() { return IS_PANEL ? tabDataLayerEl : document.scrollingElement; }
+
+function dlvPintarEstado() {
   var st = dlvSt;
-  var grabando = !!(st && st.active);
-  dlvToggleBtn.innerHTML = grabando
-    ? '<svg class="icon"><use href="#i-stop"/></svg><span>' + t("Dejar de grabar") + '</span>'
-    : '<svg class="icon"><use href="#i-play"/></svg><span>' + t("Empezar a grabar") + '</span>';
-  dlvToggleBtn.classList.toggle("con-capturing", grabando);
-
   var paginas = (st && st.paginas) || [];
-  var hay = paginas.some(function (p) { return p.pushes.length; });
-  dlvBarra.classList.toggle("hidden", !hay);
-  dlvVacio.classList.toggle("hidden", hay);
-  dlvVacio.textContent = grabando
-    ? t("Grabando. Navega por la web y los pushes irán apareciendo aquí.")
-    : t("Pulsa \"Empezar a grabar\" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.");
+  var total = paginas.reduce(function (n, p) { return n + p.pushes.length; }, 0);
+  var grabando = !!(st && st.active);
+  dlvInicio.classList.toggle("hidden", grabando || total > 0);
+  dlvSesion.classList.toggle("hidden", !grabando && !total);
+  dlvPunto.classList.toggle("rc-punto-off", !grabando);
+  dlvToggleBtn.textContent = grabando ? t("Detener") : t("Grabar de nuevo");
+  var ultima = paginas[paginas.length - 1];
+  var sitio = ultima ? dlvRuta(ultima.url).host : t("esta pestaña");
+  var cuenta = total === 1 ? t("1 push") : t("{n} pushes", { n: total });
+  var txt = grabando ? t("Grabando en {sitio}", { sitio: sitio }) : t("Grabación parada");
+  var extra = cuenta;
+  if (grabando && st.inicio) {
+    var s = Math.max(0, Math.floor((Date.now() - st.inicio) / 1000));
+    extra = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0") + ", " + cuenta;
+  }
+  dlvRecTexto.textContent = txt + " ";
+  var em = document.createElement("em");
+  em.textContent = extra;
+  dlvRecTexto.appendChild(em);
+  return total;
+}
 
+function dlvPintar() {
+  var total = dlvPintarEstado();
+  var paginas = (dlvSt && dlvSt.paginas) || [];
   var filtro = (dlvFiltro.value || "").trim().toLowerCase();
   var verGtm = dlvGtm.checked;
-  var scroll = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
+  var sc = dlvScroller();
+  var alFinal = !sc || dlvPrimera || sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 24;
+  var arriba = sc ? sc.scrollTop : 0;
+
   dlvLista.innerHTML = "";
-  // La página más reciente arriba; dentro de cada página, en el orden en que llegaron
-  paginas.slice().reverse().forEach(function (pag) {
+  var visibles = 0;
+  paginas.forEach(function (pag, idx) {
     var filas = pag.pushes.filter(function (ps) {
       var nom = dlvNombre(ps.datos);
       if (!verGtm && /^gtm\./.test(nom)) return false;
@@ -2218,48 +2347,66 @@ function dlvPintar() {
       return nom.toLowerCase().indexOf(filtro) !== -1 || JSON.stringify(ps.datos).toLowerCase().indexOf(filtro) !== -1;
     });
     if (!filas.length) return;
-    var r = dlvRutaCorta(pag.url);
-    var bloque = document.createElement("section");
-    bloque.className = "dlv-pagina";
+    visibles += filas.length;
+    var r = dlvRuta(pag.url);
+    var paso = document.createElement("section");
+    paso.className = "dlv-paso";
+    var num = document.createElement("span");
+    num.className = "rc-num";
+    num.textContent = String(idx + 1);
     var cab = document.createElement("div");
-    cab.className = "dlv-pag-cab";
+    cab.className = "dlv-paso-cab";
     cab.title = pag.url;
-    cab.innerHTML = '<span class="dlv-pag-ruta"></span><span class="dlv-pag-host"></span><span class="dlv-pag-n"></span>';
-    cab.querySelector(".dlv-pag-ruta").textContent = r.ruta;
-    cab.querySelector(".dlv-pag-host").textContent = r.host + ", " + dlvHora(pag.ts);
-    cab.querySelector(".dlv-pag-n").textContent = String(filas.length);
-    bloque.appendChild(cab);
+    var ruta = document.createElement("span");
+    ruta.className = "dlv-ruta";
+    ruta.textContent = r.ruta;
+    var host = document.createElement("span");
+    host.className = "dlv-host";
+    host.textContent = r.host + ", " + dlvHora(pag.ts);
+    cab.appendChild(ruta); cab.appendChild(host);
+    var caja = document.createElement("div");
+    caja.className = "dlv-eventos";
     filas.forEach(function (ps) {
       var nom = dlvNombre(ps.datos);
       var det = document.createElement("details");
-      det.className = "dlv-push" + (/^gtm\./.test(nom) ? " dlv-push-gtm" : "");
+      det.className = "dlv-push" + (dlvEsRuido(nom, ps.datos) ? " dlv-ruido" : "") + (nom === "purchase" ? " dlv-compra" : "");
       det.dataset.n = ps.n;
-      if (dlvAbiertos.has(ps.n)) det.open = true;
       var sum = document.createElement("summary");
-      sum.innerHTML = '<span class="dlv-n"></span><span class="dlv-ev"></span><span class="dlv-res"></span><span class="dlv-hora"></span>';
-      sum.querySelector(".dlv-n").textContent = ps.n;
-      sum.querySelector(".dlv-ev").textContent = nom;
-      sum.querySelector(".dlv-res").textContent = dlvResumen(ps.datos);
-      sum.querySelector(".dlv-hora").textContent = dlvHora(ps.ts);
-      var pre = document.createElement("pre");
-      pre.className = "dlv-json";
-      pre.textContent = JSON.stringify(ps.datos, null, 2);
-      det.appendChild(sum);
-      det.appendChild(pre);
-      det.addEventListener("toggle", function () {
-        if (det.open) dlvAbiertos.add(ps.n); else dlvAbiertos.delete(ps.n);
+      [["dlv-ev", nom], ["dlv-res", dlvResumen(ps.datos)], ["dlv-hora", dlvHora(ps.ts, true)]].forEach(function (c) {
+        var sp = document.createElement("span");
+        sp.className = c[0]; sp.textContent = c[1];
+        sum.appendChild(sp);
       });
-      bloque.appendChild(det);
+      det.appendChild(sum);
+      // El detalle se construye al abrir: con cientos de pushes, pintar todos los JSON pesa
+      var pintar = function () { if (!det.querySelector(".dlv-det")) det.appendChild(dlvDetalle(ps)); };
+      if (dlvAbiertos.has(ps.n)) { det.open = true; pintar(); }
+      det.addEventListener("toggle", function () {
+        if (det.open) { dlvAbiertos.add(ps.n); pintar(); } else dlvAbiertos.delete(ps.n);
+      });
+      caja.appendChild(det);
     });
-    dlvLista.appendChild(bloque);
+    paso.appendChild(num); paso.appendChild(cab); paso.appendChild(caja);
+    dlvLista.appendChild(paso);
   });
-  if (document.scrollingElement) document.scrollingElement.scrollTop = scroll;
+
+  var grabando = !!(dlvSt && dlvSt.active);
+  dlvVacio.classList.toggle("hidden", visibles > 0);
+  dlvVacio.textContent = total && !visibles
+    ? t("Ningún push coincide con el filtro.")
+    : t("Grabando. Navega por la web y los pushes irán apareciendo aquí, en orden.");
+  if (!grabando && !total) dlvVacio.classList.add("hidden");
+
+  // Lo nuevo entra por abajo: si estabas al final, se sigue al final
+  if (sc) sc.scrollTop = alFinal ? sc.scrollHeight : arriba;
+  if (visibles) dlvPrimera = false;
 }
 
 async function dlvLeer() {
   if (!dlvTab) return;
   var r = await chrome.runtime.sendMessage({ type: "dl-get", tabId: dlvTab, v: dlvSt ? dlvSt.v : -1 }).catch(function () { return null; });
-  if (!r || r.igual) return;
+  if (!r) return;
+  if (r.igual) { if (dlvSt && dlvSt.active) dlvPintarEstado(); return; }
   dlvSt = r;
   dlvPintar();
 }
@@ -2275,6 +2422,7 @@ function dlvSondear() {
 async function dlvAbrir() {
   dlvTab = await getActiveTabId();
   dlvSt = null;
+  dlvPrimera = true;
   await dlvLeer();
   if (!dlvSt) dlvPintar();
   dlvSondear();
@@ -2288,7 +2436,7 @@ async function dlvAlternar() {
   } else {
     // Dentro del clic: pedir el permiso aquí no cierra el popup
     if (!await ensureHostPermissions()) { dlvAviso(t("Se necesitan permisos de acceso a la página"), "error"); return; }
-    dlvAbiertos.clear();
+    dlvAbiertos.clear(); dlvJsonAbiertos.clear(); dlvPrimera = true;
     await chrome.runtime.sendMessage({ type: "dl-start", tabId: dlvTab }).catch(function () {});
   }
   dlvSt = null;
@@ -2311,11 +2459,12 @@ async function dlvCopiar() {
 async function dlvVaciar() {
   if (!dlvTab) return;
   await chrome.runtime.sendMessage({ type: "dl-clear", tabId: dlvTab }).catch(function () {});
-  dlvAbiertos.clear();
+  dlvAbiertos.clear(); dlvJsonAbiertos.clear(); dlvPrimera = true;
   dlvSt = null;
   await dlvLeer();
 }
 
+if (dlvEmpezarBtn) dlvEmpezarBtn.addEventListener("click", dlvAlternar);
 if (dlvToggleBtn) dlvToggleBtn.addEventListener("click", dlvAlternar);
 if (dlvCopyBtn) dlvCopyBtn.addEventListener("click", dlvCopiar);
 if (dlvClearBtn) dlvClearBtn.addEventListener("click", dlvVaciar);

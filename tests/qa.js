@@ -322,15 +322,21 @@ const CASOS = [
         await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'begin_checkout' }); window.dataLayer = [{ event: 'reasignado' }]; 1", web);
         await espera(1200);
         await navegar(OTRA_WEB + 'tienda.html');
-        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'purchase', ecommerce: { transaction_id: 'T-1', value: 25, currency: 'EUR', items: [{}, {}] } }); 1", web);
+        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'purchase', ecommerce: { transaction_id: 'T-1', value: 25, currency: 'EUR', items: [{ item_id: 'A1', price: 10 }, { item_id: 'B2', price: 15 }] } }); 1", web);
         await espera(2000);
         const r = await ev(`(async () => {
             await dlvLeer();
             const pags = dlvSt.paginas.map(p => p.pushes.map(ps => dlvNombre(ps.datos)).filter(n => !/^gtm\.|^gtag /.test(n)).join('+'));
-            const vista = dlvPintar(), cabs = document.querySelectorAll('#dlvLista .dlv-pagina').length;
+            const vista = dlvPintar(), cabs = document.querySelectorAll('#dlvLista .dlv-paso').length;
             const compra = [...document.querySelectorAll('#dlvLista .dlv-push')].find(d => d.querySelector('.dlv-ev').textContent === 'purchase');
+            // Al abrir la compra: claves con su ruta de GTM y los productos en tabla
+            if (compra) compra.open = true;
+            await new Promise(ok => setTimeout(ok, 50));
+            const claves = compra ? [...compra.querySelectorAll('.dlv-kv dt')].map(e => e.textContent).join(',') : '';
+            const filasItems = compra ? compra.querySelectorAll('.dlv-items tr').length : 0;
+            const ruido = [...document.querySelectorAll('#dlvLista .dlv-push.dlv-ruido .dlv-ev')].map(e => e.textContent).filter(n => /^gtag /.test(n)).length;
             const vi = dlvSt.paginas[0].pushes.find(ps => ps.datos && ps.datos.event === 'view_item');
-            return { pags, cabs, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
+            return { pags, cabs, claves, filasItems, ruido, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
                 el: vi && vi.datos.el, cb: vi && vi.datos.cb };
         })()`);
         await foto('datalayer-en-vivo');
@@ -341,6 +347,8 @@ const CASOS = [
         if (r.pags.join(' | ') !== 'view_item+add_to_cart | begin_checkout+reasignado | purchase') return 'páginas: ' + r.pags.join(' | ');
         if (r.cabs !== 3) return r.cabs + ' bloques de página';
         if (r.el !== '<body>' || r.cb !== '[función]') return 'nodo/función: ' + r.el + ' ' + r.cb;
+        if (r.claves !== 'ecommerce.transaction_id,ecommerce.value,ecommerce.currency' || r.filasItems !== 3) return 'detalle: ' + r.claves + ' filas=' + r.filasItems;
+        if (r.ruido < 1) return 'los comandos de gtag no salen atenuados';
         return r.res === '25 EUR, 2 productos, T-1' ? null : 'resumen: ' + r.res;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {

@@ -653,18 +653,29 @@ const I18N_EN = {
 
   "dataLayer en vivo": "Live dataLayer",
   "Pushes página a página": "Pushes page by page",
-  "Dejar de grabar": "Stop recording",
   "Copiar todos los pushes en JSON": "Copy all pushes as JSON",
   "Vaciar la lista": "Clear the list",
   "Filtrar por evento o texto": "Filter by event or text",
   "Ver gtm.*": "Show gtm.*",
-  "Pulsa \"Empezar a grabar\" y navega por la web. Cada dataLayer.push queda aquí, agrupado por página, aunque cambies de página o de dominio.": "Press \"Start recording\" and browse the site. Every dataLayer.push stays here, grouped by page, even when you change page or domain.",
-  "Grabando. Navega por la web y los pushes irán apareciendo aquí.": "Recording. Browse the site and the pushes will show up here.",
   "push sin event": "push without event",
   "1 producto": "1 item",
   "{n} productos": "{n} items",
   "No hay pushes grabados": "No pushes recorded",
   "Pushes copiados en JSON": "Pushes copied as JSON",
+
+  "Graba cada dataLayer.push de esta pestaña con todos sus datos, página a página. Sigue grabando aunque cambies de página o de dominio y aunque cierres esta ventana.": "Records every dataLayer.push in this tab with all its data, page by page. It keeps recording when you change page or domain and when you close this window.",
+  "Detener": "Stop",
+  "Grabar de nuevo": "Record again",
+  "Enseñar también los eventos internos de GTM (gtm.js, gtm.dom, gtm.load…)": "Also show GTM's internal events (gtm.js, gtm.dom, gtm.load…)",
+  "esta pestaña": "this tab",
+  "1 push": "1 push",
+  "{n} pushes": "{n} pushes",
+  "Grabación parada": "Recording stopped",
+  "Ver JSON": "View JSON",
+  "Ningún push coincide con el filtro.": "No push matches the filter.",
+  "Grabando. Navega por la web y los pushes irán apareciendo aquí, en orden.": "Recording. Browse the site and the pushes will show up here, in order.",
+
+  "sin datos": "no data",
 
 //@@FIN
 };
