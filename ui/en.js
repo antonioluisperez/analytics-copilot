@@ -688,5 +688,7 @@ const I18N_EN = {
   "Lanzar un evento": "Send an event",
   "Ver la última captura": "View the last screenshot",
 
+  "Producto": "Item",
+
 //@@FIN
 };
