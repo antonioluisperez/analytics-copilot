@@ -7,7 +7,7 @@
 
 ## Qué es el producto (elevator pitch)
 
-Analytics Copilot es una extensión de Chrome (Manifest V3) con **11 herramientas de QA para analítica web**, creada por Antonio Luis Pérez. Comprueba que GA4, Google Ads y Meta reciben cada venta del anuncio a la compra, audita Consent Mode v2, genera eventos de dataLayer y documenta hallazgos con capturas de página completa anotadas. Todo desde el popup o el panel de DevTools, sin abrir la pestaña Network, en español e inglés. 100% local: no envía ningún dato a ningún servidor.
+Analytics Copilot es una extensión de Chrome (Manifest V3) con **10 herramientas de QA para analítica web**, creada por Antonio Luis Pérez. Comprueba que GA4, Google Ads y Meta reciben cada venta del anuncio a la compra, audita Consent Mode v2, genera eventos de dataLayer y documenta hallazgos con capturas de página completa anotadas. Todo desde el popup o el panel de DevTools, sin abrir la pestaña Network, en español e inglés. 100% local: no envía ningún dato a ningún servidor.
 
 ## Enlaces
 
@@ -38,12 +38,11 @@ Todas las capturas van sobre fondo slate `#1F2937` — combinan bien sobre fondo
 ## Estructura sugerida de la página
 
 1. **Hero**: logo + "Analytics Copilot" + claim: *"Toda tu medición web en una extensión"* y debajo *"GA4, GTM, Consent Mode y la atribución de Google Ads y Meta en un clic. La única extensión que necesitas para auditar una web."* + 2 CTAs: "Descargar (GitHub)" y "Chrome Web Store (próximamente)" + captura `menu.jpg`
-2. **Las 11 herramientas** (grid con iconos/emojis):
+2. **Las 10 herramientas** (grid con iconos/emojis):
    - 🔒 **Consent** — Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificado, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC y auditoría con 27 reglas
    - 🍪 **Recorrido de compra**. Haz el camino de un cliente, del anuncio a la compra, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta: el clic guardado en su cookie, la sesión sin cortes entre dominios y la compra con su importe, moneda e ID
    - 🏷 **Tags** — Detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas
-   - 📡 **Debug**. Graba cada dataLayer.push de la pestaña, página a página, sin perderlo al cambiar de página o de dominio
-   - 📈 **Eventos GA4** — Generador de dataLayer.push() del funnel ecommerce completo
+   - 📡 **Debug**. Graba cada dataLayer.push de la pestaña, página a página, sin perderlo al cambiar de página o de dominio. Y lanza los tuyos: genera el dataLayer.push() del funnel ecommerce completo
    - ⏩ **Time Travel** — Simula otra fecha/hora en el navegador
    - 🔄 **Cache** — Limpia cookies/storage/cache del sitio y recarga
    - 🧪 **Lab** — Inyecta GTM de prueba, push al dataLayer (JSON) y bloqueo de requests
@@ -65,7 +64,7 @@ Todas las capturas van sobre fondo slate `#1F2937` — combinan bien sobre fondo
 ## SEO
 
 - Title: `Analytics Copilot — extensión de Chrome para QA de analítica web | Antonio Luis Pérez`
-- Meta description: `11 herramientas para auditar GA4, GTM, Google Ads y Consent Mode desde Chrome: sesión, atribución, conversiones, consentimiento y capturas anotadas. Gratis y open source.`
+- Meta description: `10 herramientas para auditar GA4, GTM, Google Ads y Consent Mode desde Chrome: sesión, atribución, conversiones, consentimiento y capturas anotadas. Gratis y open source.`
 - OG image: `docs/screenshots/promo-marquee-1400x560.png`
 
 ## Actualización pendiente en la landing

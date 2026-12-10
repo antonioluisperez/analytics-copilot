@@ -161,10 +161,12 @@ function ICON_SVG(name) {
 const IS_PANEL = document.body.classList.contains("panel-mode");
 
 // ---- Home grid navigation ----
-const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", events: "tabEvents", datalayer: "tabDataLayer" };
+const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", datalayer: "tabDataLayer" };
 const homeGrid = document.getElementById("homeGrid");
 
 function navigateTo(tabKey, opts) {
+  // Eventos GA4 ahora es la pestaña "Lanzar un evento" de Debug
+  if (tabKey === "events") { dbgSub = "lanzar"; tabKey = "datalayer"; }
   const target = TAB_MAP[tabKey];
   if (!target) return;
   const el = document.getElementById(target);
@@ -186,8 +188,7 @@ function navigateTo(tabKey, opts) {
       if (tabKey === "lab") labLoadConfig();
       if (tabKey === "tags") runTagScan();
       if (tabKey === "console") consoleOnOpen();
-      if (tabKey === "events") evEnsureInit();
-      if (tabKey === "datalayer") dlvAbrir();
+      if (tabKey === "datalayer") dbgMostrar(dbgSub);
     } catch (e) {
       console.error("[Copilot] Error al abrir la herramienta:", tabKey, e);
     }
@@ -269,6 +270,7 @@ function seguirPestanaActiva() {
     // Restore last open tab. `defer: true` → se pinta la herramienta al momento
     // y su scan se lanza tras el primer render, para que abrir el popup nunca
     // dependa de él.
+    if (data.lastOpenTab === "events") data.lastOpenTab = "datalayer";
     if (data.lastOpenTab && TAB_MAP[data.lastOpenTab]) {
       navigateTo(data.lastOpenTab, { defer: true });
     }
@@ -2520,6 +2522,23 @@ async function dlvVaciar() {
   await dlvLeer();
 }
 
+// Debug tiene dos pestañas: los pushes en vivo y lanzar uno (el generador de eventos)
+var dbgSub = "vivo";
+function dbgMostrar(cual) {
+  dbgSub = cual === "lanzar" ? "lanzar" : "vivo";
+  document.querySelectorAll(".dbg-tabs .cm-tab").forEach(function (b) {
+    var on = b.dataset.dbgtab === dbgSub;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  document.getElementById("dbgVivo").classList.toggle("hidden", dbgSub !== "vivo");
+  document.getElementById("dbgLanzar").classList.toggle("hidden", dbgSub !== "lanzar");
+  if (dbgSub === "vivo") dlvAbrir(); else evEnsureInit();
+}
+document.querySelectorAll(".dbg-tabs .cm-tab").forEach(function (b) {
+  b.addEventListener("click", function () { dbgMostrar(b.dataset.dbgtab); });
+});
+
 if (dlvEmpezarBtn) dlvEmpezarBtn.addEventListener("click", dlvAlternar);
 if (dlvToggleBtn) dlvToggleBtn.addEventListener("click", dlvAlternar);
 if (dlvCopyBtn) dlvCopyBtn.addEventListener("click", dlvCopiar);
@@ -2846,7 +2865,7 @@ if (evCopyBtn) evCopyBtn.addEventListener("click", async () => {
 });
 if (evPushBtn) evPushBtn.addEventListener("click", evPushToPage);
 if (evResetBtn) evResetBtn.addEventListener("click", () => {
-  document.querySelectorAll("#tabEvents input").forEach((i) => { i.value = ""; });
+  document.querySelectorAll("#dbgLanzar input").forEach((i) => { i.value = ""; });
   evGenerate();
   showEvStatus(t("Campos limpiados"), "success");
 });
@@ -2926,7 +2945,7 @@ function shotUpdateResultLabels() {
   const desc = [shotMeta.hostname, shotMeta.width + " × " + shotMeta.height + " px", cuando]
     .filter(Boolean).join(" · ");
   if (shotDownloadBtn) shotDownloadBtn.title = t("Descargar última captura") + ". " + desc;
-  if (shotOpenBtn) shotOpenBtn.title = t("Abrir última captura") + ". " + desc;
+  if (shotOpenBtn) shotOpenBtn.title = t("Ver la última captura") + ". " + desc;
 }
 
 // Al abrir el popup, recuperar la última captura si la hay
@@ -2947,7 +2966,7 @@ function shotSetBtn(label, busy, badge) {
   quickShotBtn.disabled = !!busy;
   quickShotBtn.classList.toggle("is-busy", !!busy);
   quickShotBtn.title = label;
-  quickShotBtn.innerHTML = '<svg class="icon icon-sm"><use href="#i-camera"/></svg>' +
+  quickShotBtn.innerHTML = '<svg class="icon icon-sm"><use href="#i-camera"/></svg><span class="hdr-txt">' + t("Captura") + '</span>' +
     (badge ? '<span class="shot-badge">' + badge + '</span>' : '');
 }
 

@@ -11,7 +11,7 @@ recorrido.js           Motor del recorrido de compra (lo carga background.js)
 _locales/              Nombre y descripción en español e inglés
 icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/128 + icons.svg sprite fuente)
 ui/
-  popup.html           UI del popup (Inicio + 11 herramientas, sprite SVG incrustado)
+  popup.html           UI del popup (Inicio + 10 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
                        El panel lateral de Chrome es popup.html?lateral (body.lateral-mode)
   popup.js             Lógica de todas las herramientas (popup y panel)
@@ -38,7 +38,7 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
 
 ---
 
-## Herramientas (Inicio + 10 en el menú + Captura rápida en la cabecera)
+## Herramientas (Inicio + 9 en el menú + Captura rápida en la cabecera)
 
 ### 1. Inicio (Home)
 - Dashboard con estado de features activas (Lab, Time Travel)
@@ -175,7 +175,8 @@ aparecen solo cuando ya hay una captura guardada).
 - Copiar al portapapeles o descargar como `.html`
 - Vista previa del código en un textarea
 
-### 10. Eventos GA4 (generador dataLayer)
+### 10. Eventos GA4 (generador dataLayer), ahora la pestaña "Lanzar un evento" de Debug
+- Vive en `#dbgLanzar` dentro de `#tabDataLayer`; `navigateTo('events')` sigue funcionando y abre esa pestaña
 - Generador de snippets `dataLayer.push()` para el funnel ecommerce GA4 completo
   (view_item_list → … → purchase/refund) y eventos recomendados (login, sign_up, search…)
 - Esquemas declarativos en `DL_EVENT_SCHEMAS` (popup.js) — añadir un evento = añadir un objeto

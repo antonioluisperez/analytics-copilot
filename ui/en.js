@@ -651,7 +651,6 @@ const I18N_EN = {
   "Ninguna sección aplica a esta visita": "No section applies to this visit",
   "El navegador pide no vender ni compartir datos": "The browser asks not to sell or share data",
 
-  "dataLayer en vivo, página a página": "Live dataLayer, page by page",
   "Copiar todos los pushes en JSON": "Copy all pushes as JSON",
   "Vaciar la lista": "Clear the list",
   "Filtrar por evento o texto": "Filter by event or text",
@@ -683,6 +682,11 @@ const I18N_EN = {
   "A la derecha": "On the right",
   "Tu versión de Chrome no tiene panel lateral": "Your version of Chrome has no side panel",
   "No se pudo abrir el panel lateral: {msg}": "Could not open the side panel: {msg}",
+
+  "Ver y lanzar pushes": "See and send pushes",
+  "Pushes en vivo": "Live pushes",
+  "Lanzar un evento": "Send an event",
+  "Ver la última captura": "View the last screenshot",
 
 //@@FIN
 };

@@ -389,6 +389,30 @@ const CASOS = [
         if (r.boton !== 'none') return 'el botón de anclar sigue a la vista en el panel';
         return r.columnas >= 2 ? null : 'Inicio en ' + r.columnas + ' columna';
     }],
+    ['Inicio cuadra en 3 por 3 y Eventos GA4 vive como pestaña de Debug', async () => {
+        const r = await ev(`(async () => {
+            navigateHome();
+            const cards = [...document.querySelectorAll('#homeGrid .home-card')];
+            const colores = cards.map(c => getComputedStyle(c).color);
+            navigateTo('events');
+            await new Promise(ok => setTimeout(ok, 400));
+            const lanzar = !document.getElementById('dbgLanzar').classList.contains('hidden') && document.getElementById('evSelect').options.length > 0;
+            const titulo = document.querySelector('#tabDataLayer .tool-back-title').textContent;
+            document.querySelector('[data-dbgtab="vivo"]').click();
+            const vivo = !document.getElementById('dbgVivo').classList.contains('hidden') && document.getElementById('dbgLanzar').classList.contains('hidden');
+            navigateHome();
+            const botones = [...document.querySelectorAll('.header-actions .shot-icon-btn:not(.hidden)')].map(b => getComputedStyle(b).borderColor);
+            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
+        })()`);
+        await foto('inicio');
+        await ev("navigateTo('events'); shotShowResult(true); 1"); await espera(500);
+        await foto('debug-lanzar');
+        await ev("shotShowResult(false); navigateHome(); 1");
+        if (r.n !== 9 || r.distintos !== 9) return r.n + ' tarjetas con ' + r.distintos + ' colores distintos';
+        if (!r.lanzar || r.titulo !== 'Debug') return 'Eventos GA4 no abre "Lanzar un evento" en Debug: ' + JSON.stringify(r);
+        if (!r.vivo) return 'la pestaña "Pushes en vivo" no vuelve';
+        return r.azules ? r.azules + ' botones de la cabecera en azul sin usarlos' : null;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
@@ -590,7 +614,7 @@ const CASOS = [
         try {
             await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
                 return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
-            for (const k of ['timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
+            for (const k of ['timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events', 'datalayer']) {
                 await ev(`navigateTo('${k}'); 1`); await espera(700);
             }
             await navegar(WEB); await ev("navigateTo('tags'); runTagScan()"); await espera(1000);

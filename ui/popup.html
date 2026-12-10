@@ -53,6 +53,11 @@
       <path d="M8 21h8"/>
       <path d="M12 17v4"/>
     </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2"/>
+      <circle cx="9" cy="10" r="1.6"/>
+      <path d="m21 16-5-5-9 9"/>
+    </symbol>
     <symbol id="i-lateral" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4" width="18" height="16" rx="2"/>
       <path d="M15 4v16"/>
@@ -188,15 +193,14 @@
     <div class="header">
       <h1><img class="header-logo" src="../icons/icon48.png" alt="Analytics Copilot"> Analytics Copilot</h1>
       <div class="header-actions">
-        <button id="shotDownloadBtn" class="shot-icon-btn hidden" title="Descargar la captura en PNG" aria-label="Descargar la captura en PNG">
-          <svg class="icon icon-sm"><use href="#i-save"/></svg>
-        </button>
-        <button id="shotOpenBtn" class="shot-icon-btn hidden" title="Abrir la captura en una pestaña nueva" aria-label="Abrir la captura en una pestaña nueva">
-          <svg class="icon icon-sm"><use href="#i-eye"/></svg>
-        </button>
-        <button id="quickShotBtn" class="shot-icon-btn shot-icon-main" title="Captura de la página completa, ocultando cabeceras fijas" aria-label="Captura de la página completa">
-          <svg class="icon icon-sm"><use href="#i-camera"/></svg>
-        </button>
+        <span class="hdr-captura">
+          <button id="quickShotBtn" class="shot-icon-btn shot-icon-main" title="Captura de la página completa, ocultando cabeceras fijas" aria-label="Captura de la página completa">
+            <svg class="icon icon-sm"><use href="#i-camera"/></svg><span class="hdr-txt">Captura</span>
+          </button>
+          <button id="shotOpenBtn" class="shot-icon-btn hidden" title="Ver la última captura" aria-label="Ver la última captura">
+            <svg class="icon icon-sm"><use href="#i-image"/></svg>
+          </button>
+        </span>
         <button id="lateralBtn" class="shot-icon-btn" title="Anclar a la derecha: se queda abierta mientras usas la web" aria-label="Anclar a la derecha">
           <svg class="icon icon-sm"><use href="#i-lateral"/></svg>
         </button>
@@ -222,55 +226,50 @@
 
     <!-- Home grid -->
     <div id="homeGrid" class="home-grid">
-      <button class="home-card" data-tab="cache">
-        <span class="home-icon"><svg><use href="#i-refresh"/></svg></span>
-        <span class="home-label">Cache</span>
-        <span class="home-desc">Limpiar caché y refresh</span>
-      </button>
-      <button class="home-card" data-tab="timetravel">
-        <span class="home-icon"><svg><use href="#i-clock"/></svg></span>
-        <span class="home-label">Time Travel</span>
-        <span class="home-desc">Simular fecha y hora</span>
+      <button class="home-card" data-tab="crossdomain">
+        <span class="home-icon"><svg><use href="#i-cookie"/></svg></span>
+        <span class="home-label">Recorrido de compra</span>
+        <span class="home-desc">Del anuncio a la venta</span>
       </button>
       <button class="home-card" data-tab="consent">
         <span class="home-icon"><svg><use href="#i-lock"/></svg></span>
         <span class="home-label">Consent</span>
         <span class="home-desc">Consent Mode v2</span>
       </button>
-      <button class="home-card" data-tab="lab">
-        <span class="home-icon"><svg><use href="#i-flask"/></svg></span>
-        <span class="home-label">Lab</span>
-        <span class="home-desc">Inyectar y bloquear código</span>
+      <button class="home-card" data-tab="datalayer">
+        <span class="home-icon"><svg><use href="#i-radio"/></svg></span>
+        <span class="home-label">Debug</span>
+        <span class="home-desc">Ver y lanzar pushes</span>
       </button>
       <button class="home-card" data-tab="tags">
         <span class="home-icon"><svg><use href="#i-tag"/></svg></span>
         <span class="home-label">Tags</span>
         <span class="home-desc">Detectar herramientas</span>
       </button>
-      <button class="home-card" data-tab="crossdomain">
-        <span class="home-icon"><svg><use href="#i-cookie"/></svg></span>
-        <span class="home-label">Recorrido de compra</span>
-        <span class="home-desc">Del anuncio a la venta</span>
-      </button>
-      <button class="home-card" data-tab="html">
-        <span class="home-icon"><svg><use href="#i-code"/></svg></span>
-        <span class="home-label">HTML</span>
-        <span class="home-desc">Copiar o descargar el HTML</span>
+      <button class="home-card" data-tab="lab">
+        <span class="home-icon"><svg><use href="#i-flask"/></svg></span>
+        <span class="home-label">Lab</span>
+        <span class="home-desc">Inyectar y bloquear código</span>
       </button>
       <button class="home-card" data-tab="console">
         <span class="home-icon"><svg><use href="#i-monitor"/></svg></span>
         <span class="home-label">Consola</span>
         <span class="home-desc">Capturar logs de la consola</span>
       </button>
-      <button class="home-card" data-tab="datalayer">
-        <span class="home-icon"><svg><use href="#i-radio"/></svg></span>
-        <span class="home-label">Debug</span>
-        <span class="home-desc">dataLayer en vivo, página a página</span>
+      <button class="home-card" data-tab="html">
+        <span class="home-icon"><svg><use href="#i-code"/></svg></span>
+        <span class="home-label">HTML</span>
+        <span class="home-desc">Copiar o descargar el HTML</span>
       </button>
-      <button class="home-card" data-tab="events">
-        <span class="home-icon"><svg><use href="#i-cart"/></svg></span>
-        <span class="home-label">Eventos GA4</span>
-        <span class="home-desc">Generador de dataLayer</span>
+      <button class="home-card" data-tab="timetravel">
+        <span class="home-icon"><svg><use href="#i-clock"/></svg></span>
+        <span class="home-label">Time Travel</span>
+        <span class="home-desc">Simular fecha y hora</span>
+      </button>
+      <button class="home-card" data-tab="cache">
+        <span class="home-icon"><svg><use href="#i-refresh"/></svg></span>
+        <span class="home-label">Cache</span>
+        <span class="home-desc">Limpiar caché y refresh</span>
       </button>
       <div class="home-credit">
         <a class="home-credit-name" data-no-i18n href="https://www.antonioluisperez.com" target="_blank" rel="noopener noreferrer">by <strong>Antonio Luis Pérez</strong></a>
@@ -368,6 +367,12 @@
     <!-- ============================================= -->
     <div id="tabDataLayer" class="tab-content hidden">
 
+      <div class="cm-tabs dbg-tabs" role="tablist">
+        <button class="cm-tab is-active" data-dbgtab="vivo" type="button" role="tab">Pushes en vivo</button>
+        <button class="cm-tab" data-dbgtab="lanzar" type="button" role="tab">Lanzar un evento</button>
+      </div>
+
+      <div id="dbgVivo">
       <div id="dlvInicio" class="dlv-inicio">
         <p class="rc-intro">Graba cada dataLayer.push de esta pestaña con todos sus datos, página a página. Sigue grabando aunque cambies de página o de dominio y aunque cierres esta ventana.</p>
         <button id="dlvEmpezarBtn" class="btn btn-primary rc-empezar">Empezar a grabar</button>
@@ -390,12 +395,10 @@
       </div>
 
       <div id="dlvStatus" class="con-status hidden"></div>
-    </div>
+      </div>
 
-    <!-- ============================================= -->
-    <!-- TAB: Eventos GA4 (generador dataLayer)        -->
-    <!-- ============================================= -->
-    <div id="tabEvents" class="tab-content hidden">
+      <!-- Lanzar un evento: el generador de dataLayer.push (antes Eventos GA4) -->
+      <div id="dbgLanzar" class="hidden">
 
       <div class="ev-controls">
         <select id="evSelect" class="ev-select"></select>
@@ -418,7 +421,9 @@
       </div>
 
       <div id="evStatus" class="ev-status hidden"></div>
+      </div>
     </div>
+
 
     <!-- ============================================= -->
     <!-- TAB: Time Travel                              -->

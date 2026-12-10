@@ -34,13 +34,12 @@ El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el q
 
 **Toda tu medición web en una extensión**
 
-11 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
+10 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
 
 🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
 🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 27 reglas.
-📡 Debug: graba cada dataLayer.push con todos sus datos, agrupado por página, aunque cambies de página o de dominio. Sigue una compra de prueba entera sin abrir la consola.
+📡 Debug: graba cada dataLayer.push con todos sus datos, agrupado por página, aunque cambies de página o de dominio. Sigue una compra de prueba entera sin abrir la consola. Y lanza tus propios eventos: genera el dataLayer.push() del funnel ecommerce completo.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
-📈 Eventos GA4: genera dataLayer.push() del funnel ecommerce completo.
 📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
 ⏩ Time Travel, 🔄 limpieza de caché por sitio, 📄 captura de HTML, 📟 captura de consola y 🧪 Lab de inyección y bloqueo.
 
@@ -50,13 +49,12 @@ En español e inglés. Sin cuentas ni telemetría: todo ocurre en tu navegador.
 
 **All your web tracking in one extension**
 
-11 tools for anyone who implements and audits GA4, GTM, Google Ads and Meta, on your own site or a client's:
+10 tools for anyone who implements and audits GA4, GTM, Google Ads and Meta, on your own site or a client's:
 
 🍪 Purchase journey: walk the customer's path, from the ad to the thank you page, and see whether GA4, Google Ads and Meta get what they need to attribute the sale. The click stored in _gcl_aw and _fbc, the session holding up across domains and the purchase with value, currency, transaction_id, enhanced conversions, fbc and eventID.
 🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator, TCF, GPP and GPC, and an audit with 27 rules.
-📡 Debug: records every dataLayer.push with all its data, grouped by page, even when you change page or domain. Follow a whole test purchase without opening the console.
+📡 Debug: records every dataLayer.push with all its data, grouped by page, even when you change page or domain. Follow a whole test purchase without opening the console. And send your own events: it builds dataLayer.push() for the whole ecommerce funnel.
 🏷 Tag Scanner: detects 40+ tracking tools with their IDs and lets you block them for testing.
-📈 GA4 events: builds dataLayer.push() for the whole ecommerce funnel.
 📸 Full page screenshot with an editor: arrows, boxes, text and blur for sensitive data before you share it.
 ⏩ Time Travel, 🔄 per-site cache clearing, 📄 HTML capture, 📟 console capture and 🧪 a Lab to inject and block.
 
@@ -202,7 +200,7 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ## Actualización v1.10.0 (diciembre 2026)
 
-Herramienta nueva, Debug (el dataLayer en vivo), y panel lateral. Un permiso nuevo, `sidePanel`, que no muestra aviso al usuario.
+Herramienta nueva, Debug (el dataLayer en vivo, que absorbe a Eventos GA4 como pestaña), y panel lateral. Un permiso nuevo, `sidePanel`, que no muestra aviso al usuario.
 
 - Mientras el usuario graba, registra dos content scripts dinámicos en las webs http/https: uno en el mundo de la página que lee cada `dataLayer.push` y otro aislado que lo pasa al service worker. Solo se guardan los pushes de la pestaña que el usuario está grabando, en `chrome.storage.session`. Se borran al cerrar la pestaña o el navegador y no salen del navegador.
 - Al dejar de grabar, los dos scripts se quitan.
