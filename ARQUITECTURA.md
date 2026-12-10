@@ -13,6 +13,7 @@ icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/1
 ui/
   popup.html           UI del popup (Inicio + 11 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
+                       El panel lateral de Chrome es popup.html?lateral (body.lateral-mode)
   popup.js             Lógica de todas las herramientas (popup y panel)
   i18n.js              Idiomas: t(), tDom() y setLang(). El texto en español es la clave
   en.js                Traducciones al inglés (I18N_EN)
@@ -203,6 +204,16 @@ aparecen solo cuando ya hay una captura guardada).
   pestaña. La vista pregunta cada 800 ms (`dl-get`) y solo repinta si cambió la versión (`v`)
 
 ---
+
+## Panel lateral
+- `popup.html?lateral`: el mismo popup en el panel lateral de Chrome (`sidePanel`). `IS_LATERAL` le pone
+  `body.lateral-mode`, que quita el ancho fijo de 420 px y el alto máximo
+- background.js fija la ruta con `sidePanel.setOptions` (el manifiesto no admite `?` en `default_path`)
+- Se abre con `#lateralBtn` (`chrome.sidePanel.open` dentro del clic, que lo exige Chrome) o, si en Ajustes
+  se elige "A la derecha" (`abrirEn`), al pulsar el icono: `setPanelBehavior` y `action.setPopup("")`,
+  que background.js vuelve a aplicar al arrancar
+- Sigue a la pestaña activa (`seguirPestanaActiva`): al cambiar de pestaña recarga la herramienta abierta
+  y al cargar otra página repite los escaneos de Tags, Consent y Cache
 
 ## Widget Flotante
 - Se inyecta dinámicamente en las páginas cuando hay features activas

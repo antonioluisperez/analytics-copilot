@@ -351,6 +351,38 @@ const CASOS = [
         if (r.ruido < 1) return 'los comandos de gtag no salen atenuados';
         return r.res === '25 EUR, 2 productos, T-1' ? null : 'resumen: ' + r.res;
     }],
+    ['El panel lateral usa el mismo popup a todo el ancho y Ajustes elige qué abre el icono', async () => {
+        // Lo que deja preparado background.js al arrancar
+        const ini = await ev(`(async () => ({ path: (await chrome.sidePanel.getOptions({})).path, popup: await chrome.action.getPopup({}) }))()`);
+        if (!/popup\.html\?lateral/.test(ini.path || '')) return 'ruta del panel lateral: ' + ini.path;
+        if (!/ui\/popup\.html$/.test(ini.popup)) return 'el icono no abre el popup: ' + ini.popup;
+        // "A la derecha" en Ajustes: el icono pasa a abrir el panel
+        await ev(`(() => { document.querySelector('[data-abrir="lateral"]').click(); return 1; })()`); await espera(800);
+        const lat = await ev(`(async () => ({ popup: await chrome.action.getPopup({}), marcado: document.querySelector('[data-abrir="lateral"]').getAttribute('aria-checked') }))()`);
+        await ev(`(() => { document.querySelector('[data-abrir="popup"]').click(); return 1; })()`); await espera(800);
+        const vuelta = await ev('chrome.action.getPopup({})');
+        if (lat.popup !== '' || lat.marcado !== 'true') return 'con "a la derecha": popup=' + lat.popup + ' marcado=' + lat.marcado;
+        if (!/ui\/popup\.html$/.test(vuelta)) return 'al volver a "ventana": ' + vuelta;
+        // El popup abierto como panel lateral, en un ancho de panel
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 340, height: 700, deviceScaleFactor: 1, mobile: false }, pop);
+        await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html?lateral=1` }, pop);
+        await espera(1500);
+        await ev("navigateHome(); 1");
+        const r = await ev(`(() => ({
+            clase: document.body.classList.contains('lateral-mode'),
+            ancho: document.body.getBoundingClientRect().width,
+            desborda: document.scrollingElement.scrollWidth > innerWidth + 1,
+            boton: getComputedStyle(document.getElementById('lateralBtn')).display,
+            columnas: getComputedStyle(document.getElementById('homeGrid')).gridTemplateColumns.split(' ').length }))()`);
+        await foto('panel-lateral');
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 640, deviceScaleFactor: 1, mobile: false }, pop);
+        await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html` }, pop);
+        await espera(1500);
+        if (!r.clase || r.ancho < 330) return 'no ocupa el panel: clase=' + r.clase + ' ancho=' + r.ancho;
+        if (r.desborda) return 'desborda en horizontal a 340 px';
+        if (r.boton !== 'none') return 'el botón de anclar sigue a la vista en el panel';
+        return r.columnas >= 2 ? null : 'Inicio en ' + r.columnas + ' columna';
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

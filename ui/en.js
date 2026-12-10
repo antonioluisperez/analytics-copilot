@@ -677,5 +677,13 @@ const I18N_EN = {
 
   "sin datos": "no data",
 
+  "Anclar a la derecha: se queda abierta mientras usas la web": "Dock to the right: stays open while you use the site",
+  "Anclar a la derecha": "Dock to the right",
+  "Al pulsar el icono, abrir": "When clicking the icon, open",
+  "Ventana": "Window",
+  "A la derecha": "On the right",
+  "Tu versión de Chrome no tiene panel lateral": "Your version of Chrome has no side panel",
+  "No se pudo abrir el panel lateral: {msg}": "Could not open the side panel: {msg}",
+
 //@@FIN
 };

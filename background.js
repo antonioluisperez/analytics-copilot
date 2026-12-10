@@ -1163,3 +1163,22 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     dlAjustarScripts();
   });
 });
+
+// =====================================================================
+// PANEL LATERAL
+// =====================================================================
+// Es popup.html con ?lateral, que le da el ancho del panel y hace que siga a la
+// pestaña activa. En Ajustes se elige si el icono de la barra abre la ventana de
+// siempre o el panel (abrirEn). Chrome no guarda setPopup tras reiniciar, así que
+// se vuelve a aplicar cada vez que arranca el worker.
+function aplicarPanelLateral(abrirEn) {
+  if (!chrome.sidePanel) return;
+  const lateral = abrirEn === "lateral";
+  chrome.sidePanel.setOptions({ path: "ui/popup.html?lateral=1", enabled: true }).catch(() => {});
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: lateral }).catch(() => {});
+  chrome.action.setPopup({ popup: lateral ? "" : "ui/popup.html" }).catch(() => {});
+}
+chrome.storage.local.get("abrirEn").then((r) => aplicarPanelLateral(r.abrirEn)).catch(() => aplicarPanelLateral());
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.abrirEn) aplicarPanelLateral(changes.abrirEn.newValue);
+});

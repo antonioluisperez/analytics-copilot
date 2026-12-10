@@ -15,6 +15,7 @@
 | `scripting` | Injects read-only inspection snippets into the page the user chose to audit (read dataLayer/consent state, list cookies, capture console logs) and the small floating status widget. All injections are user-initiated. |
 | `browsingData` | Powers the user-initiated "clear site data" tool (cookies/cache/storage of the current site) used to test tracking from a clean state. |
 | `webNavigation` | Detects page loads during an active purchase journey so cross-domain hops and session breaks can be attributed to the right navigation. |
+| `sidePanel` | Lets the user dock the extension to the right of the browser (Chrome's side panel) so it stays open while they use the page they are auditing. Opened only when the user clicks the dock button or chooses it in Settings. |
 | `declarativeNetRequest` | Implements the user-configured request blocking (e.g. block GTM/GA4) used to test how the site behaves without a given tag. Rules are created only by the user. |
 | `cookies` (opcional) | Requested only when the user starts a purchase journey; needed to read cookie metadata (HttpOnly, domain, expiry) and observe changes to diagnose GA4 session loss and lost ad clicks (_gcl_aw, _fbc). |
 | `webRequest` (opcional) | Requested only when the user starts a purchase journey. Reads the URL and body of the requests the page sends to GA4, Google Ads and Meta, only on the tab being recorded, to check that each platform receives the click and the purchase. Read-only: nothing is blocked, modified, stored outside the browser or transmitted. |
@@ -201,16 +202,17 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ## Actualización v1.10.0 (diciembre 2026)
 
-Herramienta nueva, dataLayer en vivo, sin permisos nuevos.
+Herramienta nueva, dataLayer en vivo, y panel lateral. Un permiso nuevo, `sidePanel`, que no muestra aviso al usuario.
 
 - Mientras el usuario graba, registra dos content scripts dinámicos en las webs http/https: uno en el mundo de la página que lee cada `dataLayer.push` y otro aislado que lo pasa al service worker. Solo se guardan los pushes de la pestaña que el usuario está grabando, en `chrome.storage.session`. Se borran al cerrar la pestaña o el navegador y no salen del navegador.
 - Al dejar de grabar, los dos scripts se quitan.
+- `sidePanel`: la misma interfaz del popup se puede anclar a la derecha (panel lateral de Chrome) y se queda abierta mientras se usa la web. Se abre con el botón de la cabecera o, si el usuario lo elige en Ajustes, al pulsar el icono.
 
 **Texto para "Qué hay de nuevo" (ES)**:
-> Nueva herramienta, dataLayer en vivo. Graba cada dataLayer.push con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Perfecta para seguir una compra de prueba de principio a fin.
+> Nueva herramienta, dataLayer en vivo. Graba cada dataLayer.push con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Perfecta para seguir una compra de prueba de principio a fin. Y ahora puedes anclar la extensión a la derecha para que se quede abierta mientras usas la web.
 
 **Texto para "Qué hay de nuevo" (EN)**:
-> New tool, live dataLayer. Records every dataLayer.push with all its data, grouped by page, and keeps it when you change page or domain. Perfect for following a test purchase from start to finish.
+> New tool, live dataLayer. Records every dataLayer.push with all its data, grouped by page, and keeps it when you change page or domain. Perfect for following a test purchase from start to finish. And you can now dock the extension to the right so it stays open while you use the site.
 
 ---
 

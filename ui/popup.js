@@ -1,3 +1,8 @@
+// Panel lateral de Chrome: es este mismo popup, abierto con ?lateral (lo fija background.js).
+// Se queda abierto a la derecha mientras se usa la web.
+const IS_LATERAL = /[?&]lateral\b/.test(location.search);
+if (IS_LATERAL) document.body.classList.add("lateral-mode");
+
 // Idioma: se traduce el HTML estático antes de que el resto del código lo toque.
 // El idioma se copia a chrome.storage para el widget flotante y el visor de capturas.
 tDom(document.body);
@@ -53,7 +58,34 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     }
     chrome.storage.local.get("iconColor").then((r) => marcar(iconoColor(r.iconColor).id)).catch(() => marcar(ICONO_OFICIAL));
   }
+
+  // Qué abre el icono de la barra: esta ventana o el panel lateral (lo aplica background.js)
+  const abrir = Array.from(pop.querySelectorAll("[data-abrir]"));
+  const marcarAbrir = (v) => abrir.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.abrir === v)));
+  chrome.storage.local.get("abrirEn").then((r) => marcarAbrir(r.abrirEn === "lateral" ? "lateral" : "popup")).catch(() => marcarAbrir("popup"));
+  abrir.forEach((b) => b.addEventListener("click", () => {
+    marcarAbrir(b.dataset.abrir);
+    chrome.storage.local.set({ abrirEn: b.dataset.abrir }).catch(() => {});
+    // Desde la ventana, elegir "a la derecha" la abre ya ahí
+    if (b.dataset.abrir === "lateral" && !IS_LATERAL && !document.body.classList.contains("panel-mode")) abrirLateral();
+  }));
 })();
+
+// Abre el panel lateral en esta ventana y cierra el popup. Tiene que ir dentro del
+// clic: Chrome solo deja abrirlo como respuesta a un gesto del usuario.
+let ventanaActual = null;
+try { chrome.windows.getCurrent().then((w) => { ventanaActual = w.id; }).catch(() => {}); } catch (e) {}
+function abrirLateral() {
+  if (!chrome.sidePanel || !chrome.sidePanel.open) {
+    showStatus(t("Tu versión de Chrome no tiene panel lateral"), "error");
+    return;
+  }
+  chrome.sidePanel.open({ windowId: ventanaActual != null ? ventanaActual : chrome.windows.WINDOW_ID_CURRENT })
+    .then(() => window.close())
+    .catch((e) => showStatus(t("No se pudo abrir el panel lateral: {msg}", { msg: e && e.message }), "error"));
+}
+const lateralBtn = document.getElementById("lateralBtn");
+if (lateralBtn) lateralBtn.addEventListener("click", abrirLateral);
 
 const status = document.getElementById("status");
 
@@ -209,6 +241,27 @@ document.querySelectorAll(".tab-content").forEach((tab) => {
 // RESTORE LAST TAB + TIME TRAVEL HOME WARNING
 // =============================================
 
+// En el panel lateral la vista se queda abierta mientras cambias de pestaña o de
+// página: la herramienta abierta se vuelve a cargar con la pestaña nueva.
+function seguirPestanaActiva() {
+  let miVentana = ventanaActual;
+  chrome.windows.getCurrent().then((w) => { miVentana = w.id; }).catch(() => {});
+  const recargar = (soloEscaneos) => {
+    const visible = document.querySelector(".tab-content:not(.hidden)");
+    const key = visible && Object.keys(TAB_MAP).find((k) => TAB_MAP[k] === visible.id);
+    if (!key) return;
+    // Al cargar otra página en la misma pestaña solo se repiten los escaneos de la página
+    if (soloEscaneos && ["tags", "consent", "cache"].indexOf(key) === -1) return;
+    navigateTo(key);
+  };
+  chrome.tabs.onActivated.addListener((info) => {
+    if (miVentana == null || info.windowId === miVentana) recargar(false);
+  });
+  chrome.tabs.onUpdated.addListener((tabId, cambio, tab) => {
+    if (cambio.status === "complete" && tab.active && (miVentana == null || tab.windowId === miVentana)) recargar(true);
+  });
+}
+
 (async function initHomeState() {
   try {
     const data = await chrome.storage.local.get(["lastOpenTab", "timeTravelEnabled", "timeTravelTarget"]);
@@ -219,6 +272,7 @@ document.querySelectorAll(".tab-content").forEach((tab) => {
     if (data.lastOpenTab && TAB_MAP[data.lastOpenTab]) {
       navigateTo(data.lastOpenTab, { defer: true });
     }
+    if (IS_LATERAL) seguirPestanaActiva();
 
     // Show Time Travel warning on home screen if active
     if (data.timeTravelEnabled && data.timeTravelTarget) {

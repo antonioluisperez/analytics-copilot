@@ -1595,6 +1595,21 @@ body.panel-mode .tab-content {
 }
 
 /* =============================================
+   Panel lateral de Chrome (popup.html?lateral)
+   ============================================= */
+body.lateral-mode {
+  width: auto;
+  max-height: none;
+  min-height: 100vh;
+}
+body.lateral-mode .container { max-width: 720px; }
+/* El panel puede ser más estrecho que el popup: las tarjetas de Inicio se recolocan */
+body.lateral-mode .home-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+/* Ya anclada, o dentro de DevTools: el botón de anclar sobra */
+body.lateral-mode #lateralBtn,
+body.panel-mode #lateralBtn { display: none; }
+
+/* =============================================
    Cookie Audit
    ============================================= */
 

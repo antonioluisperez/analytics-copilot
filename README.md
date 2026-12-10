@@ -24,6 +24,8 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 | 📄 | **HTML** | Copia o descarga el HTML renderizado (DOM en vivo) de la página |
 | 📟 | **Consola** | Captura `console.*` y errores JS de la página (sobrevive a recargas) para copiarlos o descargarlos |
 
+Se abre como ventana desde el icono o anclada a la derecha (panel lateral de Chrome), donde se queda abierta mientras usas la web. También está como pestaña en DevTools.
+
 ## Instalación
 
 ### ⭐ Desde la Chrome Web Store (recomendado)
