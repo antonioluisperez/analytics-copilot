@@ -651,8 +651,7 @@ const I18N_EN = {
   "Ninguna sección aplica a esta visita": "No section applies to this visit",
   "El navegador pide no vender ni compartir datos": "The browser asks not to sell or share data",
 
-  "dataLayer en vivo": "Live dataLayer",
-  "Pushes página a página": "Pushes page by page",
+  "dataLayer en vivo, página a página": "Live dataLayer, page by page",
   "Copiar todos los pushes en JSON": "Copy all pushes as JSON",
   "Vaciar la lista": "Clear the list",
   "Filtrar por evento o texto": "Filter by event or text",

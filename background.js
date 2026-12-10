@@ -1033,7 +1033,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 
 // =====================================================================
-// DATALAYER EN VIVO: los pushes de una pestaña, página a página
+// DEBUG (dataLayer en vivo): los pushes de una pestaña, página a página
 // =====================================================================
 // content/datalayer-hook.js (world MAIN) lee cada push y content/datalayer-relay.js
 // (world aislado) lo manda aquí. Los dos se registran para todas las webs mientras
@@ -1081,7 +1081,7 @@ async function dlAjustarScripts() {
       await chrome.scripting.unregisterContentScripts({ ids: regs.map((r) => r.id) });
     }
   } catch (e) {
-    console.warn("[Copilot] dataLayer en vivo:", e && e.message);
+    console.warn("[Copilot] Debug:", e && e.message);
   }
 }
 

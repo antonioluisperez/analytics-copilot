@@ -307,7 +307,7 @@ const CASOS = [
         // ad_personalization granted contra 3 y 4 denegados; propósito 1 sí pero sin Google
         return r.ids === 'gpc-ignored,tcf-google-vendor-missing,tcf-vs-consent-mode' ? null : 'reglas: ' + r.ids;
     }],
-    ['dataLayer en vivo guarda los pushes página a página aunque se cambie de página o de dominio', async () => {
+    ['Debug guarda los pushes página a página aunque se cambie de página o de dominio', async () => {
         await navegar(WEB);
         await ev("navigateTo('datalayer'); 1"); await espera(800);
         await ev("dlvAlternar().then(() => 1)"); await espera(1200);

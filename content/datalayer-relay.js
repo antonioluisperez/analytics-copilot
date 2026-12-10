@@ -1,4 +1,4 @@
-// Analytics Copilot: relay del dataLayer en vivo (world aislado, document_start)
+// Analytics Copilot: relay del Debug, dataLayer en vivo (world aislado, document_start)
 // El script de la página (datalayer-hook.js) no puede hablar con la extensión.
 // Este lo escucha y reenvía cada push al service worker, que solo lo guarda si
 // la pestaña está grabando.

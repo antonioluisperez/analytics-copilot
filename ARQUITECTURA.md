@@ -189,7 +189,7 @@ aparecen solo cuando ya hay una captura guardada).
 - Los logs se guardan en `sessionStorage` de la página (sobreviven a recargas del mismo origen)
 - Copiar al portapapeles o descargar como `.txt`
 
-### 12. dataLayer en vivo
+### 12. Debug (dataLayer en vivo)
 - Graba cada `dataLayer.push` de una pestaña con todos sus datos, agrupado por página (un bloque por
   documento y otro por cada cambio de URL en una SPA), aunque se navegue a otra página o dominio
 - `content/datalayer-hook.js` (world MAIN) lee los pushes y `content/datalayer-relay.js` (aislado) los

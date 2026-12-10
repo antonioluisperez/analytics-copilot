@@ -1,4 +1,4 @@
-// Analytics Copilot: dataLayer en vivo (world MAIN, document_start)
+// Analytics Copilot: Debug, dataLayer en vivo (world MAIN, document_start)
 // Mientras se graba, apunta cada dataLayer.push de la página y lo pasa por
 // postMessage al relay (world aislado), que lo manda al service worker. Así los
 // pushes sobreviven a la navegación, también entre dominios.

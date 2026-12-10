@@ -2188,7 +2188,7 @@ async function clearConsole() {
 }
 
 // =============================================
-// DATALAYER EN VIVO
+// DEBUG (dataLayer en vivo)
 // =============================================
 // Los pushes los guarda el service worker (ver background.js), así que siguen
 // ahí aunque se cierre el popup o la web cambie de página o de dominio. La vista
