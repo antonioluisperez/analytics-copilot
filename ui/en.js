@@ -690,5 +690,14 @@ const I18N_EN = {
 
   "Producto": "Item",
 
+  "Email en los hits de GA4": "Email in GA4 hits",
+  "{id} recibe un email en {param} ({ejemplo}). Google prohíbe mandar datos personales a Analytics: hay que quitarlo de la URL, del título o del parámetro antes de que salga el hit.": "{id} receives an email in {param} ({ejemplo}). Google forbids sending personal data to Analytics: remove it from the URL, title or parameter before the hit goes out.",
+  "Instalación que Google dejará de admitir": "Installation Google will stop supporting",
+  "{ids} se carga con gtm.js, que es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID, o pon el contenedor GTM-… en gtm.js.": "{ids} is loaded with gtm.js, the snippet for a GTM container. Google is changing how this works soon (announced for January 2027) and the tag may stop measuring the same way. Use the gtag.js snippet with that ID, or put the GTM-… container in gtm.js.",
+  "La página solo carga gtm.js y configura {ids} con gtag('config'). Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.": "The page only loads gtm.js and configures {ids} with gtag('config'). Google is soon changing GTM snippets so they ignore those config commands (announced for January 2027). Also load gtag.js or configure the tag inside GTM.",
+  "Píxeles que no son de Google con la publicidad denegada": "Non-Google pixels with advertising denied",
+  "Consent Mode solo controla las etiquetas de Google. Los píxeles de Meta, TikTok, Pinterest y demás los tiene que bloquear la CMP hasta que el usuario acepte. Si envían datos con ad_storage denegado, es tracking sin consentimiento. Para comprobarlo, recarga y escanea antes de responder al banner, y otra vez después de rechazar.": "Consent Mode only controls Google tags. Meta, TikTok, Pinterest and other pixels must be blocked by the CMP until the user accepts. If they send data with ad_storage denied, that is tracking without consent. To check it, reload and scan before answering the banner, and again after rejecting.",
+  "El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.": "The {pixel} pixel has sent {n} requests on this page with ad_storage denied. If the user has not accepted or has rejected, that is tracking without consent: the CMP must block it until they accept.",
+
 //@@FIN
 };

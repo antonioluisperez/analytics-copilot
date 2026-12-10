@@ -1337,6 +1337,14 @@ function scanPageTags() {
     });
   } catch (e) {}
 
+  // Todos los hits de GA4 con datos en la URL, para buscar emails (datos personales)
+  var ga4Hits = [];
+  try {
+    performance.getEntriesByType("resource").forEach(function (e) {
+      if (ga4Hits.length < 300 && /\/g\/collect(\?|$)/.test(e.name)) ga4Hits.push(e.name);
+    });
+  } catch (e) {}
+
   // Cargadores de Google y hits de GA4 que ha pedido la página, para saber desde
   // qué dominio se sirven (Google tag gateway, server-side o directo a Google)
   var googleResources = [];
@@ -1350,6 +1358,7 @@ function scanPageTags() {
 
   return {
     ga4PageViews: ga4PageViews,
+    ga4Hits: ga4Hits,
     googleResources: googleResources,
     scripts: scriptSrcs,
     iframes: iframeSrcs,
@@ -1428,6 +1437,62 @@ function googleTagRoutesHtml(rutas) {
     h += `<div class="tags-route-item">↗ ${t("Directo a Google (googletagmanager.com, google-analytics.com): sin Google tag gateway ni server-side.")}</div>`;
   }
   return h + `</div>`;
+}
+
+// Instalaciones que Google dejará de admitir (support.google.com/tagmanager/answer/17231523):
+// un ID de Google tag (G-, AW-, DC-) cargado con gtm.js, o una página con gtm.js que
+// configura etiquetas con gtag('config') sin cargar gtag.js. Google cambia los snippets
+// de GTM para que dejen de esperar esos config (anunciado para enero de 2027).
+function googleTagNoSoportado(ctx) {
+  const urls = (ctx.scripts || []).concat((ctx.googleResources || []).map((r) => r.url));
+  const gtmConId = new Set();
+  let hayGtm = false, hayGtag = false;
+  for (const raw of urls) {
+    let u;
+    try { u = new URL(raw); } catch (e) { continue; }
+    const id = (u.searchParams.get("id") || "").toUpperCase();
+    if (/\/gtm\.js$/.test(u.pathname)) {
+      if (/^(G|AW|DC)-/.test(id)) gtmConId.add(id);
+      else if (/^GTM-/.test(id)) hayGtm = true;
+    } else if (/\/gtag\/js$/.test(u.pathname) || /^(G|GT|AW|DC)-/.test(id)) {
+      // gtag.js, también servido desde una ruta propia (Google tag gateway)
+      hayGtag = true;
+    }
+  }
+  const configSueltos = hayGtm && !hayGtag
+    ? [...new Set((ctx.dataLayerConfigs || []).map((x) => String(x).toUpperCase()).filter((x) => /^(G|AW|DC)-/.test(x)))]
+    : [];
+  return { gtmConId: [...gtmConId], configSueltos };
+}
+
+// Emails en los hits de GA4: Google prohíbe mandar datos personales a Analytics y
+// suelen colarse por la URL (dl, dr), el título (dt), el user_id o un parámetro.
+// Solo se mira lo que va en la URL del hit; los eventos agrupados en el cuerpo de
+// un POST no se ven desde aquí.
+const GA4_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+function ga4EmailsEnHits(urls) {
+  const vistos = new Map();
+  for (const raw of urls || []) {
+    let u;
+    try { u = new URL(raw); } catch (e) { continue; }
+    const tid = u.searchParams.get("tid") || "";
+    for (const [k, v] of u.searchParams) {
+      if (!/^(dl|dr|dt|uid|ep\..+|epn\..+|up\..+|upn\..+)$/.test(k)) continue;
+      let val = v;
+      try { val = decodeURIComponent(v); } catch (e) {}
+      const m = val.match(GA4_EMAIL_RE);
+      if (!m) continue;
+      const clave = tid + "|" + k;
+      if (!vistos.has(clave)) vistos.set(clave, { tid, param: k, ejemplo: ga4EmailOculto(m[0]), n: 0 });
+      vistos.get(clave).n++;
+    }
+  }
+  return [...vistos.values()];
+}
+// a***@dominio.com: se ve qué es sin enseñar el dato entero
+function ga4EmailOculto(email) {
+  const i = email.indexOf("@");
+  return email.slice(0, 1) + "***" + email.slice(i);
 }
 
 // page_view de GA4 duplicados: el mismo ID de medición manda page_view para la
@@ -1605,6 +1670,8 @@ async function runTagScan() {
     }
 
     const ga4DupWarnings = ga4DuplicatePageViews(ctx.ga4PageViews);
+    const ga4Emails = ga4EmailsEnHits(ctx.ga4Hits);
+    const noSoportado = googleTagNoSoportado(ctx);
 
     // ID badge color class
     function idColorClass(id) {
@@ -1673,6 +1740,7 @@ async function runTagScan() {
           <div class="tags-item-ids">
             ${item.ids.map((id) => `<span class="tags-id ${idColorClass(id)}">${escapeHtml(id)}</span>`).join("")}
           </div>
+          ${item.name === "Google Analytics 4" ? ga4Emails.map((m) => `<div class="tags-warn">⚠ <strong>${t("Email en los hits de GA4")}</strong>. ${escapeHtml(t("{id} recibe un email en {param} ({ejemplo}). Google prohíbe mandar datos personales a Analytics: hay que quitarlo de la URL, del título o del parámetro antes de que salga el hit.", { id: m.tid || "GA4", param: m.param, ejemplo: m.ejemplo }))}</div>`).join("") : ""}
           ${item.name === "Google Analytics 4" ? ga4DupWarnings.map((d) => {
             let ruta = d.dl;
             try { const u = new URL(d.dl); ruta = u.pathname + u.search; } catch (e) {}
@@ -1681,7 +1749,15 @@ async function runTagScan() {
         </div>`;
       }
 
-      if (catKey === "google") html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
+      if (catKey === "google") {
+        if (noSoportado.gtmConId.length) {
+          html += `<div class="tags-warn">⚠ <strong>${t("Instalación que Google dejará de admitir")}</strong>. ${escapeHtml(t("{ids} se carga con gtm.js, que es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID, o pon el contenedor GTM-… en gtm.js.", { ids: noSoportado.gtmConId.join(", ") }))}</div>`;
+        }
+        if (noSoportado.configSueltos.length) {
+          html += `<div class="tags-warn">⚠ <strong>${t("Instalación que Google dejará de admitir")}</strong>. ${escapeHtml(t("La página solo carga gtm.js y configura {ids} con gtag('config'). Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.", { ids: noSoportado.configSueltos.join(", ") }))}</div>`;
+        }
+        html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
+      }
       html += `</div>`;
     }
 
@@ -3669,6 +3745,8 @@ function scanConsentMode() {
     // Estado que aplica de verdad el tag (google_tag_data.ics.getConsentState):
     // 1 permitido, 2 denegado, 3 permitido implícito, 4 denegado implícito, 0 nada
     effective: null,
+    // Peticiones de píxeles publicitarios que no son de Google en esta página
+    otherPixels: {},
     // Contexto: distingue "la web no tiene Consent Mode" de "no pudimos leerlo"
     hasDataLayer: false,
     hasGoogleTagData: false,
@@ -3930,6 +4008,28 @@ function scanConsentMode() {
       }
     } catch (e) {}
   }
+
+  // 6b. Píxeles publicitarios que no son de Google y ya han enviado algo en esta
+  // página (Consent Mode no los controla: los tiene que bloquear la CMP)
+  try {
+    var PIXELES = [
+      { nombre: "Meta", re: /^https?:\/\/(www\.)?facebook\.com\/tr\/?(\?|$)/ },
+      { nombre: "TikTok", re: /^https?:\/\/analytics\.tiktok\.com\/api\/v2\/pixel/ },
+      { nombre: "Pinterest", re: /^https?:\/\/ct\.pinterest\.com\/(v3|user)\// },
+      { nombre: "Snapchat", re: /^https?:\/\/tr\.snapchat\.com\// },
+      { nombre: "LinkedIn", re: /^https?:\/\/px\.ads\.linkedin\.com\/(collect|wa)/ },
+      { nombre: "X (Twitter)", re: /^https?:\/\/(t\.co\/i\/adsct|analytics\.twitter\.com\/i\/adsct)/ },
+      { nombre: "Reddit", re: /^https?:\/\/alb\.reddit\.com\/rp\.gif/ },
+    ];
+    performance.getEntriesByType("resource").forEach(function (en) {
+      for (var q = 0; q < PIXELES.length; q++) {
+        if (PIXELES[q].re.test(en.name)) {
+          result.otherPixels[PIXELES[q].nombre] = (result.otherPixels[PIXELES[q].nombre] || 0) + 1;
+          break;
+        }
+      }
+    });
+  } catch (e) {}
 
   // 7. Hits de Google con estado de consentimiento: interceptados en vivo +
   // performance entries (capturan hits disparados ANTES de inyectar el interceptor)
@@ -4586,6 +4686,21 @@ const CONSENT_AUDIT_RULES = [
     },
   },
   {
+    id: "non-google-pixels-denied",
+    title: t("Píxeles que no son de Google con la publicidad denegada"),
+    description: t("Consent Mode solo controla las etiquetas de Google. Los píxeles de Meta, TikTok, Pinterest y demás los tiene que bloquear la CMP hasta que el usuario acepte. Si envían datos con ad_storage denegado, es tracking sin consentimiento. Para comprobarlo, recarga y escanea antes de responder al banner, y otra vez después de rechazar."),
+    severity: "error",
+    docs: "https://www.cnil.fr/fr/cookies-et-autres-traceurs",
+    check: function (ctx) {
+      if (!ctx.adDenegado) return;
+      var px = (ctx.data && ctx.data.otherPixels) || {};
+      var msgs = Object.keys(px).filter(function (k) { return px[k] > 0; }).map(function (k) {
+        return t("El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k, n: px[k] });
+      });
+      return msgs.length ? msgs : null;
+    },
+  },
+  {
     id: "tcf-vs-consent-mode",
     title: t("TCF y Consent Mode dicen cosas distintas"),
     description: t("Si la web usa TCF, la CMP debería dar lo mismo a los dos. El propósito 1 de TCF (guardar y leer en el dispositivo) va con ad_storage, y los propósitos 3 y 4 (perfil y anuncios personalizados) con ad_personalization. Si no cuadran, Google y el resto de proveedores reciben decisiones distintas del mismo usuario."),
@@ -4735,6 +4850,14 @@ function buildConsentAuditContext(data) {
     tcfDecidido: !!(data && data.frameworks && data.frameworks.tcf &&
       (data.frameworks.tcf.eventStatus === "useractioncomplete" || data.frameworks.tcf.eventStatus === "tcloaded")),
     gpcNavegador: !!(data && data.frameworks && data.frameworks.gpc === true),
+    // ad_storage denegado según la etiqueta de Google (tiene en cuenta region) o, si no
+    // se pudo leer, según el dataLayer
+    adDenegado: (function () {
+      var ev = data && data.effective ? data.effective.ad_storage : undefined;
+      if (ev === 2 || ev === 4) return true;
+      if (ev === 1 || ev === 3) return false;
+      return ad === "denied";
+    })(),
     gcdFlags: decodeGCDFlags(data && data.gcdRaw),
     implicitGranted: implicitGranted,
     hitsSinConsent: hits.filter(function (h) { var f = decodeGCDFlags(h.gcd); return f && !f.active; }),

@@ -39,7 +39,7 @@ Todas las capturas van sobre fondo slate `#1F2937` — combinan bien sobre fondo
 
 1. **Hero**: logo + "Analytics Copilot" + claim: *"Toda tu medición web en una extensión"* y debajo *"GA4, GTM, Consent Mode y la atribución de Google Ads y Meta en un clic. La única extensión que necesitas para auditar una web."* + 2 CTAs: "Descargar (GitHub)" y "Chrome Web Store (próximamente)" + captura `menu.jpg`
 2. **Las 10 herramientas** (grid con iconos/emojis):
-   - 🔒 **Consent** — Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificado, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC y auditoría con 27 reglas
+   - 🔒 **Consent** — Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificado, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC y auditoría con 28 reglas
    - 🍪 **Recorrido de compra**. Haz el camino de un cliente, del anuncio a la compra, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta: el clic guardado en su cookie, la sesión sin cortes entre dominios y la compra con su importe, moneda e ID
    - 🏷 **Tags** — Detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas
    - 📡 **Debug**. Graba cada dataLayer.push de la pestaña, página a página, sin perderlo al cambiar de página o de dominio. Y lanza los tuyos: genera el dataLayer.push() del funnel ecommerce completo

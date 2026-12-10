@@ -12,8 +12,8 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 
 | | Herramienta | Qué hace |
 |---|---|---|
-| 🏷 | **Tags** | Escanea la página y detecta 40+ herramientas de tracking (GTM, GA4, Meta, TikTok, Hotjar…) con sus IDs, y permite bloquearlas al vuelo |
-| 🔒 | **Consent** | Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificados, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC, auditoría con 27 reglas y copia de informe |
+| 🏷 | **Tags** | Escanea la página y detecta 40+ herramientas de tracking (GTM, GA4, Meta, TikTok, Hotjar…) con sus IDs, y permite bloquearlas al vuelo. Avisa de las instalaciones de Google tag que Google dejará de admitir y de los emails que se cuelan en los hits de GA4 |
+| 🔒 | **Consent** | Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificados, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC, auditoría con 28 reglas y copia de informe |
 | 🍪 | **Recorrido de compra** | Haz el camino de un cliente, del anuncio a la página de gracias. Comprueba que el clic se guarda (`_gcl_aw`, `_fbc`), que la sesión de GA4 no se corta entre dominios y que la compra llega a **GA4, Google Ads y Meta** con value, currency, transaction_id, conversiones mejoradas, `fbc` y `eventID` |
 | 📡 | **Debug** | Graba cada `dataLayer.push` de la pestaña con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Ideal para seguir una compra de prueba de principio a fin. Su pestaña **Lanzar un evento** genera el `dataLayer.push()` del funnel ecommerce completo y eventos recomendados, para copiarlo o lanzarlo en la página |
 | ⏩ | **Time Travel** | Simula otra fecha/hora en el navegador (`Date` override) para probar configuraciones programadas |
