@@ -334,9 +334,14 @@ const CASOS = [
             await new Promise(ok => setTimeout(ok, 50));
             const claves = compra ? [...compra.querySelectorAll('.dlv-kv dt')].map(e => e.textContent).join(',') : '';
             const filasItems = compra ? compra.querySelectorAll('.dlv-items tr').length : 0;
+            // Como en GTM: la última página y el último push, arriba
+            const primero = document.querySelector('#dlvLista .dlv-paso');
+            const arriba = primero ? primero.querySelector('.rc-num').textContent + ' ' + primero.querySelector('.dlv-ev').textContent : '';
+            const paso1 = [...document.querySelectorAll('#dlvLista .dlv-paso')].pop();
+            const ordenPaso1 = paso1 ? [...paso1.querySelectorAll('.dlv-ev')].map(e => e.textContent).filter(n => !/^gtag /.test(n)).join('+') : '';
             const ruido = [...document.querySelectorAll('#dlvLista .dlv-push.dlv-ruido .dlv-ev')].map(e => e.textContent).filter(n => /^gtag /.test(n)).length;
             const vi = dlvSt.paginas[0].pushes.find(ps => ps.datos && ps.datos.event === 'view_item');
-            return { pags, cabs, claves, filasItems, ruido, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
+            return { pags, cabs, claves, filasItems, ruido, arriba, ordenPaso1, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
                 el: vi && vi.datos.el, cb: vi && vi.datos.cb };
         })()`);
         await foto('datalayer-en-vivo');
@@ -349,6 +354,7 @@ const CASOS = [
         if (r.el !== '<body>' || r.cb !== '[función]') return 'nodo/función: ' + r.el + ' ' + r.cb;
         if (r.claves !== 'ecommerce.transaction_id,ecommerce.value,ecommerce.currency' || r.filasItems !== 3) return 'detalle: ' + r.claves + ' filas=' + r.filasItems;
         if (r.ruido < 1) return 'los comandos de gtag no salen atenuados';
+        if (r.arriba !== '3 purchase' || r.ordenPaso1 !== 'add_to_cart+view_item') return 'orden: arriba "' + r.arriba + '", paso 1 ' + r.ordenPaso1;
         return r.res === '25 EUR, 2 productos, T-1' ? null : 'resumen: ' + r.res;
     }],
     ['El panel lateral usa el mismo popup a todo el ancho y Ajustes elige qué abre el icono', async () => {

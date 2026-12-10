@@ -4012,7 +4012,8 @@ body.shot-page .scroll-sombra { display: none; }
 }
 .dlv-paso:last-child::before { display: none; }
 .dlv-paso .rc-num { position: absolute; left: 0; top: 0; background: var(--bg-card); border: 1px solid var(--border); }
-.dlv-paso:last-child .rc-num { color: var(--primary); border-color: var(--primary); }
+/* La página actual, la de arriba */
+.dlv-paso:first-child .rc-num { color: var(--primary); border-color: var(--primary); }
 .dlv-paso-cab { display: flex; align-items: baseline; gap: 6px; min-height: 22px; margin-bottom: 6px; }
 .dlv-ruta { min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dlv-host { flex: none; font-size: 11.5px; color: var(--dlv-tenue); white-space: nowrap; }

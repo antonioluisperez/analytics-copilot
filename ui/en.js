@@ -673,7 +673,7 @@ const I18N_EN = {
   "Grabación parada": "Recording stopped",
   "Ver JSON": "View JSON",
   "Ningún push coincide con el filtro.": "No push matches the filter.",
-  "Grabando. Navega por la web y los pushes irán apareciendo aquí, en orden.": "Recording. Browse the site and the pushes will show up here, in order.",
+  "Grabando. Navega por la web y los pushes irán apareciendo aquí, los más nuevos arriba.": "Recording. Browse the site and the pushes will show up here, newest first.",
 
   "sin datos": "no data",
 

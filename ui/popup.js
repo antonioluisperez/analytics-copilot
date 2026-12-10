@@ -2192,8 +2192,9 @@ async function clearConsole() {
 // =============================================
 // Los pushes los guarda el service worker (ver background.js), así que siguen
 // ahí aunque se cierre el popup o la web cambie de página o de dominio. La vista
-// pregunta cada poco y solo repinta si ha cambiado algo (st.v). Se lee en orden,
-// de arriba abajo, con un paso numerado por página, como el Recorrido de compra.
+// pregunta cada poco y solo repinta si ha cambiado algo (st.v). Como el modo de
+// vista previa de GTM, lo más reciente va arriba: la última página primero y, dentro
+// de cada una, el último push primero. Cada página es un paso numerado.
 
 const dlvInicio = document.getElementById("dlvInicio");
 const dlvEmpezarBtn = document.getElementById("dlvEmpezarBtn");
@@ -2388,13 +2389,13 @@ function dlvPintar() {
   var filtro = (dlvFiltro.value || "").trim().toLowerCase();
   var verGtm = dlvGtm.checked;
   var sc = dlvScroller();
-  var alFinal = !sc || dlvPrimera || sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 24;
   var arriba = sc ? sc.scrollTop : 0;
+  var altoAntes = sc ? sc.scrollHeight : 0;
 
   dlvLista.innerHTML = "";
   var visibles = 0;
-  paginas.forEach(function (pag, idx) {
-    var filas = pag.pushes.filter(function (ps) {
+  for (var idx = paginas.length - 1; idx >= 0; idx--) (function (pag, idx) {
+    var filas = pag.pushes.slice().reverse().filter(function (ps) {
       var nom = dlvNombre(ps.datos);
       if (!verGtm && /^gtm\./.test(nom)) return false;
       if (!filtro) return true;
@@ -2442,17 +2443,18 @@ function dlvPintar() {
     });
     paso.appendChild(num); paso.appendChild(cab); paso.appendChild(caja);
     dlvLista.appendChild(paso);
-  });
+  })(paginas[idx], idx);
 
   var grabando = !!(dlvSt && dlvSt.active);
   dlvVacio.classList.toggle("hidden", visibles > 0);
   dlvVacio.textContent = total && !visibles
     ? t("Ningún push coincide con el filtro.")
-    : t("Grabando. Navega por la web y los pushes irán apareciendo aquí, en orden.");
+    : t("Grabando. Navega por la web y los pushes irán apareciendo aquí, los más nuevos arriba.");
   if (!grabando && !total) dlvVacio.classList.add("hidden");
 
-  // Lo nuevo entra por abajo: si estabas al final, se sigue al final
-  if (sc) sc.scrollTop = alFinal ? sc.scrollHeight : arriba;
+  // Lo nuevo entra por arriba: arriba del todo se ve al llegar; si estabas más abajo
+  // leyendo un push, se compensa lo que ha crecido para que no se mueva
+  if (sc) sc.scrollTop = arriba < 8 ? 0 : arriba + (sc.scrollHeight - altoAntes);
   if (visibles) dlvPrimera = false;
 }
 
