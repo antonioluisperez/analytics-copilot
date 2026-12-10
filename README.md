@@ -15,13 +15,15 @@ Funciona como **popup** en la barra de Chrome y como **panel dentro de DevTools*
 | 🏷 | **Tags** | Escanea la página y detecta 40+ herramientas de tracking (GTM, GA4, Meta, TikTok, Hotjar…) con sus IDs, y permite bloquearlas al vuelo |
 | 🔒 | **Consent** | Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificados, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC, auditoría con 27 reglas y copia de informe |
 | 🍪 | **Recorrido de compra** | Haz el camino de un cliente, del anuncio a la página de gracias. Comprueba que el clic se guarda (`_gcl_aw`, `_fbc`), que la sesión de GA4 no se corta entre dominios y que la compra llega a **GA4, Google Ads y Meta** con value, currency, transaction_id, conversiones mejoradas, `fbc` y `eventID` |
-| 📈 | **Eventos GA4** | Generador de `dataLayer.push()` para el funnel ecommerce completo y eventos recomendados; copia el snippet o púshalo a la página |
+| 📡 | **Debug** | Graba cada `dataLayer.push` de la pestaña con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Ideal para seguir una compra de prueba de principio a fin. Su pestaña **Lanzar un evento** genera el `dataLayer.push()` del funnel ecommerce completo y eventos recomendados, para copiarlo o lanzarlo en la página |
 | ⏩ | **Time Travel** | Simula otra fecha/hora en el navegador (`Date` override) para probar configuraciones programadas |
 | 🔄 | **Cache** | Limpia cookies, storage, cache y service workers del sitio actual y recarga |
 | 🧪 | **Lab** | Inyecta un GTM de prueba, hace push al dataLayer (JSON) y bloquea requests por patrón |
 | 📸 | **Captura** | Iconos en la cabecera: pantallazo de la **página completa** (hace scroll y cose los tramos), ocultando cabeceras fijas para que no se repitan. Guarda la última captura y la abre en un **editor** donde añadir flechas, cajas y texto —movibles después de crearlos— y **difuminar datos sensibles** antes de compartirla |
 | 📄 | **HTML** | Copia o descarga el HTML renderizado (DOM en vivo) de la página |
 | 📟 | **Consola** | Captura `console.*` y errores JS de la página (sobrevive a recargas) para copiarlos o descargarlos |
+
+Se abre como ventana desde el icono o anclada a la derecha (panel lateral de Chrome), donde se queda abierta mientras usas la web. También está como pestaña en DevTools.
 
 ## Instalación
 

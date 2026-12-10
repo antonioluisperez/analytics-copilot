@@ -15,6 +15,7 @@
 | `scripting` | Injects read-only inspection snippets into the page the user chose to audit (read dataLayer/consent state, list cookies, capture console logs) and the small floating status widget. All injections are user-initiated. |
 | `browsingData` | Powers the user-initiated "clear site data" tool (cookies/cache/storage of the current site) used to test tracking from a clean state. |
 | `webNavigation` | Detects page loads during an active purchase journey so cross-domain hops and session breaks can be attributed to the right navigation. |
+| `sidePanel` | Lets the user dock the extension to the right of the browser (Chrome's side panel) so it stays open while they use the page they are auditing. Opened only when the user clicks the dock button or chooses it in Settings. |
 | `declarativeNetRequest` | Implements the user-configured request blocking (e.g. block GTM/GA4) used to test how the site behaves without a given tag. Rules are created only by the user. |
 | `cookies` (opcional) | Requested only when the user starts a purchase journey; needed to read cookie metadata (HttpOnly, domain, expiry) and observe changes to diagnose GA4 session loss and lost ad clicks (_gcl_aw, _fbc). |
 | `webRequest` (opcional) | Requested only when the user starts a purchase journey. Reads the URL and body of the requests the page sends to GA4, Google Ads and Meta, only on the tab being recorded, to check that each platform receives the click and the purchase. Read-only: nothing is blocked, modified, stored outside the browser or transmitted. |
@@ -37,8 +38,8 @@ El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el q
 
 🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
 🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 27 reglas.
+📡 Debug: graba cada dataLayer.push con todos sus datos, agrupado por página, aunque cambies de página o de dominio. Sigue una compra de prueba entera sin abrir la consola. Y lanza tus propios eventos: genera el dataLayer.push() del funnel ecommerce completo.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
-📈 Eventos GA4: genera dataLayer.push() del funnel ecommerce completo.
 📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
 ⏩ Time Travel, 🔄 limpieza de caché por sitio, 📄 captura de HTML, 📟 captura de consola y 🧪 Lab de inyección y bloqueo.
 
@@ -52,8 +53,8 @@ En español e inglés. Sin cuentas ni telemetría: todo ocurre en tu navegador.
 
 🍪 Purchase journey: walk the customer's path, from the ad to the thank you page, and see whether GA4, Google Ads and Meta get what they need to attribute the sale. The click stored in _gcl_aw and _fbc, the session holding up across domains and the purchase with value, currency, transaction_id, enhanced conversions, fbc and eventID.
 🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator, TCF, GPP and GPC, and an audit with 27 rules.
+📡 Debug: records every dataLayer.push with all its data, grouped by page, even when you change page or domain. Follow a whole test purchase without opening the console. And send your own events: it builds dataLayer.push() for the whole ecommerce funnel.
 🏷 Tag Scanner: detects 40+ tracking tools with their IDs and lets you block them for testing.
-📈 GA4 events: builds dataLayer.push() for the whole ecommerce funnel.
 📸 Full page screenshot with an editor: arrows, boxes, text and blur for sensitive data before you share it.
 ⏩ Time Travel, 🔄 per-site cache clearing, 📄 HTML capture, 📟 console capture and 🧪 a Lab to inject and block.
 
@@ -194,6 +195,22 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 **Texto para "Qué hay de nuevo" (EN)**:
 > New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Consent redesigned so you see the state at a glance. Now in English, with a new logo and a choice of icon colours.
+
+---
+
+## Actualización v1.10.0 (diciembre 2026)
+
+Herramienta nueva, Debug (el dataLayer en vivo, que absorbe a Eventos GA4 como pestaña), y panel lateral. Un permiso nuevo, `sidePanel`, que no muestra aviso al usuario.
+
+- Mientras el usuario graba, registra dos content scripts dinámicos en las webs http/https: uno en el mundo de la página que lee cada `dataLayer.push` y otro aislado que lo pasa al service worker. Solo se guardan los pushes de la pestaña que el usuario está grabando, en `chrome.storage.session`. Se borran al cerrar la pestaña o el navegador y no salen del navegador.
+- Al dejar de grabar, los dos scripts se quitan.
+- `sidePanel`: la misma interfaz del popup se puede anclar a la derecha (panel lateral de Chrome) y se queda abierta mientras se usa la web. Se abre con el botón de la cabecera o, si el usuario lo elige en Ajustes, al pulsar el icono.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Nueva herramienta, Debug. Graba cada dataLayer.push con todos sus datos, agrupado por página, y no lo pierde al cambiar de página o de dominio. Perfecta para seguir una compra de prueba de principio a fin. Y ahora puedes anclar la extensión a la derecha para que se quede abierta mientras usas la web.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> New tool, Debug. Records every dataLayer.push with all its data, grouped by page, and keeps it when you change page or domain. Perfect for following a test purchase from start to finish. And you can now dock the extension to the right so it stays open while you use the site.
 
 ---
 

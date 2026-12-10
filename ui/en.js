@@ -651,5 +651,44 @@ const I18N_EN = {
   "Ninguna sección aplica a esta visita": "No section applies to this visit",
   "El navegador pide no vender ni compartir datos": "The browser asks not to sell or share data",
 
+  "Copiar todos los pushes en JSON": "Copy all pushes as JSON",
+  "Vaciar la lista": "Clear the list",
+  "Filtrar por evento o texto": "Filter by event or text",
+  "Ver gtm.*": "Show gtm.*",
+  "push sin event": "push without event",
+  "1 producto": "1 item",
+  "{n} productos": "{n} items",
+  "No hay pushes grabados": "No pushes recorded",
+  "Pushes copiados en JSON": "Pushes copied as JSON",
+
+  "Graba cada dataLayer.push de esta pestaña con todos sus datos, página a página. Sigue grabando aunque cambies de página o de dominio y aunque cierres esta ventana.": "Records every dataLayer.push in this tab with all its data, page by page. It keeps recording when you change page or domain and when you close this window.",
+  "Detener": "Stop",
+  "Grabar de nuevo": "Record again",
+  "Enseñar también los eventos internos de GTM (gtm.js, gtm.dom, gtm.load…)": "Also show GTM's internal events (gtm.js, gtm.dom, gtm.load…)",
+  "esta pestaña": "this tab",
+  "1 push": "1 push",
+  "{n} pushes": "{n} pushes",
+  "Grabación parada": "Recording stopped",
+  "Ver JSON": "View JSON",
+  "Ningún push coincide con el filtro.": "No push matches the filter.",
+  "Grabando. Navega por la web y los pushes irán apareciendo aquí, los más nuevos arriba.": "Recording. Browse the site and the pushes will show up here, newest first.",
+
+  "sin datos": "no data",
+
+  "Anclar a la derecha: se queda abierta mientras usas la web": "Dock to the right: stays open while you use the site",
+  "Anclar a la derecha": "Dock to the right",
+  "Al pulsar el icono, abrir": "When clicking the icon, open",
+  "Ventana": "Window",
+  "A la derecha": "On the right",
+  "Tu versión de Chrome no tiene panel lateral": "Your version of Chrome has no side panel",
+  "No se pudo abrir el panel lateral: {msg}": "Could not open the side panel: {msg}",
+
+  "Ver y lanzar pushes": "See and send pushes",
+  "Pushes en vivo": "Live pushes",
+  "Lanzar un evento": "Send an event",
+  "Ver la última captura": "View the last screenshot",
+
+  "Producto": "Item",
+
 //@@FIN
 };

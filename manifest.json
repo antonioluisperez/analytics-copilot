@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_appName__",
   "short_name": "__MSG_appShortName__",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
   "permissions": [
@@ -11,7 +11,8 @@
     "scripting",
     "browsingData",
     "webNavigation",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "sidePanel"
   ],
   "optional_permissions": [
     "cookies",
@@ -38,6 +39,9 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "side_panel": {
+    "default_path": "ui/popup.html"
   },
   "devtools_page": "ui/devtools.html",
   "web_accessible_resources": [

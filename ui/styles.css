@@ -222,14 +222,16 @@ h1 {
 }
 
 /* Per-tool color identity (overrides --primary on .home-card) */
-.home-card[data-tab="cache"]       { color: hsl(221, 83%, 53%); }  /* blue */
-.home-card[data-tab="timetravel"]  { color: hsl(265, 75%, 58%); }  /* violet */
-.home-card[data-tab="consent"]     { color: hsl(28, 90%, 55%); }   /* orange */
-.home-card[data-tab="lab"]         { color: hsl(160, 70%, 42%); }  /* teal */
-.home-card[data-tab="tags"]        { color: hsl(195, 80%, 42%); }  /* cyan */
-.home-card[data-tab="crossdomain"] { color: hsl(35, 85%, 50%); }   /* amber */
-.home-card[data-tab="html"]        { color: hsl(280, 60%, 55%); }  /* purple */
-.home-card[data-tab="console"]     { color: hsl(220, 10%, 35%); }  /* slate */
+/* Un color por herramienta, sin dos parecidos */
+.home-card[data-tab="crossdomain"] { color: hsl(38, 85%, 42%); }   /* ámbar */
+.home-card[data-tab="consent"]     { color: hsl(8, 72%, 52%); }    /* coral */
+.home-card[data-tab="datalayer"]   { color: hsl(145, 55%, 36%); }  /* verde */
+.home-card[data-tab="tags"]        { color: hsl(192, 80%, 36%); }  /* cian */
+.home-card[data-tab="lab"]         { color: hsl(78, 50%, 34%); }   /* oliva */
+.home-card[data-tab="console"]     { color: hsl(220, 12%, 38%); }  /* pizarra */
+.home-card[data-tab="html"]        { color: hsl(285, 50%, 50%); }  /* morado */
+.home-card[data-tab="timetravel"]  { color: hsl(250, 65%, 58%); }  /* índigo */
+.home-card[data-tab="cache"]       { color: hsl(215, 80%, 48%); }  /* azul */
 
 .home-label {
   font-size: 12px;
@@ -1595,6 +1597,21 @@ body.panel-mode .tab-content {
 }
 
 /* =============================================
+   Panel lateral de Chrome (popup.html?lateral)
+   ============================================= */
+body.lateral-mode {
+  width: auto;
+  max-height: none;
+  min-height: 100vh;
+}
+body.lateral-mode .container { max-width: 720px; }
+/* El panel puede ser más estrecho que el popup: las tarjetas de Inicio se recolocan */
+body.lateral-mode .home-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+/* Ya anclada, o dentro de DevTools: el botón de anclar sobra */
+body.lateral-mode #lateralBtn,
+body.panel-mode #lateralBtn { display: none; }
+
+/* =============================================
    Cookie Audit
    ============================================= */
 
@@ -2399,7 +2416,7 @@ body.panel-mode .tab-content {
    Eventos GA4 (generador dataLayer)
    ============================================= */
 
-.home-card[data-tab="events"]      { color: hsl(335, 70%, 52%); }  /* rosa */
+
 
 .ev-controls {
   display: flex;
@@ -2462,22 +2479,31 @@ body.panel-mode .tab-content {
   box-shadow: 0 0 0 2px var(--primary-light);
 }
 
+/* El producto (items[0]) va en un bloque propio, liso, con su nombre normal */
 .ev-item-block {
-  margin: 4px 16px 0;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
+  margin: 6px 16px 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
   padding-bottom: 6px;
 }
 
 .ev-item-block .ev-fields { padding: 4px 12px 6px; }
 
 .ev-item-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 12px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.ev-item-title code {
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-muted);
-  padding: 8px 12px 0;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
 .ev-snippet {
@@ -3373,24 +3399,35 @@ body.panel-mode .tab-content {
   height: 28px;
   flex: 0 0 auto;
   padding: 0;
-  border: 1px solid var(--primary);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--primary-light);
-  color: var(--primary);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .shot-icon-btn svg { width: 14px; height: 14px; }
 
-.shot-icon-btn:hover { background: var(--bg-card); }
+.shot-icon-btn:hover,
+.shot-icon-btn[aria-expanded="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+.shot-icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* Captura y "ver la última" van juntas, como un solo control */
+.hdr-captura { display: inline-flex; }
+.hdr-captura .shot-icon-main { width: auto; gap: 5px; padding: 0 9px 0 8px; }
+.hdr-txt { font-size: 12px; font-weight: 600; }
+.hdr-captura .shot-icon-btn:not(.hidden) + .shot-icon-btn:not(.hidden) { margin-left: -1px; border-radius: 0 8px 8px 0; }
+.hdr-captura .shot-icon-main:has(+ .shot-icon-btn:not(.hidden)) { border-radius: 8px 0 0 8px; }
+.hdr-captura .shot-icon-btn:hover { position: relative; z-index: 1; }
 
 /* El disparador: mismo tamaño, borde neutro hasta que se usa */
 .shot-icon-main {
   position: relative;
-  border-color: var(--border);
-  background: var(--bg-card);
-  color: var(--text-muted);
 }
 
 .shot-icon-main:hover {
@@ -3961,3 +3998,90 @@ body.shot-page .scroll-sombra { display: none; }
 @media (prefers-reduced-motion: reduce) { .con-ev.is-new { animation: none; } }
 
 .con-live-wait { margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); text-align: center; }
+
+/* =============================================
+   dataLayer en vivo: un paso por página, en orden
+   ============================================= */
+#tabDataLayer {
+  --dlv-rail: 30px;
+  /* Gris secundario que llega a 4.5:1 sobre blanco y sobre --bg-base */
+  --dlv-tenue: hsl(220, 10%, 42%);
+}
+.dlv-inicio .rc-intro { margin: 0 0 12px; }
+
+.dlv-herr { display: flex; align-items: center; gap: 4px; margin: -2px 0 14px; }
+.dlv-filtro {
+  flex: 1; min-width: 0; margin-right: 6px;
+  padding: 7px 10px;
+  font: inherit; font-size: 12.5px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dlv-filtro::placeholder { color: var(--dlv-tenue); }
+.dlv-filtro:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+.dlv-gtm { display: flex; align-items: center; gap: 5px; margin-right: 4px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
+.dlv-gtm input { margin: 0; accent-color: var(--primary); }
+
+.dlv-vacio { margin: 4px 0 0; padding: 18px 8px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--dlv-tenue); }
+
+/* Cada página es un paso: número, ruta y dominio, y una línea que los une */
+.dlv-paso { position: relative; padding-left: var(--dlv-rail); padding-bottom: 14px; }
+.dlv-paso::before {
+  content: ""; position: absolute; left: 10px; top: 26px; bottom: 2px;
+  width: 2px; border-radius: 1px; background: var(--border);
+}
+.dlv-paso:last-child::before { display: none; }
+.dlv-paso .rc-num { position: absolute; left: 0; top: 0; background: var(--bg-card); border: 1px solid var(--border); }
+/* La página actual, la de arriba */
+.dlv-paso:first-child .rc-num { color: var(--primary); border-color: var(--primary); }
+.dlv-paso-cab { display: flex; align-items: baseline; gap: 6px; min-height: 22px; margin-bottom: 6px; }
+.dlv-ruta { min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlv-host { flex: none; font-size: 11.5px; color: var(--dlv-tenue); white-space: nowrap; }
+
+.dlv-eventos { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.dlv-push + .dlv-push { border-top: 1px solid var(--border); }
+.dlv-push > summary {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline; gap: 8px;
+  padding: 8px 10px; font-size: 12.5px;
+  cursor: pointer; list-style: none;
+}
+.dlv-push > summary::-webkit-details-marker { display: none; }
+.dlv-push > summary:hover { background: var(--bg-base); }
+.dlv-push > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.dlv-ev { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.dlv-res { min-width: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlv-hora { color: var(--dlv-tenue); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.dlv-compra .dlv-ev { color: var(--success); }
+.dlv-ruido .dlv-ev { font-weight: 400; color: var(--dlv-tenue); }
+.dlv-push[open] > summary { background: var(--bg-base); }
+
+/* Detalle: claves con la ruta que se pondría en una variable de GTM, y productos en tabla */
+.dlv-det { padding: 4px 10px 10px; background: var(--bg-base); border-top: 1px solid var(--border); }
+.dlv-kv { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; font-size: 12px; }
+.dlv-kv dt { color: var(--dlv-tenue); overflow-wrap: anywhere; }
+.dlv-kv dd { margin: 0; color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.dlv-items-tit { margin: 10px 0 2px; font-size: 12px; color: var(--dlv-tenue); }
+.dlv-items { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }
+.dlv-items th { text-align: left; font-weight: 500; color: var(--dlv-tenue); padding: 4px 6px 4px 0; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlv-items td { padding: 5px 6px 5px 0; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dlv-items tr + tr td { border-top: 1px solid var(--bg-muted); }
+.dlv-json-d { margin-top: 10px; }
+.dlv-json-d > summary { display: inline-block; font-size: 12px; font-weight: 600; color: var(--primary); cursor: pointer; list-style: none; }
+.dlv-json-d > summary::-webkit-details-marker { display: none; }
+.dlv-json-d > summary:hover { text-decoration: underline; text-underline-offset: 2px; }
+.dlv-json {
+  margin: 6px 0 0; padding: 8px 10px;
+  max-height: 300px; overflow: auto;
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+  font-size: 11px; line-height: 1.45; color: var(--text-primary);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+}
+
+/* Debug: pestañas "Pushes en vivo" y "Lanzar un evento" */
+.dbg-tabs { margin: 0 0 14px; }
+/* El generador traía 16 px de margen propio a los lados; dentro de Debug se alinea con las pestañas */
+#dbgLanzar { margin: -12px -16px 0; }

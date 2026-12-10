@@ -307,6 +307,112 @@ const CASOS = [
         // ad_personalization granted contra 3 y 4 denegados; propósito 1 sí pero sin Google
         return r.ids === 'gpc-ignored,tcf-google-vendor-missing,tcf-vs-consent-mode' ? null : 'reglas: ' + r.ids;
     }],
+    ['Debug guarda los pushes página a página aunque se cambie de página o de dominio', async () => {
+        await navegar(WEB);
+        await ev("navigateTo('datalayer'); 1"); await espera(800);
+        await ev("dlvAlternar().then(() => 1)"); await espera(1200);
+        // Pushes en la primera página, también si la web cambia push (como GTM) o reasigna el array
+        await ev(`(() => {
+            dataLayer.push({ event: 'view_item', ecommerce: { value: 10, currency: 'EUR', items: [{ item_id: 'A1' }] }, el: document.body, cb: function () {} });
+            const orig = dataLayer.push; dataLayer.push = function () { return orig.apply(dataLayer, arguments); };
+            dataLayer.push({ event: 'add_to_cart' });
+            return 1; })()`, web);
+        await espera(1200);
+        await navegar(WEB + 'tienda.html');
+        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'begin_checkout' }); window.dataLayer = [{ event: 'reasignado' }]; 1", web);
+        await espera(1200);
+        await navegar(OTRA_WEB + 'tienda.html');
+        await ev("window.dataLayer = window.dataLayer || []; dataLayer.push({ event: 'purchase', ecommerce: { transaction_id: 'T-1', value: 25, currency: 'EUR', items: [{ item_id: 'A1', price: 10 }, { item_id: 'B2', price: 15 }] } }); 1", web);
+        await espera(2000);
+        const r = await ev(`(async () => {
+            await dlvLeer();
+            const pags = dlvSt.paginas.map(p => p.pushes.map(ps => dlvNombre(ps.datos)).filter(n => !/^gtm\.|^gtag /.test(n)).join('+'));
+            const vista = dlvPintar(), cabs = document.querySelectorAll('#dlvLista .dlv-paso').length;
+            const compra = [...document.querySelectorAll('#dlvLista .dlv-push')].find(d => d.querySelector('.dlv-ev').textContent === 'purchase');
+            // Al abrir la compra: claves con su ruta de GTM y los productos en tabla
+            if (compra) compra.open = true;
+            await new Promise(ok => setTimeout(ok, 50));
+            const claves = compra ? [...compra.querySelectorAll('.dlv-kv dt')].map(e => e.textContent).join(',') : '';
+            const filasItems = compra ? compra.querySelectorAll('.dlv-items tr').length : 0;
+            // Como en GTM: la última página y el último push, arriba
+            const primero = document.querySelector('#dlvLista .dlv-paso');
+            const arriba = primero ? primero.querySelector('.rc-num').textContent + ' ' + primero.querySelector('.dlv-ev').textContent : '';
+            const paso1 = [...document.querySelectorAll('#dlvLista .dlv-paso')].pop();
+            const ordenPaso1 = paso1 ? [...paso1.querySelectorAll('.dlv-ev')].map(e => e.textContent).filter(n => !/^gtag /.test(n)).join('+') : '';
+            const ruido = [...document.querySelectorAll('#dlvLista .dlv-push.dlv-ruido .dlv-ev')].map(e => e.textContent).filter(n => /^gtag /.test(n)).length;
+            const vi = dlvSt.paginas[0].pushes.find(ps => ps.datos && ps.datos.event === 'view_item');
+            return { pags, cabs, claves, filasItems, ruido, arriba, ordenPaso1, grabando: dlvSt.active, res: compra ? compra.querySelector('.dlv-res').textContent : null,
+                el: vi && vi.datos.el, cb: vi && vi.datos.cb };
+        })()`);
+        await foto('datalayer-en-vivo');
+        await ev("dlvAlternar().then(() => 1)");
+        await navegar(WEB);
+        const parado = await ev("(async () => { await dlvLeer(); return dlvSt.active; })()");
+        if (!r.grabando || parado) return 'grabando=' + r.grabando + ' tras parar=' + parado;
+        if (r.pags.join(' | ') !== 'view_item+add_to_cart | begin_checkout+reasignado | purchase') return 'páginas: ' + r.pags.join(' | ');
+        if (r.cabs !== 3) return r.cabs + ' bloques de página';
+        if (r.el !== '<body>' || r.cb !== '[función]') return 'nodo/función: ' + r.el + ' ' + r.cb;
+        if (r.claves !== 'ecommerce.transaction_id,ecommerce.value,ecommerce.currency' || r.filasItems !== 3) return 'detalle: ' + r.claves + ' filas=' + r.filasItems;
+        if (r.ruido < 1) return 'los comandos de gtag no salen atenuados';
+        if (r.arriba !== '3 purchase' || r.ordenPaso1 !== 'add_to_cart+view_item') return 'orden: arriba "' + r.arriba + '", paso 1 ' + r.ordenPaso1;
+        return r.res === '25 EUR, 2 productos, T-1' ? null : 'resumen: ' + r.res;
+    }],
+    ['El panel lateral usa el mismo popup a todo el ancho y Ajustes elige qué abre el icono', async () => {
+        // Lo que deja preparado background.js al arrancar
+        const ini = await ev(`(async () => ({ path: (await chrome.sidePanel.getOptions({})).path, popup: await chrome.action.getPopup({}) }))()`);
+        if (!/popup\.html\?lateral/.test(ini.path || '')) return 'ruta del panel lateral: ' + ini.path;
+        if (!/ui\/popup\.html$/.test(ini.popup)) return 'el icono no abre el popup: ' + ini.popup;
+        // "A la derecha" en Ajustes: el icono pasa a abrir el panel
+        await ev(`(() => { document.querySelector('[data-abrir="lateral"]').click(); return 1; })()`); await espera(800);
+        const lat = await ev(`(async () => ({ popup: await chrome.action.getPopup({}), marcado: document.querySelector('[data-abrir="lateral"]').getAttribute('aria-checked') }))()`);
+        await ev(`(() => { document.querySelector('[data-abrir="popup"]').click(); return 1; })()`); await espera(800);
+        const vuelta = await ev('chrome.action.getPopup({})');
+        if (lat.popup !== '' || lat.marcado !== 'true') return 'con "a la derecha": popup=' + lat.popup + ' marcado=' + lat.marcado;
+        if (!/ui\/popup\.html$/.test(vuelta)) return 'al volver a "ventana": ' + vuelta;
+        // El popup abierto como panel lateral, en un ancho de panel
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 340, height: 700, deviceScaleFactor: 1, mobile: false }, pop);
+        await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html?lateral=1` }, pop);
+        await espera(1500);
+        await ev("navigateHome(); 1");
+        const r = await ev(`(() => ({
+            clase: document.body.classList.contains('lateral-mode'),
+            ancho: document.body.getBoundingClientRect().width,
+            desborda: document.scrollingElement.scrollWidth > innerWidth + 1,
+            boton: getComputedStyle(document.getElementById('lateralBtn')).display,
+            columnas: getComputedStyle(document.getElementById('homeGrid')).gridTemplateColumns.split(' ').length }))()`);
+        await foto('panel-lateral');
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 420, height: 640, deviceScaleFactor: 1, mobile: false }, pop);
+        await cdp('Page.navigate', { url: `chrome-extension://${extId}/ui/popup.html` }, pop);
+        await espera(1500);
+        if (!r.clase || r.ancho < 330) return 'no ocupa el panel: clase=' + r.clase + ' ancho=' + r.ancho;
+        if (r.desborda) return 'desborda en horizontal a 340 px';
+        if (r.boton !== 'none') return 'el botón de anclar sigue a la vista en el panel';
+        return r.columnas >= 2 ? null : 'Inicio en ' + r.columnas + ' columna';
+    }],
+    ['Inicio cuadra en 3 por 3 y Eventos GA4 vive como pestaña de Debug', async () => {
+        const r = await ev(`(async () => {
+            navigateHome();
+            const cards = [...document.querySelectorAll('#homeGrid .home-card')];
+            const colores = cards.map(c => getComputedStyle(c).color);
+            navigateTo('events');
+            await new Promise(ok => setTimeout(ok, 400));
+            const lanzar = !document.getElementById('dbgLanzar').classList.contains('hidden') && document.getElementById('evSelect').options.length > 0;
+            const titulo = document.querySelector('#tabDataLayer .tool-back-title').textContent;
+            document.querySelector('[data-dbgtab="vivo"]').click();
+            const vivo = !document.getElementById('dbgVivo').classList.contains('hidden') && document.getElementById('dbgLanzar').classList.contains('hidden');
+            navigateHome();
+            const botones = [...document.querySelectorAll('.header-actions .shot-icon-btn:not(.hidden)')].map(b => getComputedStyle(b).borderColor);
+            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
+        })()`);
+        await foto('inicio');
+        await ev("navigateTo('events'); shotShowResult(true); 1"); await espera(500);
+        await foto('debug-lanzar');
+        await ev("shotShowResult(false); navigateHome(); 1");
+        if (r.n !== 9 || r.distintos !== 9) return r.n + ' tarjetas con ' + r.distintos + ' colores distintos';
+        if (!r.lanzar || r.titulo !== 'Debug') return 'Eventos GA4 no abre "Lanzar un evento" en Debug: ' + JSON.stringify(r);
+        if (!r.vivo) return 'la pestaña "Pushes en vivo" no vuelve';
+        return r.azules ? r.azules + ' botones de la cabecera en azul sin usarlos' : null;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
@@ -508,7 +614,7 @@ const CASOS = [
         try {
             await ev(`(async () => { const id = (await chrome.tabs.query({}))[0].id;
                 return new Promise(r => chrome.runtime.sendMessage({ type: 'audit-reset', tabId: id }, r)); })()`);
-            for (const k of ['timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events']) {
+            for (const k of ['timetravel', 'cache', 'consent', 'lab', 'html', 'console', 'events', 'datalayer']) {
                 await ev(`navigateTo('${k}'); 1`); await espera(700);
             }
             await navegar(WEB); await ev("navigateTo('tags'); runTagScan()"); await espera(1000);

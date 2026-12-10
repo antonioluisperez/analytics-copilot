@@ -13,6 +13,7 @@ icons/                 Iconos de la extensión (logo.svg fuente + PNG 16/32/48/1
 ui/
   popup.html           UI del popup (Inicio + 10 herramientas, sprite SVG incrustado)
   panel.html           Panel DevTools (misma UI en modo panel)
+                       El panel lateral de Chrome es popup.html?lateral (body.lateral-mode)
   popup.js             Lógica de todas las herramientas (popup y panel)
   i18n.js              Idiomas: t(), tDom() y setLang(). El texto en español es la clave
   en.js                Traducciones al inglés (I18N_EN)
@@ -174,7 +175,8 @@ aparecen solo cuando ya hay una captura guardada).
 - Copiar al portapapeles o descargar como `.html`
 - Vista previa del código en un textarea
 
-### 10. Eventos GA4 (generador dataLayer)
+### 10. Eventos GA4 (generador dataLayer), ahora la pestaña "Lanzar un evento" de Debug
+- Vive en `#dbgLanzar` dentro de `#tabDataLayer`; `navigateTo('events')` sigue funcionando y abre esa pestaña
 - Generador de snippets `dataLayer.push()` para el funnel ecommerce GA4 completo
   (view_item_list → … → purchase/refund) y eventos recomendados (login, sign_up, search…)
 - Esquemas declarativos en `DL_EVENT_SCHEMAS` (popup.js) — añadir un evento = añadir un objeto
@@ -188,7 +190,31 @@ aparecen solo cuando ya hay una captura guardada).
 - Los logs se guardan en `sessionStorage` de la página (sobreviven a recargas del mismo origen)
 - Copiar al portapapeles o descargar como `.txt`
 
+### 12. Debug (dataLayer en vivo)
+- Graba cada `dataLayer.push` de una pestaña con todos sus datos, agrupado por página (un bloque por
+  documento y otro por cada cambio de URL en una SPA), aunque se navegue a otra página o dominio
+- `content/datalayer-hook.js` (world MAIN) lee los pushes y `content/datalayer-relay.js` (aislado) los
+  manda al service worker por `chrome.runtime.sendMessage` (`dl-push`). Los dos se registran para
+  todas las webs solo mientras alguna pestaña graba (`dlAjustarScripts`); el worker ignora el resto
+- No basta con envolver `push`: GTM lo sustituye y hay webs que reasignan `window.dataLayer`. El hook
+  convierte `window.dataLayer` en una propiedad con setter, lleva la cuenta de los elementos leídos
+  y revisa el array tras cada push y cada 500 ms
+- Los datos se limpian antes de enviarlos: funciones como `[función]`, nodos del DOM como
+  `<tag#id.clase>`, sin referencias circulares y con un tope de 20 KB por push
+- Estado en `dlState` (memoria) y `chrome.storage.session` (`dlTabs`), con tope de 1.500 pushes por
+  pestaña. La vista pregunta cada 800 ms (`dl-get`) y solo repinta si cambió la versión (`v`)
+
 ---
+
+## Panel lateral
+- `popup.html?lateral`: el mismo popup en el panel lateral de Chrome (`sidePanel`). `IS_LATERAL` le pone
+  `body.lateral-mode`, que quita el ancho fijo de 420 px y el alto máximo
+- background.js fija la ruta con `sidePanel.setOptions` (el manifiesto no admite `?` en `default_path`)
+- Se abre con `#lateralBtn` (`chrome.sidePanel.open` dentro del clic, que lo exige Chrome) o, si en Ajustes
+  se elige "A la derecha" (`abrirEn`), al pulsar el icono: `setPanelBehavior` y `action.setPopup("")`,
+  que background.js vuelve a aplicar al arrancar
+- Sigue a la pestaña activa (`seguirPestanaActiva`): al cambiar de pestaña recarga la herramienta abierta
+  y al cargar otra página repite los escaneos de Tags, Consent y Cache
 
 ## Widget Flotante
 - Se inyecta dinámicamente en las páginas cuando hay features activas

@@ -1,3 +1,8 @@
+// Panel lateral de Chrome: es este mismo popup, abierto con ?lateral (lo fija background.js).
+// Se queda abierto a la derecha mientras se usa la web.
+const IS_LATERAL = /[?&]lateral\b/.test(location.search);
+if (IS_LATERAL) document.body.classList.add("lateral-mode");
+
 // Idioma: se traduce el HTML estático antes de que el resto del código lo toque.
 // El idioma se copia a chrome.storage para el widget flotante y el visor de capturas.
 tDom(document.body);
@@ -53,7 +58,34 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     }
     chrome.storage.local.get("iconColor").then((r) => marcar(iconoColor(r.iconColor).id)).catch(() => marcar(ICONO_OFICIAL));
   }
+
+  // Qué abre el icono de la barra: esta ventana o el panel lateral (lo aplica background.js)
+  const abrir = Array.from(pop.querySelectorAll("[data-abrir]"));
+  const marcarAbrir = (v) => abrir.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.abrir === v)));
+  chrome.storage.local.get("abrirEn").then((r) => marcarAbrir(r.abrirEn === "lateral" ? "lateral" : "popup")).catch(() => marcarAbrir("popup"));
+  abrir.forEach((b) => b.addEventListener("click", () => {
+    marcarAbrir(b.dataset.abrir);
+    chrome.storage.local.set({ abrirEn: b.dataset.abrir }).catch(() => {});
+    // Desde la ventana, elegir "a la derecha" la abre ya ahí
+    if (b.dataset.abrir === "lateral" && !IS_LATERAL && !document.body.classList.contains("panel-mode")) abrirLateral();
+  }));
 })();
+
+// Abre el panel lateral en esta ventana y cierra el popup. Tiene que ir dentro del
+// clic: Chrome solo deja abrirlo como respuesta a un gesto del usuario.
+let ventanaActual = null;
+try { chrome.windows.getCurrent().then((w) => { ventanaActual = w.id; }).catch(() => {}); } catch (e) {}
+function abrirLateral() {
+  if (!chrome.sidePanel || !chrome.sidePanel.open) {
+    showStatus(t("Tu versión de Chrome no tiene panel lateral"), "error");
+    return;
+  }
+  chrome.sidePanel.open({ windowId: ventanaActual != null ? ventanaActual : chrome.windows.WINDOW_ID_CURRENT })
+    .then(() => window.close())
+    .catch((e) => showStatus(t("No se pudo abrir el panel lateral: {msg}", { msg: e && e.message }), "error"));
+}
+const lateralBtn = document.getElementById("lateralBtn");
+if (lateralBtn) lateralBtn.addEventListener("click", abrirLateral);
 
 const status = document.getElementById("status");
 
@@ -129,10 +161,12 @@ function ICON_SVG(name) {
 const IS_PANEL = document.body.classList.contains("panel-mode");
 
 // ---- Home grid navigation ----
-const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", events: "tabEvents" };
+const TAB_MAP = { tags: "tabTags", timetravel: "tabTimeTravel", cache: "tabCache", consent: "tabConsent", crossdomain: "tabCrossDomain", lab: "tabLab", html: "tabHtml", console: "tabConsole", datalayer: "tabDataLayer" };
 const homeGrid = document.getElementById("homeGrid");
 
 function navigateTo(tabKey, opts) {
+  // Eventos GA4 ahora es la pestaña "Lanzar un evento" de Debug
+  if (tabKey === "events") { dbgSub = "lanzar"; tabKey = "datalayer"; }
   const target = TAB_MAP[tabKey];
   if (!target) return;
   const el = document.getElementById(target);
@@ -154,7 +188,7 @@ function navigateTo(tabKey, opts) {
       if (tabKey === "lab") labLoadConfig();
       if (tabKey === "tags") runTagScan();
       if (tabKey === "console") consoleOnOpen();
-      if (tabKey === "events") evEnsureInit();
+      if (tabKey === "datalayer") dbgMostrar(dbgSub);
     } catch (e) {
       console.error("[Copilot] Error al abrir la herramienta:", tabKey, e);
     }
@@ -208,6 +242,27 @@ document.querySelectorAll(".tab-content").forEach((tab) => {
 // RESTORE LAST TAB + TIME TRAVEL HOME WARNING
 // =============================================
 
+// En el panel lateral la vista se queda abierta mientras cambias de pestaña o de
+// página: la herramienta abierta se vuelve a cargar con la pestaña nueva.
+function seguirPestanaActiva() {
+  let miVentana = ventanaActual;
+  chrome.windows.getCurrent().then((w) => { miVentana = w.id; }).catch(() => {});
+  const recargar = (soloEscaneos) => {
+    const visible = document.querySelector(".tab-content:not(.hidden)");
+    const key = visible && Object.keys(TAB_MAP).find((k) => TAB_MAP[k] === visible.id);
+    if (!key) return;
+    // Al cargar otra página en la misma pestaña solo se repiten los escaneos de la página
+    if (soloEscaneos && ["tags", "consent", "cache"].indexOf(key) === -1) return;
+    navigateTo(key);
+  };
+  chrome.tabs.onActivated.addListener((info) => {
+    if (miVentana == null || info.windowId === miVentana) recargar(false);
+  });
+  chrome.tabs.onUpdated.addListener((tabId, cambio, tab) => {
+    if (cambio.status === "complete" && tab.active && (miVentana == null || tab.windowId === miVentana)) recargar(true);
+  });
+}
+
 (async function initHomeState() {
   try {
     const data = await chrome.storage.local.get(["lastOpenTab", "timeTravelEnabled", "timeTravelTarget"]);
@@ -215,9 +270,11 @@ document.querySelectorAll(".tab-content").forEach((tab) => {
     // Restore last open tab. `defer: true` → se pinta la herramienta al momento
     // y su scan se lanza tras el primer render, para que abrir el popup nunca
     // dependa de él.
+    if (data.lastOpenTab === "events") data.lastOpenTab = "datalayer";
     if (data.lastOpenTab && TAB_MAP[data.lastOpenTab]) {
       navigateTo(data.lastOpenTab, { defer: true });
     }
+    if (IS_LATERAL) seguirPestanaActiva();
 
     // Show Time Travel warning on home screen if active
     if (data.timeTravelEnabled && data.timeTravelTarget) {
@@ -2132,6 +2189,363 @@ async function clearConsole() {
   }
 }
 
+// =============================================
+// DEBUG (dataLayer en vivo)
+// =============================================
+// Los pushes los guarda el service worker (ver background.js), así que siguen
+// ahí aunque se cierre el popup o la web cambie de página o de dominio. La vista
+// pregunta cada poco y solo repinta si ha cambiado algo (st.v). Como el modo de
+// vista previa de GTM, lo más reciente va arriba: la última página primero y, dentro
+// de cada una, el último push primero. Cada página es un paso numerado.
+
+const dlvInicio = document.getElementById("dlvInicio");
+const dlvEmpezarBtn = document.getElementById("dlvEmpezarBtn");
+const dlvSesion = document.getElementById("dlvSesion");
+const dlvPunto = document.getElementById("dlvPunto");
+const dlvRecTexto = document.getElementById("dlvRecTexto");
+const dlvToggleBtn = document.getElementById("dlvToggleBtn");
+const dlvCopyBtn = document.getElementById("dlvCopyBtn");
+const dlvClearBtn = document.getElementById("dlvClearBtn");
+const dlvFiltro = document.getElementById("dlvFiltro");
+const dlvGtm = document.getElementById("dlvGtm");
+const dlvLista = document.getElementById("dlvLista");
+const dlvVacio = document.getElementById("dlvVacio");
+const dlvStatus = document.getElementById("dlvStatus");
+const tabDataLayerEl = document.getElementById("tabDataLayer");
+let dlvSt = null, dlvTab = null, dlvTimer = null, dlvPrimera = true;
+const dlvAbiertos = new Set();
+const dlvJsonAbiertos = new Set();
+
+function dlvAviso(msg, tipo) {
+  dlvStatus.textContent = msg;
+  dlvStatus.className = "con-status " + tipo;
+  dlvStatus.classList.remove("hidden");
+  setTimeout(() => dlvStatus.classList.add("hidden"), 3500);
+}
+
+// Nombre del push: el event, o el comando de gtag (gtag mete un arguments, que llega como array)
+function dlvNombre(d) {
+  if (Array.isArray(d)) {
+    if (d[0] === "event" && typeof d[1] === "string") return d[1];
+    return "gtag " + String(d[0]) + (typeof d[1] === "string" ? " " + d[1] : "");
+  }
+  if (d && typeof d === "object" && typeof d.event === "string") return d.event;
+  return t("push sin event");
+}
+
+// Los parámetros del push: el objeto en un push normal, el tercer argumento en gtag('event')
+function dlvParams(d) {
+  if (Array.isArray(d)) return d[0] === "event" && d[2] && typeof d[2] === "object" ? d[2] : null;
+  return d && typeof d === "object" ? d : null;
+}
+
+function dlvEcommerce(d) {
+  var p = dlvParams(d);
+  if (!p) return null;
+  if (p.ecommerce && typeof p.ecommerce === "object") return p.ecommerce;
+  return Array.isArray(d) ? p : null;
+}
+
+function dlvResumen(d) {
+  var ec = dlvEcommerce(d);
+  if (!ec) return "";
+  var partes = [];
+  if (ec.value != null) partes.push(ec.value + (ec.currency ? " " + ec.currency : ""));
+  if (Array.isArray(ec.items)) partes.push(ec.items.length === 1 ? t("1 producto") : t("{n} productos", { n: ec.items.length }));
+  if (ec.transaction_id) partes.push(String(ec.transaction_id));
+  return partes.join(", ");
+}
+
+// gtag('config'|'set'|'js'|'consent') y gtm.*: lo que no es un evento de negocio
+function dlvEsRuido(nombre, d) {
+  return /^gtm\./.test(nombre) || (Array.isArray(d) && d[0] !== "event");
+}
+
+function dlvHora(ts, seg) {
+  return new Date(ts).toLocaleTimeString(AC_LOCALE, seg ? { hour12: false } : { hour12: false, hour: "2-digit", minute: "2-digit" });
+}
+
+function dlvRuta(url) {
+  try { var u = new URL(url); return { ruta: (u.pathname + u.search) || "/", host: u.hostname }; }
+  catch (e) { return { ruta: url, host: "" }; }
+}
+
+function dlvValor(v) {
+  if (v === null) return "null";
+  if (typeof v === "object") { try { return JSON.stringify(v); } catch (e) { return String(v); } }
+  return String(v);
+}
+
+// Claves con la ruta que se escribiría en una variable de capa de datos de GTM
+// (ecommerce.value). Las listas de productos van aparte, en tabla.
+function dlvAplanar(obj, prefijo, filas, listas, prof) {
+  Object.keys(obj).forEach(function (k) {
+    if (!prefijo && (k === "event" || k === "gtm.uniqueEventId")) return;
+    var v = obj[k], ruta = prefijo ? prefijo + "." + k : k;
+    if (Array.isArray(v) && v.length && v.every(function (x) { return x && typeof x === "object" && !Array.isArray(x); })) {
+      listas.push({ ruta: ruta, filas: v });
+    } else if (v && typeof v === "object" && !Array.isArray(v) && prof < 2 && Object.keys(v).length) {
+      dlvAplanar(v, ruta, filas, listas, prof + 1);
+    } else {
+      filas.push([ruta, dlvValor(v)]);
+    }
+  });
+}
+
+function dlvTablaItems(lista) {
+  var frag = document.createDocumentFragment();
+  var tit = document.createElement("p");
+  tit.className = "dlv-items-tit";
+  tit.textContent = lista.ruta + " (" + lista.filas.length + ")";
+  frag.appendChild(tit);
+  var preferidas = ["item_id", "item_name", "price", "quantity"];
+  var todas = [];
+  lista.filas.forEach(function (it) { Object.keys(it).forEach(function (k) { if (todas.indexOf(k) === -1) todas.push(k); }); });
+  var cols = preferidas.filter(function (k) { return todas.indexOf(k) !== -1; });
+  if (!cols.length) cols = todas.slice(0, 3);
+  if (!cols.length) { tit.textContent += ", " + t("sin datos"); return frag; }
+  var tabla = document.createElement("table");
+  tabla.className = "dlv-items";
+  var cab = tabla.insertRow();
+  cols.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; cab.appendChild(th); });
+  lista.filas.slice(0, 50).forEach(function (it) {
+    var tr = tabla.insertRow();
+    cols.forEach(function (c) {
+      var td = tr.insertCell();
+      td.textContent = it[c] == null ? "" : dlvValor(it[c]);
+      td.title = td.textContent;
+    });
+  });
+  frag.appendChild(tabla);
+  return frag;
+}
+
+function dlvDetalle(ps) {
+  var det = document.createElement("div");
+  det.className = "dlv-det";
+  var d = ps.datos, filas = [], listas = [];
+  if (Array.isArray(d)) {
+    filas.push(["gtag", d.slice(0, 2).map(dlvValor).join(", ")]);
+    if (d[2] && typeof d[2] === "object") dlvAplanar(d[2], "", filas, listas, 0);
+  } else if (d && typeof d === "object") {
+    dlvAplanar(d, "", filas, listas, 0);
+  } else {
+    filas.push(["valor", dlvValor(d)]);
+  }
+  if (filas.length) {
+    var dl = document.createElement("dl");
+    dl.className = "dlv-kv";
+    filas.slice(0, 80).forEach(function (f) {
+      var dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = f[0]; dd.textContent = f[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    det.appendChild(dl);
+  }
+  listas.forEach(function (l) { det.appendChild(dlvTablaItems(l)); });
+  var jd = document.createElement("details");
+  jd.className = "dlv-json-d";
+  if (dlvJsonAbiertos.has(ps.n)) jd.open = true;
+  var js = document.createElement("summary");
+  js.textContent = t("Ver JSON");
+  var pre = document.createElement("pre");
+  pre.className = "dlv-json";
+  pre.textContent = JSON.stringify(d, null, 2);
+  jd.appendChild(js); jd.appendChild(pre);
+  jd.addEventListener("toggle", function () { if (jd.open) dlvJsonAbiertos.add(ps.n); else dlvJsonAbiertos.delete(ps.n); });
+  det.appendChild(jd);
+  return det;
+}
+
+// En el popup se desplaza el documento; en el panel de DevTools, la propia pestaña
+function dlvScroller() { return IS_PANEL ? tabDataLayerEl : document.scrollingElement; }
+
+function dlvPintarEstado() {
+  var st = dlvSt;
+  var paginas = (st && st.paginas) || [];
+  var total = paginas.reduce(function (n, p) { return n + p.pushes.length; }, 0);
+  var grabando = !!(st && st.active);
+  dlvInicio.classList.toggle("hidden", grabando || total > 0);
+  dlvSesion.classList.toggle("hidden", !grabando && !total);
+  dlvPunto.classList.toggle("rc-punto-off", !grabando);
+  dlvToggleBtn.textContent = grabando ? t("Detener") : t("Grabar de nuevo");
+  var ultima = paginas[paginas.length - 1];
+  var sitio = ultima ? dlvRuta(ultima.url).host : t("esta pestaña");
+  var cuenta = total === 1 ? t("1 push") : t("{n} pushes", { n: total });
+  var txt = grabando ? t("Grabando en {sitio}", { sitio: sitio }) : t("Grabación parada");
+  var extra = cuenta;
+  if (grabando && st.inicio) {
+    var s = Math.max(0, Math.floor((Date.now() - st.inicio) / 1000));
+    extra = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0") + ", " + cuenta;
+  }
+  dlvRecTexto.textContent = txt + " ";
+  var em = document.createElement("em");
+  em.textContent = extra;
+  dlvRecTexto.appendChild(em);
+  return total;
+}
+
+function dlvPintar() {
+  var total = dlvPintarEstado();
+  var paginas = (dlvSt && dlvSt.paginas) || [];
+  var filtro = (dlvFiltro.value || "").trim().toLowerCase();
+  var verGtm = dlvGtm.checked;
+  var sc = dlvScroller();
+  var arriba = sc ? sc.scrollTop : 0;
+  var altoAntes = sc ? sc.scrollHeight : 0;
+
+  dlvLista.innerHTML = "";
+  var visibles = 0;
+  for (var idx = paginas.length - 1; idx >= 0; idx--) (function (pag, idx) {
+    var filas = pag.pushes.slice().reverse().filter(function (ps) {
+      var nom = dlvNombre(ps.datos);
+      if (!verGtm && /^gtm\./.test(nom)) return false;
+      if (!filtro) return true;
+      return nom.toLowerCase().indexOf(filtro) !== -1 || JSON.stringify(ps.datos).toLowerCase().indexOf(filtro) !== -1;
+    });
+    if (!filas.length) return;
+    visibles += filas.length;
+    var r = dlvRuta(pag.url);
+    var paso = document.createElement("section");
+    paso.className = "dlv-paso";
+    var num = document.createElement("span");
+    num.className = "rc-num";
+    num.textContent = String(idx + 1);
+    var cab = document.createElement("div");
+    cab.className = "dlv-paso-cab";
+    cab.title = pag.url;
+    var ruta = document.createElement("span");
+    ruta.className = "dlv-ruta";
+    ruta.textContent = r.ruta;
+    var host = document.createElement("span");
+    host.className = "dlv-host";
+    host.textContent = r.host + ", " + dlvHora(pag.ts);
+    cab.appendChild(ruta); cab.appendChild(host);
+    var caja = document.createElement("div");
+    caja.className = "dlv-eventos";
+    filas.forEach(function (ps) {
+      var nom = dlvNombre(ps.datos);
+      var det = document.createElement("details");
+      det.className = "dlv-push" + (dlvEsRuido(nom, ps.datos) ? " dlv-ruido" : "") + (nom === "purchase" ? " dlv-compra" : "");
+      det.dataset.n = ps.n;
+      var sum = document.createElement("summary");
+      [["dlv-ev", nom], ["dlv-res", dlvResumen(ps.datos)], ["dlv-hora", dlvHora(ps.ts, true)]].forEach(function (c) {
+        var sp = document.createElement("span");
+        sp.className = c[0]; sp.textContent = c[1];
+        sum.appendChild(sp);
+      });
+      det.appendChild(sum);
+      // El detalle se construye al abrir: con cientos de pushes, pintar todos los JSON pesa
+      var pintar = function () { if (!det.querySelector(".dlv-det")) det.appendChild(dlvDetalle(ps)); };
+      if (dlvAbiertos.has(ps.n)) { det.open = true; pintar(); }
+      det.addEventListener("toggle", function () {
+        if (det.open) { dlvAbiertos.add(ps.n); pintar(); } else dlvAbiertos.delete(ps.n);
+      });
+      caja.appendChild(det);
+    });
+    paso.appendChild(num); paso.appendChild(cab); paso.appendChild(caja);
+    dlvLista.appendChild(paso);
+  })(paginas[idx], idx);
+
+  var grabando = !!(dlvSt && dlvSt.active);
+  dlvVacio.classList.toggle("hidden", visibles > 0);
+  dlvVacio.textContent = total && !visibles
+    ? t("Ningún push coincide con el filtro.")
+    : t("Grabando. Navega por la web y los pushes irán apareciendo aquí, los más nuevos arriba.");
+  if (!grabando && !total) dlvVacio.classList.add("hidden");
+
+  // Lo nuevo entra por arriba: arriba del todo se ve al llegar; si estabas más abajo
+  // leyendo un push, se compensa lo que ha crecido para que no se mueva
+  if (sc) sc.scrollTop = arriba < 8 ? 0 : arriba + (sc.scrollHeight - altoAntes);
+  if (visibles) dlvPrimera = false;
+}
+
+async function dlvLeer() {
+  if (!dlvTab) return;
+  var r = await chrome.runtime.sendMessage({ type: "dl-get", tabId: dlvTab, v: dlvSt ? dlvSt.v : -1 }).catch(function () { return null; });
+  if (!r) return;
+  if (r.igual) { if (dlvSt && dlvSt.active) dlvPintarEstado(); return; }
+  dlvSt = r;
+  dlvPintar();
+}
+
+function dlvSondear() {
+  clearInterval(dlvTimer);
+  dlvTimer = setInterval(function () {
+    if (!tabDataLayerEl || tabDataLayerEl.classList.contains("hidden")) { clearInterval(dlvTimer); dlvTimer = null; return; }
+    dlvLeer();
+  }, 800);
+}
+
+async function dlvAbrir() {
+  dlvTab = await getActiveTabId();
+  dlvSt = null;
+  dlvPrimera = true;
+  await dlvLeer();
+  if (!dlvSt) dlvPintar();
+  dlvSondear();
+}
+
+async function dlvAlternar() {
+  if (!dlvTab) dlvTab = await getActiveTabId();
+  if (!dlvTab) { dlvAviso(t("No se pudo acceder a la pestaña"), "error"); return; }
+  if (dlvSt && dlvSt.active) {
+    await chrome.runtime.sendMessage({ type: "dl-stop", tabId: dlvTab }).catch(function () {});
+  } else {
+    // Dentro del clic: pedir el permiso aquí no cierra el popup
+    if (!await ensureHostPermissions()) { dlvAviso(t("Se necesitan permisos de acceso a la página"), "error"); return; }
+    dlvAbiertos.clear(); dlvJsonAbiertos.clear(); dlvPrimera = true;
+    await chrome.runtime.sendMessage({ type: "dl-start", tabId: dlvTab }).catch(function () {});
+  }
+  dlvSt = null;
+  await dlvLeer();
+  dlvSondear();
+}
+
+async function dlvCopiar() {
+  var paginas = (dlvSt && dlvSt.paginas) || [];
+  if (!paginas.length) { dlvAviso(t("No hay pushes grabados"), "error"); return; }
+  var salida = paginas.map(function (p) {
+    return { url: p.url, pushes: p.pushes.map(function (ps) { return ps.datos; }) };
+  });
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(salida, null, 2));
+    dlvAviso(t("Pushes copiados en JSON"), "success");
+  } catch (e) { dlvAviso(t("No se pudo copiar al portapapeles"), "error"); }
+}
+
+async function dlvVaciar() {
+  if (!dlvTab) return;
+  await chrome.runtime.sendMessage({ type: "dl-clear", tabId: dlvTab }).catch(function () {});
+  dlvAbiertos.clear(); dlvJsonAbiertos.clear(); dlvPrimera = true;
+  dlvSt = null;
+  await dlvLeer();
+}
+
+// Debug tiene dos pestañas: los pushes en vivo y lanzar uno (el generador de eventos)
+var dbgSub = "vivo";
+function dbgMostrar(cual) {
+  dbgSub = cual === "lanzar" ? "lanzar" : "vivo";
+  document.querySelectorAll(".dbg-tabs .cm-tab").forEach(function (b) {
+    var on = b.dataset.dbgtab === dbgSub;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  document.getElementById("dbgVivo").classList.toggle("hidden", dbgSub !== "vivo");
+  document.getElementById("dbgLanzar").classList.toggle("hidden", dbgSub !== "lanzar");
+  if (dbgSub === "vivo") dlvAbrir(); else evEnsureInit();
+}
+document.querySelectorAll(".dbg-tabs .cm-tab").forEach(function (b) {
+  b.addEventListener("click", function () { dbgMostrar(b.dataset.dbgtab); });
+});
+
+if (dlvEmpezarBtn) dlvEmpezarBtn.addEventListener("click", dlvAlternar);
+if (dlvToggleBtn) dlvToggleBtn.addEventListener("click", dlvAlternar);
+if (dlvCopyBtn) dlvCopyBtn.addEventListener("click", dlvCopiar);
+if (dlvClearBtn) dlvClearBtn.addEventListener("click", dlvVaciar);
+if (dlvFiltro) dlvFiltro.addEventListener("input", dlvPintar);
+if (dlvGtm) dlvGtm.addEventListener("change", dlvPintar);
+
 if (conToggleBtn) conToggleBtn.addEventListener("click", toggleConsoleCapture);
 if (conRefreshBtn) conRefreshBtn.addEventListener("click", () => refreshConsoleLogs(false));
 if (conCopyBtn) conCopyBtn.addEventListener("click", copyConsole);
@@ -2451,7 +2865,7 @@ if (evCopyBtn) evCopyBtn.addEventListener("click", async () => {
 });
 if (evPushBtn) evPushBtn.addEventListener("click", evPushToPage);
 if (evResetBtn) evResetBtn.addEventListener("click", () => {
-  document.querySelectorAll("#tabEvents input").forEach((i) => { i.value = ""; });
+  document.querySelectorAll("#dbgLanzar input").forEach((i) => { i.value = ""; });
   evGenerate();
   showEvStatus(t("Campos limpiados"), "success");
 });
@@ -2531,7 +2945,7 @@ function shotUpdateResultLabels() {
   const desc = [shotMeta.hostname, shotMeta.width + " × " + shotMeta.height + " px", cuando]
     .filter(Boolean).join(" · ");
   if (shotDownloadBtn) shotDownloadBtn.title = t("Descargar última captura") + ". " + desc;
-  if (shotOpenBtn) shotOpenBtn.title = t("Abrir última captura") + ". " + desc;
+  if (shotOpenBtn) shotOpenBtn.title = t("Ver la última captura") + ". " + desc;
 }
 
 // Al abrir el popup, recuperar la última captura si la hay
@@ -2552,7 +2966,7 @@ function shotSetBtn(label, busy, badge) {
   quickShotBtn.disabled = !!busy;
   quickShotBtn.classList.toggle("is-busy", !!busy);
   quickShotBtn.title = label;
-  quickShotBtn.innerHTML = '<svg class="icon icon-sm"><use href="#i-camera"/></svg>' +
+  quickShotBtn.innerHTML = '<svg class="icon icon-sm"><use href="#i-camera"/></svg><span class="hdr-txt">' + t("Captura") + '</span>' +
     (badge ? '<span class="shot-badge">' + badge + '</span>' : '');
 }
 

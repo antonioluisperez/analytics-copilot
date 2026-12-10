@@ -42,7 +42,7 @@ Todas las capturas van sobre fondo slate `#1F2937` — combinan bien sobre fondo
    - 🔒 **Consent** — Inspector de Consent Mode v2: señales default→update, GCS/GCD decodificado, modo Básico vs Avanzado, hits de Google con su estado de consentimiento al disparo, calculadora GCD, lectura de TCF, GPP y GPC y auditoría con 27 reglas
    - 🍪 **Recorrido de compra**. Haz el camino de un cliente, del anuncio a la compra, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta: el clic guardado en su cookie, la sesión sin cortes entre dominios y la compra con su importe, moneda e ID
    - 🏷 **Tags** — Detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas
-   - 📈 **Eventos GA4** — Generador de dataLayer.push() del funnel ecommerce completo
+   - 📡 **Debug**. Graba cada dataLayer.push de la pestaña, página a página, sin perderlo al cambiar de página o de dominio. Y lanza los tuyos: genera el dataLayer.push() del funnel ecommerce completo
    - ⏩ **Time Travel** — Simula otra fecha/hora en el navegador
    - 🔄 **Cache** — Limpia cookies/storage/cache del sitio y recarga
    - 🧪 **Lab** — Inyecta GTM de prueba, push al dataLayer (JSON) y bloqueo de requests

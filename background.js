@@ -855,7 +855,6 @@ function manejarMensajeAudit(message, sendResponse) {
         rcRegistrarAterrizaje(state, tabId, snapshot.url);
         if (message.prueba) rcEntrarConPrueba(state, tabId, message.prueba);
         persistAuditState();
-        pushWidgetUpdate(tabId);
         sendResponse({ ok: true, snapshot, report: rcInforme(state) });
       }).catch(err => {
         sendResponse({ ok: false, error: err.message });
@@ -1032,3 +1031,154 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   }
 });
 
+
+// =====================================================================
+// DEBUG (dataLayer en vivo): los pushes de una pestaña, página a página
+// =====================================================================
+// content/datalayer-hook.js (world MAIN) lee cada push y content/datalayer-relay.js
+// (world aislado) lo manda aquí. Los dos se registran para todas las webs mientras
+// alguna pestaña graba, pero solo se guarda lo de las pestañas que graban. El
+// estado vive en storage.session para que sobreviva a que Chrome duerma el worker.
+
+const DL_CS_HOOK = "dl-hook-cs";
+const DL_CS_RELAY = "dl-relay-cs";
+const DL_MAX = 1500;
+const dlState = new Map();
+
+async function dlRestaurar() {
+  try {
+    const { dlTabs } = await chrome.storage.session.get("dlTabs");
+    for (const [id, st] of Object.entries(dlTabs || {})) {
+      const tid = parseInt(id, 10);
+      try { await chrome.tabs.get(tid); dlState.set(tid, st); } catch (e) {}
+    }
+  } catch (e) {}
+  dlAjustarScripts();
+}
+const dlListo = dlRestaurar();
+
+let dlTimer = null;
+function dlGuardar() {
+  if (dlTimer) return;
+  dlTimer = setTimeout(() => {
+    dlTimer = null;
+    chrome.storage.session.set({ dlTabs: Object.fromEntries(dlState) }).catch(() => {});
+  }, 400);
+}
+
+// Registrados solo mientras alguna pestaña graba
+async function dlAjustarScripts() {
+  const alguna = [...dlState.values()].some((s) => s.active);
+  try {
+    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [DL_CS_HOOK, DL_CS_RELAY] });
+    if (alguna && regs.length < 2) {
+      await chrome.scripting.unregisterContentScripts({ ids: regs.map((r) => r.id) }).catch(() => {});
+      await chrome.scripting.registerContentScripts([
+        { id: DL_CS_RELAY, matches: ["http://*/*", "https://*/*"], js: ["content/datalayer-relay.js"], runAt: "document_start", persistAcrossSessions: false },
+        { id: DL_CS_HOOK, matches: ["http://*/*", "https://*/*"], js: ["content/datalayer-hook.js"], runAt: "document_start", world: "MAIN", persistAcrossSessions: false },
+      ]);
+    } else if (!alguna && regs.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: regs.map((r) => r.id) });
+    }
+  } catch (e) {
+    console.warn("[Copilot] Debug:", e && e.message);
+  }
+}
+
+function dlSinHash(url) {
+  const i = String(url || "").indexOf("#");
+  return i === -1 ? String(url || "") : url.slice(0, i);
+}
+
+function dlAnadir(st, m) {
+  const url = dlSinHash(m.url);
+  let pag = st.paginas[st.paginas.length - 1];
+  // Página nueva al cargar otro documento o al cambiar la URL en una SPA
+  if (!pag || pag.id !== m.pagina || pag.url !== url) {
+    pag = { id: m.pagina, url, ts: m.ts, pushes: [] };
+    st.paginas.push(pag);
+  }
+  st.n = (st.n || 0) + 1;
+  pag.pushes.push({ n: st.n, ts: m.ts, datos: m.datos });
+  st.total = (st.total || 0) + 1;
+  while (st.total > DL_MAX && st.paginas.length) {
+    const p0 = st.paginas[0];
+    p0.pushes.shift();
+    st.total--;
+    if (!p0.pushes.length) st.paginas.shift();
+  }
+  st.v = (st.v || 0) + 1;
+}
+
+async function dlInyectar(tabId) {
+  // Primero el relay: si no, los pushes que ya había se pierden por el camino
+  await chrome.scripting.executeScript({ target: { tabId }, files: ["content/datalayer-relay.js"] }).catch(() => {});
+  await chrome.scripting.executeScript({ target: { tabId }, files: ["content/datalayer-hook.js"], world: "MAIN" }).catch(() => {});
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message.type?.startsWith("dl-")) return;
+  dlListo.then(async () => {
+    const tabId = message.type === "dl-push" ? sender.tab?.id : message.tabId;
+    if (tabId == null) { sendResponse(null); return; }
+    let st = dlState.get(tabId);
+    switch (message.type) {
+      case "dl-push":
+        if (st && st.active && message.datos !== undefined) { dlAnadir(st, message); dlGuardar(); }
+        sendResponse(null);
+        return;
+      case "dl-start":
+        st = { active: true, inicio: Date.now(), paginas: [], total: 0, n: 0, v: 1 };
+        dlState.set(tabId, st);
+        dlGuardar();
+        await dlAjustarScripts();
+        await dlInyectar(tabId);
+        sendResponse({ ok: true });
+        return;
+      case "dl-stop":
+        if (st) { st.active = false; st.v = (st.v || 0) + 1; dlGuardar(); }
+        await dlAjustarScripts();
+        sendResponse({ ok: true });
+        return;
+      case "dl-clear":
+        if (st) { st.paginas = []; st.total = 0; st.n = 0; st.v = (st.v || 0) + 1; dlGuardar(); }
+        sendResponse({ ok: true });
+        return;
+      case "dl-get":
+        if (!st) { sendResponse({ active: false, paginas: [], v: 0 }); return; }
+        // Sin cambios desde la última lectura: no se manda todo otra vez
+        sendResponse(message.v === st.v ? { v: st.v, igual: true } : st);
+        return;
+    }
+    sendResponse(null);
+  });
+  return true;
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  dlListo.then(() => {
+    if (!dlState.has(tabId)) return;
+    dlState.delete(tabId);
+    dlGuardar();
+    dlAjustarScripts();
+  });
+});
+
+// =====================================================================
+// PANEL LATERAL
+// =====================================================================
+// Es popup.html con ?lateral, que le da el ancho del panel y hace que siga a la
+// pestaña activa. En Ajustes se elige si el icono de la barra abre la ventana de
+// siempre o el panel (abrirEn). Chrome no guarda setPopup tras reiniciar, así que
+// se vuelve a aplicar cada vez que arranca el worker.
+function aplicarPanelLateral(abrirEn) {
+  if (!chrome.sidePanel) return;
+  const lateral = abrirEn === "lateral";
+  chrome.sidePanel.setOptions({ path: "ui/popup.html?lateral=1", enabled: true }).catch(() => {});
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: lateral }).catch(() => {});
+  chrome.action.setPopup({ popup: lateral ? "" : "ui/popup.html" }).catch(() => {});
+}
+chrome.storage.local.get("abrirEn").then((r) => aplicarPanelLateral(r.abrirEn)).catch(() => aplicarPanelLateral());
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.abrirEn) aplicarPanelLateral(changes.abrirEn.newValue);
+});
