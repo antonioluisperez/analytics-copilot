@@ -1444,7 +1444,8 @@ function googleTagRoutesHtml(rutas) {
 // configura etiquetas con gtag('config') sin cargar gtag.js. Google cambia los snippets
 // de GTM para que dejen de esperar esos config (anunciado para enero de 2027).
 function googleTagNoSoportado(ctx) {
-  const urls = (ctx.scripts || []).concat((ctx.googleResources || []).map((r) => r.url));
+  // Solo scripts: los pings de medición (/a?id=G-…, /td?id=G-…) también llevan ?id=
+  const urls = (ctx.scripts || []).concat((ctx.googleResources || []).filter((r) => r.type === "script").map((r) => r.url));
   const gtmConId = new Set();
   let hayGtm = false, hayGtag = false;
   for (const raw of urls) {
@@ -1454,6 +1455,9 @@ function googleTagNoSoportado(ctx) {
     if (/\/gtm\.js$/.test(u.pathname)) {
       if (/^(G|AW|DC)-/.test(id)) gtmConId.add(id);
       else if (/^GTM-/.test(id)) hayGtm = true;
+    } else if (u.searchParams.has("cx")) {
+      // gtag.js que carga GTM por su cuenta (…&cx=c): no es el snippet de la web
+      continue;
     } else if (/\/gtag\/js$/.test(u.pathname) || /^(G|GT|AW|DC)-/.test(id)) {
       // gtag.js, también servido desde una ruta propia (Google tag gateway)
       hayGtag = true;

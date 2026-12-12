@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prueba de avisos (v1.11.0)</title>
+<script>
+  // Consent Mode con todo denegado, como antes de responder al banner
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied'
+  });
+  // Instalación no soportada 2: gtag('config') con solo gtm.js y sin gtag.js
+  gtag('config', 'G-DEMOCFG1');
+</script>
+<!-- Instalación no soportada 1: un ID de Google tag cargado con gtm.js -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=G-DEMOGTM1"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-DEMO123"></script>
+</head>
+<body>
+<h1>Prueba de avisos de Analytics Copilot</h1>
+<p>Esta página dispara a propósito los tres avisos de la versión 1.11.0. Abre Tags y Consent.</p>
+<script>
+  // Email en un hit de GA4: va a esta misma web (/g/collect), no a Google
+  var dl = location.origin + '/gracias?email=' + encodeURIComponent('ana.perez@gmail.com');
+  new Image().src = '/g/collect?v=2&tid=G-DEMOGTM1&en=page_view&dl=' + encodeURIComponent(dl) + '&dt=Gracias';
+  // Píxel de Meta con la publicidad denegada (ID de prueba, sin datos personales)
+  new Image().src = 'https://www.facebook.com/tr?id=000000000000000&ev=PageView&noscript=1';
+</script>
+</body>
+</html>
