@@ -593,9 +593,7 @@ const I18N_EN = {
   "La etiqueta se descarga de googletagmanager.com; los hits pasan por la ruta propia.": "The tag is downloaded from googletagmanager.com; the hits go through the first-party path.",
   "Directo a Google (googletagmanager.com, google-analytics.com): sin Google tag gateway ni server-side.": "Straight to Google (googletagmanager.com, google-analytics.com): no Google tag gateway or server-side.",
   "page_view duplicado": "Duplicate page_view",
-  "{id} lo ha enviado {n} veces seguidas para {ruta}.": "{id} sent it {n} times in a row for {ruta}.",
   "esta página": "this page",
-  "Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin": "It is usually GTM and gtag at once, two configuration tags or a manual page_view without",
   "permitido": "granted",
   "denegado": "denied",
   "Delegado en {senal}": "Delegated to {senal}",
@@ -689,6 +687,24 @@ const I18N_EN = {
   "Ver la última captura": "View the last screenshot",
 
   "Producto": "Item",
+
+  "Email en los hits de GA4": "Email in GA4 hits",
+  "Instalación que Google dejará de admitir": "Installation Google will stop supporting",
+  "Píxeles que no son de Google con la publicidad denegada": "Non-Google pixels with advertising denied",
+  "Consent Mode solo controla las etiquetas de Google. Los píxeles de Meta, TikTok, Pinterest y demás los tiene que bloquear la CMP hasta que el usuario acepte. Si envían datos con ad_storage denegado, es tracking sin consentimiento. Para comprobarlo, recarga y escanea antes de responder al banner, y otra vez después de rechazar.": "Consent Mode only controls Google tags. Meta, TikTok, Pinterest and other pixels must be blocked by the CMP until the user accepts. If they send data with ad_storage denied, that is tracking without consent. To check it, reload and scan before answering the banner, and again after rejecting.",
+  "El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.": "The {pixel} pixel has sent {n} requests on this page with ad_storage denied. If the user has not accepted or has rejected, that is tracking without consent: the CMP must block it until they accept.",
+
+  "Más info": "More info",
+  "Menos": "Less",
+  "Ayuda de Google": "Google help",
+  "{id} en {param}: {ejemplo}": "{id} in {param}: {ejemplo}",
+  "Google prohíbe mandar datos personales a Analytics. Quita el email de la URL, del título o del parámetro antes de que salga el hit.": "Google forbids sending personal data to Analytics. Remove the email from the URL, title or parameter before the hit goes out.",
+  "{id} lo envió {n} veces en {ruta}": "{id} sent it {n} times on {ruta}",
+  "Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin {codigo}.": "It is usually GTM and gtag at once, two configuration tags or a manual page_view without {codigo}.",
+  "{ids} cargado con gtm.js": "{ids} loaded with gtm.js",
+  "gtm.js es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID o pon el contenedor GTM-… en gtm.js.": "gtm.js is the snippet for a GTM container. Google is changing how it works soon (announced for January 2027) and the tag may stop measuring the same way. Use the gtag.js snippet with that ID or put the GTM-… container in gtm.js.",
+  "gtag('config') de {ids} sin gtag.js": "gtag('config') for {ids} without gtag.js",
+  "La página solo carga gtm.js. Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.": "The page only loads gtm.js. Google is soon changing GTM snippets so they ignore those config commands (announced for January 2027). Also load gtag.js or configure the tag inside GTM.",
 
 //@@FIN
 };

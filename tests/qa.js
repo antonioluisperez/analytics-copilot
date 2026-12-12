@@ -413,6 +413,62 @@ const CASOS = [
         if (!r.vivo) return 'la pestaña "Pushes en vivo" no vuelve';
         return r.azules ? r.azules + ' botones de la cabecera en azul sin usarlos' : null;
     }],
+    ['Avisos de instalación no soportada, emails en GA4 y píxeles con la publicidad denegada', async () => {
+        // 1. Instalación que Google dejará de admitir (answer/17231523)
+        const ns = await ev(`(() => {
+            const gtm = 'https://www.googletagmanager.com/gtm.js?id=';
+            const a = googleTagNoSoportado({ scripts: [gtm + 'G-NOSOP1'], dataLayerConfigs: [] });
+            const b = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1'], dataLayerConfigs: ['G-CFG1', 'AW-123'] });
+            const c = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://www.googletagmanager.com/gtag/js?id=G-CFG1'], dataLayerConfigs: ['G-CFG1'] });
+            const d = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://tienda.es/metrics/?id=G-CFG1'], dataLayerConfigs: ['G-CFG1'] });
+            // El gtag.js que carga GTM por su cuenta (cx=c) no cuenta como snippet de la web
+            const e = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://www.googletagmanager.com/gtag/js?id=G-CFG1&cx=c&gtm=4e'], dataLayerConfigs: ['G-CFG1'] });
+            return [a.gtmConId.join(), b.configSueltos.join(), c.configSueltos.length + c.gtmConId.length, d.configSueltos.length, e.configSueltos.join()].join(' | ');
+        })()`);
+        if (ns !== 'G-NOSOP1 | G-CFG1,AW-123 | 0 | 0 | G-CFG1') return 'no soportado: ' + ns;
+        // 2. Emails en los hits de GA4, ocultos al enseñarlos; un @ suelto no cuenta
+        const em = await ev(`(() => ga4EmailsEnHits([
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=page_view&dl=' + encodeURIComponent('https://tienda.es/gracias?email=ana.perez%40gmail.com'),
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=login&ep.user_email=luis%40empresa.es',
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=page_view&dl=https%3A%2F%2Ftienda.es%2F%40marca&dt=Hola',
+        ]).map(m => m.param + ':' + m.ejemplo).join(' | '))()`);
+        if (em !== 'dl:a***@gmail.com | ep.user_email:l***@empresa.es') return 'emails: ' + em;
+        // La web de prueba (gtag.js con su config) no da avisos falsos
+        await navegar(WEB);
+        await ev("navigateTo('tags'); runTagScan().then(() => 1)"); await espera(1500);
+        const tags = await ev("document.getElementById('tagsResults').textContent");
+        if (/dejará de admitir|Email en los hits/.test(tags)) return 'avisos falsos en Tag Scanner';
+        // 3. Un píxel de Meta que sale en la página se cuenta y avisa solo con ad_storage denegado
+        await ev("new Image().src = 'https://www.facebook.com/tr?id=123&ev=PageView&noscript=1'; 1", web);
+        await espera(800);
+        const fuente = await ev('scanConsentMode.toString()');
+        const px = await ev(`(${fuente})().otherPixels`, web);
+        if (!px || !(px.Meta >= 1)) return 'píxel de Meta no contado: ' + JSON.stringify(px);
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const r = await ev(`(() => {
+            const d = JSON.parse(JSON.stringify(lastConsentData));
+            d.otherPixels = ${JSON.stringify(px)};
+            const tiene = (x) => auditConsent(x).some(f => f.ruleId === 'non-google-pixels-denied');
+            const den = JSON.parse(JSON.stringify(d)); den.effective = { ad_storage: 2 };
+            const ok = JSON.parse(JSON.stringify(d)); ok.effective = { ad_storage: 1 };
+            const sin = JSON.parse(JSON.stringify(den)); sin.otherPixels = {};
+            return [tiene(den), tiene(ok), tiene(sin)].join();
+        })()`);
+        if (r !== 'true,false,false') return 'regla de píxeles (denegado, permitido, sin píxeles): ' + r;
+        // 4. La página de prueba tests/web/avisos.html dispara los tres de verdad
+        await navegar(WEB + 'avisos.html');
+        await ev("navigateTo('tags'); runTagScan().then(() => 1)"); await espera(1500);
+        const txt = await ev("document.getElementById('tagsResults').textContent");
+        const dbgScripts = await ev("[...document.scripts].map(s => s.src).filter(Boolean).concat(performance.getEntriesByType('resource').filter(e => /id=/.test(e.name)).map(e => e.initiatorType + ' ' + e.name.slice(0, 110)))", web);
+        await ev("(() => { const a = document.querySelectorAll('#tagsResults .tags-aviso')[1]; if (a) a.open = true; return 1; })()");
+        await foto('avisos-tags');
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const reglas = await ev("auditConsent(lastConsentData).map(f => f.ruleId).join()");
+        await navegar(WEB);
+        if ((txt.match(/dejará de admitir/g) || []).length !== 2) return 'avisos.html: faltan avisos de instalación no soportada. Scripts: ' + JSON.stringify(dbgScripts);
+        if (!/Email en los hits de GA4/.test(txt) || !/a\*\*\*@gmail\.com/.test(txt)) return 'avisos.html: falta el aviso del email';
+        return /non-google-pixels-denied/.test(reglas) ? null : 'avisos.html: falta el aviso del píxel de Meta (' + reglas + ')';
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
