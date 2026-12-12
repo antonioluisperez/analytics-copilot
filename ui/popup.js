@@ -1530,6 +1530,19 @@ function ga4DuplicatePageViews(hits) {
   return dups;
 }
 
+// Aviso de Tags en una línea (qué pasa y el dato clave) y la explicación detrás de
+// "Más info". `detalle` y `explicacion` llegan ya escapados (pueden llevar <code>).
+function tagsAviso(titulo, detalle, explicacion, ayuda, tooltip) {
+  return `<details class="tags-warn tags-aviso"${tooltip ? ` title="${escapeHtml(tooltip)}"` : ""}>
+    <summary>
+      <svg class="tags-aviso-ico" aria-hidden="true"><use href="#i-alert"/></svg>
+      <span class="tags-aviso-txt"><strong>${escapeHtml(titulo)}</strong><span>${detalle}</span></span>
+      <span class="tags-aviso-mas"><span class="tags-aviso-abrir">${t("Más info")}</span><span class="tags-aviso-cerrar">${t("Menos")}</span></span>
+    </summary>
+    <div class="tags-aviso-cuerpo">${explicacion}${ayuda ? ` <a href="${ayuda}" target="_blank" rel="noopener noreferrer">${t("Ayuda de Google")}</a>` : ""}</div>
+  </details>`;
+}
+
 async function runTagScan() {
   tagsResults.innerHTML = `<div class="tags-loading">${t("Escaneando página...")}</div>`;
 
@@ -1744,21 +1757,38 @@ async function runTagScan() {
           <div class="tags-item-ids">
             ${item.ids.map((id) => `<span class="tags-id ${idColorClass(id)}">${escapeHtml(id)}</span>`).join("")}
           </div>
-          ${item.name === "Google Analytics 4" ? ga4Emails.map((m) => `<div class="tags-warn">⚠ <strong>${t("Email en los hits de GA4")}</strong>. ${escapeHtml(t("{id} recibe un email en {param} ({ejemplo}). Google prohíbe mandar datos personales a Analytics: hay que quitarlo de la URL, del título o del parámetro antes de que salga el hit.", { id: m.tid || "GA4", param: m.param, ejemplo: m.ejemplo }))}</div>`).join("") : ""}
+          ${item.name === "Google Analytics 4" ? ga4Emails.map((m) => tagsAviso(
+            t("Email en los hits de GA4"),
+            escapeHtml(t("{id} en {param}: {ejemplo}", { id: m.tid || "GA4", param: m.param, ejemplo: m.ejemplo })),
+            escapeHtml(t("Google prohíbe mandar datos personales a Analytics. Quita el email de la URL, del título o del parámetro antes de que salga el hit.")),
+            "https://support.google.com/analytics/answer/6366371")).join("") : ""}
           ${item.name === "Google Analytics 4" ? ga4DupWarnings.map((d) => {
             let ruta = d.dl;
             try { const u = new URL(d.dl); ruta = u.pathname + u.search; } catch (e) {}
-            return `<div class="tags-warn" title="${escapeHtml(d.dl)}">⚠ <strong>${t("page_view duplicado")}</strong>. ${escapeHtml(t("{id} lo ha enviado {n} veces seguidas para {ruta}.", { id: d.tid, n: d.count, ruta: ruta || t("esta página") }))} ${t("Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin")} <code>send_page_view: false</code>.</div>`;
+            return tagsAviso(
+              t("page_view duplicado"),
+              escapeHtml(t("{id} lo envió {n} veces en {ruta}", { id: d.tid, n: d.count, ruta: ruta || t("esta página") })),
+              t("Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin {codigo}.", { codigo: "<code>send_page_view: false</code>" }),
+              null, d.dl);
           }).join("") : ""}
         </div>`;
       }
 
       if (catKey === "google") {
+        const AYUDA_NO_SOPORTADO = "https://support.google.com/tagmanager/answer/17231523";
         if (noSoportado.gtmConId.length) {
-          html += `<div class="tags-warn">⚠ <strong>${t("Instalación que Google dejará de admitir")}</strong>. ${escapeHtml(t("{ids} se carga con gtm.js, que es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID, o pon el contenedor GTM-… en gtm.js.", { ids: noSoportado.gtmConId.join(", ") }))}</div>`;
+          html += tagsAviso(
+            t("Instalación que Google dejará de admitir"),
+            escapeHtml(t("{ids} cargado con gtm.js", { ids: noSoportado.gtmConId.join(", ") })),
+            escapeHtml(t("gtm.js es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID o pon el contenedor GTM-… en gtm.js.")),
+            AYUDA_NO_SOPORTADO);
         }
         if (noSoportado.configSueltos.length) {
-          html += `<div class="tags-warn">⚠ <strong>${t("Instalación que Google dejará de admitir")}</strong>. ${escapeHtml(t("La página solo carga gtm.js y configura {ids} con gtag('config'). Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.", { ids: noSoportado.configSueltos.join(", ") }))}</div>`;
+          html += tagsAviso(
+            t("Instalación que Google dejará de admitir"),
+            escapeHtml(t("gtag('config') de {ids} sin gtag.js", { ids: noSoportado.configSueltos.join(", ") })),
+            escapeHtml(t("La página solo carga gtm.js. Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.")),
+            AYUDA_NO_SOPORTADO);
         }
         html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
       }

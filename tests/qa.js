@@ -460,6 +460,7 @@ const CASOS = [
         await ev("navigateTo('tags'); runTagScan().then(() => 1)"); await espera(1500);
         const txt = await ev("document.getElementById('tagsResults').textContent");
         const dbgScripts = await ev("[...document.scripts].map(s => s.src).filter(Boolean).concat(performance.getEntriesByType('resource').filter(e => /id=/.test(e.name)).map(e => e.initiatorType + ' ' + e.name.slice(0, 110)))", web);
+        await ev("(() => { const a = document.querySelectorAll('#tagsResults .tags-aviso')[1]; if (a) a.open = true; return 1; })()");
         await foto('avisos-tags');
         await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
         const reglas = await ev("auditConsent(lastConsentData).map(f => f.ruleId).join()");
