@@ -3781,6 +3781,9 @@ function scanConsentMode() {
     effective: null,
     // Peticiones de píxeles publicitarios que no son de Google en esta página
     otherPixels: {},
+    // ¿Ha tocado el usuario la página? y cookies de medición nacidas en esta misma
+    // carga. Sirve para ver un consentimiento que la CMP da sola, sin que nadie acepte
+    visita: { interactuo: null, nuevas: [] },
     // Contexto: distingue "la web no tiene Consent Mode" de "no pudimos leerlo"
     hasDataLayer: false,
     hasGoogleTagData: false,
@@ -4027,7 +4030,8 @@ function scanConsentMode() {
     { name: "Iubenda", check: function () { return !!window._iub; } },
     { name: "TrustArc", check: function () { return !!window.truste; } },
     { name: "Osano", check: function () { return !!window.Osano; } },
-    { name: "Quantcast", check: function () { return !!window.__cmpapi || !!window.quantserve; } },
+    // window.quantserve es el píxel de medición de Quantcast, no su CMP
+    { name: "Quantcast", check: function () { return !!window.__cmpapi; } },
     { name: "Consentmanager", check: function () { return !!window.__cmp && typeof window.__cmp === "function"; } },
     { name: "CMP (TCF)", check: function () { return !!window.__tcfapi; } },
     { name: "Cookie Script", check: function () { return !!window.CookieScript; } },
@@ -4062,6 +4066,29 @@ function scanConsentMode() {
           break;
         }
       }
+    });
+  } catch (e) {}
+
+  // 6c. Visita. userActivation solo se activa con un clic, una tecla o un toque de
+  // verdad (hacer scroll no cuenta). Las cookies _ga, _gcl_au y _fbp llevan dentro
+  // cuándo se crearon: si es después de empezar esta carga, el navegador no tenía
+  // ninguna, así que tampoco podía haber un consentimiento guardado de otra visita.
+  try {
+    if (navigator.userActivation) result.visita.interactuo = !!navigator.userActivation.hasBeenActive;
+    var inicio = (performance.timeOrigin || (Date.now() - performance.now())) - 3000;
+    var NACE = [
+      { nombre: "_ga", re: /^GA\d\.\d\.\d+\.(\d{9,10})$/, ms: 1000 },
+      { nombre: "_gcl_au", re: /^\d\.\d\.\d+\.(\d{9,10})$/, ms: 1000 },
+      { nombre: "_fbp", re: /^fb\.\d\.(\d{12,13})\.\d+$/, ms: 1 },
+    ];
+    document.cookie.split(/;\s*/).forEach(function (par) {
+      var i = par.indexOf("=");
+      if (i < 1) return;
+      var nombre = par.slice(0, i), valor = par.slice(i + 1);
+      NACE.forEach(function (n) {
+        var m = nombre === n.nombre && n.re.exec(valor);
+        if (m && Number(m[1]) * n.ms >= inicio && result.visita.nuevas.indexOf(nombre) === -1) result.visita.nuevas.push(nombre);
+      });
     });
   } catch (e) {}
 
@@ -4739,6 +4766,30 @@ const CONSENT_AUDIT_RULES = [
           : t("El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k, n: px[k] });
       });
       return msgs.length ? msgs : null;
+    },
+  },
+  {
+    id: "consent-without-interaction",
+    title: t("Consentimiento aceptado sin que el usuario lo diga"),
+    description: t("Algunas CMPs dan el consentimiento solas, por ejemplo con una regla por país que no enseña el banner y acepta todo. Se detecta cuando llega un update que permite ad_storage o analytics_storage, nadie ha hecho clic ni pulsado una tecla en la página y las cookies de medición se han creado en esta misma carga, así que no había ninguna decisión guardada de otra visita. Para probarlo, borra los datos del sitio, recarga y escanea sin tocar la página."),
+    severity: "error",
+    docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ((ctx.data && ctx.data.visita && ctx.data.visita.nuevas) || []).join(", "); },
+    check: function (ctx) {
+      var v = ctx.data && ctx.data.visita;
+      if (!v || v.interactuo !== false || !v.nuevas || !v.nuevas.length) return;
+      var sig = (ctx.data && ctx.data.signals) || {};
+      var permitidas = ["ad_storage", "analytics_storage"].filter(function (k) { return sig[k] && sig[k].update === "granted"; });
+      if (!permitidas.length) return;
+      var px = (ctx.data && ctx.data.otherPixels) || {};
+      var pixeles = Object.keys(px).filter(function (k) { return px[k] > 0; });
+      var msg = t("Hay un update que permite {senales} y nadie ha tocado la página. Las cookies {cookies} se han creado en esta misma carga, así que no venía ninguna decisión de otra visita. Lo ha aceptado la CMP{cmp} por su cuenta. Si lo hace solo fuera de la UE, comprueba que a un visitante de la UE le sale el banner.", {
+        senales: permitidas.join(", "),
+        cookies: v.nuevas.join(", "),
+        cmp: ctx.data.cmp ? " (" + ctx.data.cmp + ")" : "",
+      });
+      if (pixeles.length) msg += " " + t("Con ese consentimiento también han enviado datos {pixeles}.", { pixeles: pixeles.join(", ") });
+      return msg;
     },
   },
   {

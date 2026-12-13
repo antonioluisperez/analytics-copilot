@@ -486,6 +486,45 @@ const CASOS = [
         if (!pix || !/^Meta \(\d+\)/.test(pix.dato || '')) return 'Consent: el aviso del píxel no enseña su dato: ' + JSON.stringify(pix);
         return /Píxeles que no son de Google/.test(pix.fallo || '') ? null : 'Consent: el veredicto no usa el título corto: ' + pix.fallo;
     }],
+    ['Consentimiento que la CMP acepta sola, sin que nadie toque la página', async () => {
+        // 1. El escaneo ve qué cookies de medición nacen en esta carga y si hubo gesto
+        await navegar(WEB);
+        const ahora = Math.floor(Date.now() / 1000);
+        await ev(`document.cookie = '_ga=GA1.1.123.${ahora}; path=/'; document.cookie = '_gcl_au=1.1.456.1600000000; path=/'; 1`, web);
+        // El píxel de medición de Quantcast no es una CMP
+        await ev("window.quantserve = function () {}; window.CookieScript = { instance: {} }; 1", web);
+        // El escaneo de verdad (executeScript desde el popup) no cuenta como gesto
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const real = await ev('({ v: lastConsentData.visita, cmp: lastConsentData.cmp })');
+        if (!real.v || real.v.interactuo !== false || real.v.nuevas.join() !== '_ga') return 'escaneo del popup: ' + JSON.stringify(real);
+        if (real.cmp !== 'Cookie Script') return 'CMP detectada: ' + real.cmp;
+        const fuente = await ev('scanConsentMode.toString()');
+        const antes = await ev(`(${fuente})().visita`, web);
+        await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: 5, y: 5, button: 'left', clickCount: 1 }, web);
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 5, y: 5, button: 'left', clickCount: 1 }, web);
+        const despues = await ev(`(${fuente})().visita`, web);
+        await ev("document.cookie = '_ga=; max-age=0; path=/'; document.cookie = '_gcl_au=; max-age=0; path=/'; 1", web);
+        await navegar(WEB);
+        if (!antes || antes.interactuo !== false || antes.nuevas.join() !== '_ga') return 'sin tocar la página: ' + JSON.stringify(antes);
+        if (!despues || despues.interactuo !== true) return 'tras un clic no cuenta como interacción: ' + JSON.stringify(despues);
+        // 2. La regla salta solo con update permitido, sin gesto y con cookies nuevas
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const r = await ev(`(() => {
+            const base = JSON.parse(JSON.stringify(lastConsentData));
+            base.signals = Object.assign({}, base.signals, { ad_storage: { default: 'denied', update: 'granted', current: 'granted' } });
+            base.visita = { interactuo: false, nuevas: ['_ga', '_fbp'] };
+            base.otherPixels = { Meta: 2 };
+            const tiene = (cambio) => { const d = JSON.parse(JSON.stringify(base)); cambio(d); return auditConsent(d).some(f => f.ruleId === 'consent-without-interaction'); };
+            const f = auditConsent(base).find(f => f.ruleId === 'consent-without-interaction');
+            return { msg: f && f.message, res: f && f.resumen, sev: f && f.severity,
+                otras: [tiene(d => d.visita.interactuo = true), tiene(d => d.visita.nuevas = []),
+                    tiene(d => d.signals.ad_storage = { default: 'granted', update: null, current: 'granted' }),
+                    tiene(d => d.signals.ad_storage = { default: 'denied', update: 'denied', current: 'denied' })].join() };
+        })()`);
+        if (!r.msg || r.sev !== 'error') return 'no salta con update permitido sin gesto: ' + JSON.stringify(r);
+        if (!/ad_storage/.test(r.msg) || !/Meta/.test(r.msg) || r.res !== '_ga, _fbp') return 'mensaje o dato incompletos: ' + JSON.stringify(r);
+        return r.otras === 'false,false,false,false' ? null : 'salta donde no debe (clic, sin cookies nuevas, solo default, update denegado): ' + r.otras;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

@@ -37,7 +37,7 @@ El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el q
 10 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
 
 🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
-🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 28 reglas.
+🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 29 reglas.
 📡 Debug: graba cada dataLayer.push con todos sus datos, agrupado por página, aunque cambies de página o de dominio. Sigue una compra de prueba entera sin abrir la consola. Y lanza tus propios eventos: genera el dataLayer.push() del funnel ecommerce completo.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
 📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
@@ -200,19 +200,20 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ## Actualización v1.11.0 (diciembre 2026)
 
-Tres avisos nuevos, sin permisos nuevos. Solo leen lo que la extensión ya leía de la página.
+Cuatro avisos nuevos, sin permisos nuevos. Solo leen lo que la extensión ya leía de la página.
 
 - Tag Scanner avisa de las instalaciones de Google tag que Google dejará de admitir (un G-, AW- o DC- cargado con gtm.js, o gtag('config') con solo gtm.js).
 - Tag Scanner avisa si un hit de GA4 lleva un email en la URL, el título o un parámetro. El email se enseña oculto (a***@dominio.com).
 - Consent avisa si píxeles que no son de Google (Meta, TikTok, Pinterest…) envían datos con ad_storage denegado.
+- Consent avisa si la CMP da el consentimiento sola, sin que nadie toque la página ni haya una decisión guardada de otra visita.
 - Los avisos de Tags y de la auditoría de Consent pasan a ser una línea con el porqué plegado.
 - Consent cambia de diseño: marcas dibujadas para cada señal y sin cajas.
 
 **Texto para "Qué hay de nuevo" (ES)**:
-> Tres avisos nuevos: instalaciones de Google tag que Google dejará de admitir en enero, emails que se cuelan en los hits de GA4 y píxeles de Meta, TikTok o Pinterest que envían datos sin consentimiento.
+> Cuatro avisos nuevos: instalaciones de Google tag que Google dejará de admitir en enero, emails que se cuelan en los hits de GA4, píxeles de Meta, TikTok o Pinterest que envían datos sin consentimiento y CMPs que aceptan el consentimiento solas, sin que nadie pulse el banner.
 
 **Texto para "Qué hay de nuevo" (EN)**:
-> Three new warnings: Google tag installations Google will stop supporting in January, emails leaking into GA4 hits, and Meta, TikTok or Pinterest pixels sending data without consent.
+> Four new warnings: Google tag installations Google will stop supporting in January, emails leaking into GA4 hits, Meta, TikTok or Pinterest pixels sending data without consent, and CMPs that grant consent on their own without anyone clicking the banner.
 
 ---
 

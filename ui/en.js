@@ -713,6 +713,11 @@ const I18N_EN = {
 
   "El píxel de {pixel} ha enviado 1 petición en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.": "The {pixel} pixel has sent 1 request on this page with ad_storage denied. If the user has not accepted or has rejected, that is tracking without consent: the CMP must block it until they accept.",
 
+  "Consentimiento aceptado sin que el usuario lo diga": "Consent accepted without the user saying so",
+  "Algunas CMPs dan el consentimiento solas, por ejemplo con una regla por país que no enseña el banner y acepta todo. Se detecta cuando llega un update que permite ad_storage o analytics_storage, nadie ha hecho clic ni pulsado una tecla en la página y las cookies de medición se han creado en esta misma carga, así que no había ninguna decisión guardada de otra visita. Para probarlo, borra los datos del sitio, recarga y escanea sin tocar la página.": "Some CMPs grant consent on their own, for example with a per-country rule that hides the banner and accepts everything. It is detected when an update grants ad_storage or analytics_storage, nobody has clicked or pressed a key on the page and the measurement cookies were created during this same load, so no decision was stored from an earlier visit. To test it, clear the site data, reload and scan without touching the page.",
+  "Hay un update que permite {senales} y nadie ha tocado la página. Las cookies {cookies} se han creado en esta misma carga, así que no venía ninguna decisión de otra visita. Lo ha aceptado la CMP{cmp} por su cuenta. Si lo hace solo fuera de la UE, comprueba que a un visitante de la UE le sale el banner.": "An update grants {senales} and nobody has touched the page. The {cookies} cookies were created during this same load, so no decision came from an earlier visit. The CMP{cmp} accepted on its own. If it only does this outside the EU, check that an EU visitor gets the banner.",
+  "Con ese consentimiento también han enviado datos {pixeles}.": "With that consent, {pixeles} also sent data.",
+
   "concedido": "granted",
 
 //@@FIN
