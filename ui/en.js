@@ -713,5 +713,7 @@ const I18N_EN = {
 
   "El píxel de {pixel} ha enviado 1 petición en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.": "The {pixel} pixel has sent 1 request on this page with ad_storage denied. If the user has not accepted or has rejected, that is tracking without consent: the CMP must block it until they accept.",
 
+  "concedido": "granted",
+
 //@@FIN
 };

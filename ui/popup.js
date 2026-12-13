@@ -4957,25 +4957,46 @@ function cmvFrase(data) {
   return t("Consentimiento parcial");
 }
 
+// Cada estado es una marca dibujada (concedido, denegado, sin elegir o sin definir).
+// La palabra va oculta para lectores de pantalla y en el title al pasar el ratón.
 function cmvCelda(v, opts) {
   var c = document.createElement("span");
+  var marca, texto, titulo;
   if (!v) {
     if (opts.ahora) {
       c.className = "cmv-v cmv-vacio";
-      c.textContent = t("sin elegir");
-      c.title = t("Sin update todavía. El usuario no ha interactuado con el banner");
+      marca = "i-marca-nada"; texto = t("sin elegir");
+      titulo = t("Sin update todavía. El usuario no ha interactuado con el banner");
     } else {
       c.className = "cmv-v " + (opts.sensible ? "cmv-nd" : "cmv-vacio");
-      c.textContent = t("sin definir");
-      c.title = opts.sensible
+      marca = "i-marca-nada"; texto = t("sin definir");
+      titulo = opts.sensible
         ? t("Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.")
         : t("Sin configurar. Para esta señal suele ser aceptable (por defecto se comporta como granted)");
     }
-    return c;
+  } else {
+    c.className = "cmv-v cmv-" + (v === "granted" ? "si" : "no");
+    marca = v === "granted" ? "i-marca-si" : "i-marca-no";
+    texto = v; titulo = v;
   }
-  c.className = "cmv-v cmv-" + (v === "granted" ? "si" : "no");
-  c.textContent = v;
+  c.title = titulo;
+  c.innerHTML = '<svg aria-hidden="true"><use href="#' + marca + '"/></svg><span class="cmv-txt"></span>';
+  c.querySelector(".cmv-txt").textContent = texto;
   return c;
+}
+
+function cmvLeyenda() {
+  var l = document.createElement("div");
+  l.className = "cmv-leyenda";
+  [["cmv-si", "i-marca-si", t("concedido")], ["cmv-no", "i-marca-no", t("denegado")],
+   ["cmv-nd", "i-marca-nada", t("sin definir")], ["cmv-vacio", "i-marca-nada", t("sin elegir")]].forEach(function (x) {
+    var it = document.createElement("span");
+    it.className = x[0];
+    it.innerHTML = '<svg aria-hidden="true"><use href="#' + x[1] + '"/></svg>';
+    it.appendChild(document.createTextNode(x[2]));
+    l.appendChild(it);
+  });
+  return l;
 }
 
 function renderConsentVista(data, est, findings, modo) {
@@ -5027,7 +5048,7 @@ function renderConsentVista(data, est, findings, modo) {
 
   var cab = document.createElement("div");
   cab.className = "cmv-r cmv-cab";
-  cab.innerHTML = "<span>" + t("Señal") + "</span><span>" + t("Al cargar") + "</span><span>" + t("Ahora") + "</span>";
+  cab.innerHTML = "<span>" + t("Señal") + "</span><span>" + t("Al cargar") + "</span><span></span><span>" + t("Ahora") + "</span>";
   consentSignalsBody.appendChild(cab);
   CMV_SENALES.forEach(function (k) {
     var sg = data.signals[k] || {};
@@ -5040,11 +5061,15 @@ function renderConsentVista(data, est, findings, modo) {
     nom.textContent = k;
     fila.appendChild(nom);
     fila.appendChild(cmvCelda(sg.default || null, { sensible: CMV_SENSIBLES.indexOf(k) !== -1 }));
+    var fl = document.createElement("span");
+    fl.className = "cmv-flecha"; fl.setAttribute("aria-hidden", "true"); fl.textContent = "→";
+    fila.appendChild(fl);
     // Si hubo update pero no tocó esta señal, sigue valiendo el default
     var ahora = est.hasAnyUpdate ? (sg.update || sg.default || null) : null;
     fila.appendChild(cmvCelda(ahora, { ahora: true }));
     consentSignalsBody.appendChild(fila);
   });
+  consentSignalsBody.appendChild(cmvLeyenda());
 }
 
 function renderConsentResults(data) {
@@ -5208,7 +5233,7 @@ function renderConsentResults(data) {
     if (nWarn) parts.push('<span class="cm-audit-count cm-count-warn">' + (nWarn > 1 ? t("{n} avisos", { n: nWarn }) : t("1 aviso")) + '</span>');
     if (nInfo) parts.push('<span class="cm-audit-count cm-count-info">' + nInfo + ' info</span>');
     if (!parts.length) parts.push('<span class="cm-audit-count cm-count-ok">' + t("todo correcto") + ' ✓</span>');
-    consentAuditSummary.innerHTML = t("Auditoría") + ' ' + parts.join(" ");
+    consentAuditSummary.innerHTML = t("Auditoría") + '. <span class="cm-audit-cuentas">' + parts.join(", ") + '</span>';
   }
   if (consentAuditDetails) consentAuditDetails.open = nErr > 0;
   consentAuditSection.classList.remove("hidden");

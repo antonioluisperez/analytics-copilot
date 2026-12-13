@@ -2702,47 +2702,41 @@ body.panel-mode #lateralBtn { display: none; }
   transform: rotate(90deg);
 }
 
-.cm-audit-count {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 9px;
-}
-.cm-count-err  { background: var(--error-bg); color: var(--error); }
-.cm-count-warn { background: hsl(45, 95%, 92%); color: hsl(35, 90%, 32%); }
-.cm-count-info { background: var(--primary-light); color: var(--primary); }
-.cm-count-ok   { background: var(--success-bg); color: var(--success); }
+/* Cuentas de la auditoría: texto de color, sin insignias */
+.cm-audit-count { font-size: 12px; font-weight: 600; }
+.cm-count-err  { color: var(--error); }
+.cm-count-warn { color: hsl(35, 90%, 32%); }
+.cm-count-info { color: var(--text-secondary); font-weight: 500; }
+.cm-count-ok   { color: var(--success); }
 
 /* =============================================
    Consent Mode — sub-pestañas + tabla de señales
    ============================================= */
 
+/* Pestañas de texto con subrayado (Consent y Debug) */
 .cm-tabs {
   display: flex;
-  gap: 4px;
+  gap: 20px;
   margin: 0 12px 12px;
-  padding: 4px;
-  background: var(--bg-muted);
-  border-radius: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .cm-tab {
-  flex: 1;
-  padding: 8px 10px;
+  padding: 0 0 8px;
   border: none;
-  border-radius: 8px;
   background: transparent;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: color 0.15s;
 }
+.cm-tab:hover { color: var(--text-primary); }
+.cm-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
 
 .cm-tab.is-active {
-  background: var(--bg-card);
   color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 -2px 0 var(--text-primary);
 }
 
 /* Tabla de señales: grande, solo estados */
@@ -3169,14 +3163,13 @@ body.panel-mode #lateralBtn { display: none; }
   color: var(--text-secondary);
 }
 
-/* Severidades de la auditoría: fondo y borde suaves del color de la severidad */
-.cm-audit-error { background: var(--error-bg); border-color: hsl(0, 80%, 88%); }
+/* Hallazgos planos: un filete entre filas y el color solo en el icono */
+#consentAuditBody { gap: 0; }
+#consentAuditBody .cm-audit-item { background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; }
+#consentAuditBody .cm-audit-item:last-child { border-bottom: none; }
 .cm-audit-error .cm-audit-icon { color: var(--error); }
-.cm-audit-warn { background: hsl(45, 100%, 96%); border-color: hsl(45, 90%, 75%); }
 .cm-audit-warn .cm-audit-icon { color: hsl(32, 85%, 34%); }
-.cm-audit-info { background: var(--bg-card); border-color: var(--border); }
-.cm-audit-info .cm-audit-icon { color: var(--primary); }
-.cm-audit-ok { background: var(--success-bg); border-color: hsl(142, 45%, 80%); }
+.cm-audit-info .cm-audit-icon { color: var(--text-muted); }
 .cm-audit-ok .cm-audit-icon { color: var(--success); }
 
 /* Hallazgo plegable: título y dato clave en una línea, el porqué detrás de "Más info" */
@@ -3186,7 +3179,7 @@ body.panel-mode #lateralBtn { display: none; }
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 9px 0;
   cursor: pointer;
   list-style: none;
 }
@@ -3199,7 +3192,7 @@ body.panel-mode #lateralBtn { display: none; }
 .cm-aviso > summary:hover .cm-aviso-mas { text-decoration: underline; text-underline-offset: 2px; }
 .cm-aviso-cerrar, .cm-aviso[open] .cm-aviso-abrir { display: none; }
 .cm-aviso[open] .cm-aviso-cerrar { display: inline; }
-.cm-aviso-cuerpo { padding: 0 10px 10px 31px; font-size: 11.5px; line-height: 1.45; color: var(--text-secondary); }
+.cm-aviso-cuerpo { padding: 0 0 10px 22px; font-size: 11.5px; line-height: 1.45; color: var(--text-secondary); }
 .cm-aviso-cuerpo p { margin: 0 0 6px; }
 .cm-aviso-cuerpo a { font-weight: 600; color: var(--text-primary); }
 
@@ -3920,15 +3913,14 @@ body.shot-page {
 }
 #tabConsent button, #tabConsent input { font-family: inherit; }
 
+/* Veredicto sin caja: icono, titular y un filete debajo */
 .cmv-ver {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin: 0 12px 10px;
-  padding: 11px 10px 11px 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  margin: 0 12px 12px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--border);
 }
 .cmv-ico { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--text-muted); }
 .cmv-ico svg { width: 100%; height: 100%; }
@@ -3938,40 +3930,33 @@ body.shot-page {
 .cmv-ver-txt { flex: 1; min-width: 0; }
 .cmv-titular { font-size: 15.5px; font-weight: 600; line-height: 1.25; color: var(--cmv-ink); }
 .cmv-lead { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--text-secondary); }
-.cmv-fallos { margin: 6px 0 0 16px; font-size: 12px; line-height: 1.4; color: var(--cmv-no); }
+.cmv-fallos { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--cmv-no); }
 .cmv-fallos li + li { margin-top: 3px; }
 .cmv-tools { display: flex; gap: 2px; flex: none; }
 
-.cmv-tabla {
-  margin: 0 12px 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-}
+/* Señales: una marca dibujada por estado, sin cajas ni fondos */
+.cmv-tabla { margin: 0 12px 14px; }
 .cmv-r {
   display: grid;
-  grid-template-columns: 1fr 84px 84px;
-  gap: 8px;
+  grid-template-columns: 1fr 56px 16px 56px;
   align-items: center;
-  padding: 0 12px;
-  height: 29px;
-  border-top: 1px solid var(--border);
+  height: 27px;
 }
-.cmv-cab { border-top: 0; height: 26px; background: var(--bg-muted); font-size: 11.5px; color: var(--text-secondary); }
+.cmv-cab { height: 22px; font-size: 11px; color: var(--text-muted); }
 .cmv-cab span + span { text-align: center; }
 .cmv-nombre { font-size: 12.5px; font-weight: 500; color: var(--cmv-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmv-v {
-  text-align: center;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 20px;
-  border-radius: 5px;
-}
-.cmv-si { color: var(--cmv-si); background: var(--cmv-si-bg); }
-.cmv-no { color: var(--cmv-no); background: var(--cmv-no-bg); }
-.cmv-nd { color: var(--cmv-oc); background: var(--cmv-oc-bg); }
-.cmv-vacio { color: var(--text-hint); font-weight: 500; }
+.cmv-v { display: flex; justify-content: center; }
+.cmv-v svg { width: 16px; height: 16px; }
+.cmv-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cmv-flecha { text-align: center; font-size: 11px; color: var(--border); }
+.cmv-si { color: var(--cmv-si); }
+.cmv-no { color: var(--cmv-no); }
+.cmv-nd { color: var(--cmv-oc); }
+.cmv-vacio { color: var(--text-hint); }
+.cmv-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11px; }
+.cmv-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.cmv-leyenda svg { width: 12px; height: 12px; }
+.cmv-leyenda .cmv-vacio { color: var(--text-muted); }
 
 /* En Consent, los títulos de sección en frase normal, sin mayúsculas */
 #tabConsent .cm-section-title,
@@ -4124,6 +4109,20 @@ body.shot-page .scroll-sombra { display: none; }
 }
 
 /* Debug: pestañas "Pushes en vivo" y "Lanzar un evento" */
-.dbg-tabs { margin: 0 0 14px; }
+.dbg-tabs { margin: 8px 0 14px; }
 /* El generador traía 16 px de margen propio a los lados; dentro de Debug se alinea con las pestañas */
 #dbgLanzar { margin: -12px -16px 0; }
+#consentAuditBody div.cm-audit-item { padding: 9px 0; font-size: 12px; }
+
+/* Consent sin cajas: desplegables, historial y pings como texto con filetes */
+#tabConsent .cm-details { margin: 0 12px 10px; background: none; border: none; border-radius: 0; overflow: visible; }
+#tabConsent .cm-details-summary { padding: 6px 0; font-size: 12px; font-weight: 700; }
+#tabConsent .cm-details-body { padding: 4px 0 10px; border-top: none; }
+#tabConsent .cm-details-body .cm-codes { padding: 0; }
+#tabConsent .cm-history-entry { background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 8px 0; margin: 0; }
+#tabConsent .cm-history-entry:last-child { border-bottom: none; }
+#tabConsent .cm-history-action { padding: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+#tabConsent .cm-history-default { color: var(--text-muted); }
+#tabConsent .cm-history-update { color: var(--success); }
+#tabConsent .cm-network-hit { background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 7px 0; margin: 0; }
+.cm-audit-cuentas { font-weight: 600; }

@@ -206,6 +206,7 @@ Tres avisos nuevos, sin permisos nuevos. Solo leen lo que la extensión ya leía
 - Tag Scanner avisa si un hit de GA4 lleva un email en la URL, el título o un parámetro. El email se enseña oculto (a***@dominio.com).
 - Consent avisa si píxeles que no son de Google (Meta, TikTok, Pinterest…) envían datos con ad_storage denegado.
 - Los avisos de Tags y de la auditoría de Consent pasan a ser una línea con el porqué plegado.
+- Consent cambia de diseño: marcas dibujadas para cada señal y sin cajas.
 
 **Texto para "Qué hay de nuevo" (ES)**:
 > Tres avisos nuevos: instalaciones de Google tag que Google dejará de admitir en enero, emails que se cuelan en los hits de GA4 y píxeles de Meta, TikTok o Pinterest que envían datos sin consentimiento.
