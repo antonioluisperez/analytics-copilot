@@ -3169,15 +3169,39 @@ body.panel-mode #lateralBtn { display: none; }
   color: var(--text-secondary);
 }
 
-/* Severidades de la auditoría (color del icono + borde) */
-.cm-audit-error { border-left: 3px solid var(--error); }
+/* Severidades de la auditoría: fondo y borde suaves del color de la severidad */
+.cm-audit-error { background: var(--error-bg); border-color: hsl(0, 80%, 88%); }
 .cm-audit-error .cm-audit-icon { color: var(--error); }
-.cm-audit-warn { border-left: 3px solid hsl(45, 90%, 50%); }
-.cm-audit-warn .cm-audit-icon { color: hsl(35, 90%, 40%); }
-.cm-audit-info { border-left: 3px solid var(--primary); }
+.cm-audit-warn { background: hsl(45, 100%, 96%); border-color: hsl(45, 90%, 75%); }
+.cm-audit-warn .cm-audit-icon { color: hsl(32, 85%, 34%); }
+.cm-audit-info { background: var(--bg-card); border-color: var(--border); }
 .cm-audit-info .cm-audit-icon { color: var(--primary); }
-.cm-audit-ok { border-left: 3px solid var(--success); }
+.cm-audit-ok { background: var(--success-bg); border-color: hsl(142, 45%, 80%); }
 .cm-audit-ok .cm-audit-icon { color: var(--success); }
+
+/* Hallazgo plegable: título y dato clave en una línea, el porqué detrás de "Más info" */
+.cm-aviso { display: block; padding: 0; border-radius: 8px; }
+.cm-aviso > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.cm-aviso > summary::-webkit-details-marker { display: none; }
+.cm-aviso > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-radius: 8px; }
+.cm-aviso-txt { min-width: 0; }
+.cm-aviso-txt strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+.cm-aviso-txt span { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cm-aviso-mas { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.cm-aviso > summary:hover .cm-aviso-mas { text-decoration: underline; text-underline-offset: 2px; }
+.cm-aviso-cerrar, .cm-aviso[open] .cm-aviso-abrir { display: none; }
+.cm-aviso[open] .cm-aviso-cerrar { display: inline; }
+.cm-aviso-cuerpo { padding: 0 10px 10px 31px; font-size: 11.5px; line-height: 1.45; color: var(--text-secondary); }
+.cm-aviso-cuerpo p { margin: 0 0 6px; }
+.cm-aviso-cuerpo a { font-weight: 600; color: var(--text-primary); }
 
 /* Badges del historial de consent (default / update) */
 .cm-history-default {

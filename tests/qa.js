@@ -400,9 +400,11 @@ const CASOS = [
             const titulo = document.querySelector('#tabDataLayer .tool-back-title').textContent;
             document.querySelector('[data-dbgtab="vivo"]').click();
             const vivo = !document.getElementById('dbgVivo').classList.contains('hidden') && document.getElementById('dbgLanzar').classList.contains('hidden');
+            // Las pestañas de Debug no pueden tocar las de Consent (comparten clase)
+            const consentIntacto = document.querySelector('[data-cmtab="estado"]').classList.contains('is-active') && !document.getElementById('cmTabEstado').classList.contains('hidden');
             navigateHome();
             const botones = [...document.querySelectorAll('.header-actions .shot-icon-btn:not(.hidden)')].map(b => getComputedStyle(b).borderColor);
-            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
+            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, consentIntacto, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
         })()`);
         await foto('inicio');
         await ev("navigateTo('events'); shotShowResult(true); 1"); await espera(500);
@@ -411,6 +413,7 @@ const CASOS = [
         if (r.n !== 9 || r.distintos !== 9) return r.n + ' tarjetas con ' + r.distintos + ' colores distintos';
         if (!r.lanzar || r.titulo !== 'Debug') return 'Eventos GA4 no abre "Lanzar un evento" en Debug: ' + JSON.stringify(r);
         if (!r.vivo) return 'la pestaña "Pushes en vivo" no vuelve';
+        if (!r.consentIntacto) return 'pulsar las pestañas de Debug deja Consent sin su pestaña Estado';
         return r.azules ? r.azules + ' botones de la cabecera en azul sin usarlos' : null;
     }],
     ['Avisos de instalación no soportada, emails en GA4 y píxeles con la publicidad denegada', async () => {
@@ -464,10 +467,24 @@ const CASOS = [
         await foto('avisos-tags');
         await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
         const reglas = await ev("auditConsent(lastConsentData).map(f => f.ruleId).join()");
+        // En Consent cada regla es una línea con su dato y el porqué plegado
+        const pix = await ev(`(() => {
+            const d = document.querySelector('#consentAuditBody .cm-aviso[data-regla="non-google-pixels-denied"]');
+            if (!d) return null;
+            document.getElementById('consentAuditDetails').open = true;
+            d.open = true; d.scrollIntoView();
+            return { dato: d.querySelector('.cm-aviso-txt span')?.textContent, cerrado: getComputedStyle(d.querySelector('.cm-aviso-cuerpo')).display,
+                fallo: document.querySelector('#consentFallos li')?.textContent };
+        })()`);
+        await ev("document.body.style.maxHeight = 'none'; 1");
+        await foto('avisos-consent');
+        await ev("document.body.style.maxHeight = ''; 1");
         await navegar(WEB);
         if ((txt.match(/dejará de admitir/g) || []).length !== 2) return 'avisos.html: faltan avisos de instalación no soportada. Scripts: ' + JSON.stringify(dbgScripts);
         if (!/Email en los hits de GA4/.test(txt) || !/a\*\*\*@gmail\.com/.test(txt)) return 'avisos.html: falta el aviso del email';
-        return /non-google-pixels-denied/.test(reglas) ? null : 'avisos.html: falta el aviso del píxel de Meta (' + reglas + ')';
+        if (!/non-google-pixels-denied/.test(reglas)) return 'avisos.html: falta el aviso del píxel de Meta (' + reglas + ')';
+        if (!pix || !/^Meta \(\d+\)/.test(pix.dato || '')) return 'Consent: el aviso del píxel no enseña su dato: ' + JSON.stringify(pix);
+        return /Píxeles que no son de Google/.test(pix.fallo || '') ? null : 'Consent: el veredicto no usa el título corto: ' + pix.fallo;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');

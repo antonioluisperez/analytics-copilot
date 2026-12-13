@@ -706,5 +706,12 @@ const I18N_EN = {
   "gtag('config') de {ids} sin gtag.js": "gtag('config') for {ids} without gtag.js",
   "La página solo carga gtm.js. Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.": "The page only loads gtm.js. Google is soon changing GTM snippets so they ignore those config commands (announced for January 2027). Also load gtag.js or configure the tag inside GTM.",
 
+  "{n} hits": "{n} hits",
+  "{n} pings sin consentimiento": "{n} pings without consent",
+  "{n} casos": "{n} cases",
+  "Documentación": "Documentation",
+
+  "El píxel de {pixel} ha enviado 1 petición en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.": "The {pixel} pixel has sent 1 request on this page with ad_storage denied. If the user has not accepted or has rejected, that is tracking without consent: the CMP must block it until they accept.",
+
 //@@FIN
 };

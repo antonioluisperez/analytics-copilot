@@ -4491,6 +4491,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Para tráfico EEE/UK, ePrivacy y RGPD exigen que las señales que implican cookies no esenciales partan de default='denied'. El ejemplo oficial de Google cubre ad_storage, ad_user_data, ad_personalization y analytics_storage; personalization_storage se incluye como buena práctica de esta auditoría. Un default 'granted' implica tracking antes del consentimiento."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ctx.SENSITIVE.filter(function (k) { return ctx.getDef(k) === "granted"; }).join(", "); },
     check: function (ctx) {
       var msgs = [];
       ctx.SENSITIVE.forEach(function (k) {
@@ -4662,6 +4663,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Si a una señal de almacenamiento no le llega ningún default ni update que se aplique al visitante, Google le pone un valor implícito según su país. Fuera de la zona que exige consentimiento ese valor es permitido: las etiquetas escriben cookies y gcs marca la señal con «-», como si no estuviera definida."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/concepts/consent-mode",
+    resumen: function (ctx) { return ctx.implicitGranted.filter(function (k) { return k === "ad_storage" || k === "analytics_storage"; }).join(", "); },
     check: function (ctx) {
       var msgs = ctx.implicitGranted.filter(function (k) { return k === "ad_storage" || k === "analytics_storage"; })
         .map(function (k) {
@@ -4676,6 +4678,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("El gcd de cada hit dice si Consent Mode estaba activo cuando salió. Si la página tiene default pero algún hit dice que no, ese hit se disparó antes del gtag('consent','default') y salió sin ninguna regla de consentimiento."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return t("{n} hits", { n: ctx.hitsSinConsent.length }); },
     check: function (ctx) {
       if (ctx.hasAnyDefault && ctx.hitsSinConsent.length) {
         return t("{n} hits salieron antes de que la página fijara el consentimiento (su gcd dice que Consent Mode no estaba activo). El gtag('consent','default') tiene que ejecutarse antes de cargar gtag o GTM.", { n: ctx.hitsSinConsent.length });
@@ -4688,6 +4691,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Google permite fijar defaults de consentimiento en la configuración de la etiqueta o del flujo. Cuando se usan, sustituyen al gtag('consent','default') de la página, así que la página puede decir una cosa y los hits otra."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ctx.gcdFlags && ctx.gcdFlags.scoped ? gcdScopedList(ctx.gcdFlags.scoped) : ""; },
     check: function (ctx) {
       var sc = ctx.gcdFlags && ctx.gcdFlags.scoped;
       if (sc && sc.used) {
@@ -4725,11 +4729,14 @@ const CONSENT_AUDIT_RULES = [
     description: t("Consent Mode solo controla las etiquetas de Google. Los píxeles de Meta, TikTok, Pinterest y demás los tiene que bloquear la CMP hasta que el usuario acepte. Si envían datos con ad_storage denegado, es tracking sin consentimiento. Para comprobarlo, recarga y escanea antes de responder al banner, y otra vez después de rechazar."),
     severity: "error",
     docs: "https://www.cnil.fr/fr/cookies-et-autres-traceurs",
+    resumen: function (ctx) { var px = (ctx.data && ctx.data.otherPixels) || {}; return Object.keys(px).filter(function (k) { return px[k] > 0; }).map(function (k) { return k + " (" + px[k] + ")"; }).join(", "); },
     check: function (ctx) {
       if (!ctx.adDenegado) return;
       var px = (ctx.data && ctx.data.otherPixels) || {};
       var msgs = Object.keys(px).filter(function (k) { return px[k] > 0; }).map(function (k) {
-        return t("El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k, n: px[k] });
+        return px[k] === 1
+          ? t("El píxel de {pixel} ha enviado 1 petición en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k })
+          : t("El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k, n: px[k] });
       });
       return msgs.length ? msgs : null;
     },
@@ -4811,6 +4818,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Se detectaron hits de Google enviados con todo el consentimiento denegado (gcs=G100). Es el comportamiento del modo Avanzado. Válido para Google, pero algunas autoridades europeas lo cuestionan; confirma que encaja con tu política de privacidad."),
     severity: "info",
     docs: "https://support.google.com/analytics/answer/9976101",
+    resumen: function (ctx) { return t("{n} pings sin consentimiento", { n: ctx.deniedPings.length }); },
     check: function (ctx) {
       if (ctx.deniedPings.length > 0) {
         return t("Se enviaron {n} pings cookieless con el consentimiento denegado (modo Avanzado). Confirma que tu política de privacidad lo contempla.", { n: ctx.deniedPings.length });
@@ -4910,8 +4918,10 @@ function auditConsent(data) {
     try { result = rule.check(ctx); } catch (e) { continue; }
     if (!result) continue;
     var msgs = Array.isArray(result) ? result : [result];
+    var res = "";
+    try { res = rule.resumen ? rule.resumen(ctx) || "" : ""; } catch (e) {}
     for (var j = 0; j < msgs.length; j++) {
-      findings.push({ severity: rule.severity, message: msgs[j], ruleId: rule.id });
+      findings.push({ severity: rule.severity, message: msgs[j], ruleId: rule.id, titulo: rule.title, resumen: res, docs: rule.docs });
     }
     if (rule.terminal) return findings;
   }
@@ -5003,9 +5013,10 @@ function renderConsentVista(data, est, findings, modo) {
   consentLead.textContent = lead;
 
   consentFallos.innerHTML = "";
-  errores.slice(0, 3).forEach(function (f) {
+  var vistas = {};
+  errores.filter(function (f) { var nueva = !vistas[f.ruleId]; vistas[f.ruleId] = true; return nueva; }).slice(0, 3).forEach(function (f) {
     var li = document.createElement("li");
-    li.textContent = f.message;
+    li.textContent = (f.titulo || f.message) + (f.resumen ? " (" + f.resumen + ")" : "");
     consentFallos.appendChild(li);
   });
   consentFallos.classList.toggle("hidden", !errores.length);
@@ -5142,14 +5153,50 @@ function renderConsentResults(data) {
   var findings = auditConsent(data);
   var AUDIT_ICONS = { ok: "i-check-circle", info: "i-info", warn: "i-info", error: "i-ban" };
   consentAuditBody.innerHTML = "";
+  // Una fila por regla: el título y el dato clave a la vista, el porqué plegado
+  var grupos = [], porRegla = {};
   findings.forEach(function (f) {
-    var row = document.createElement("div");
-    row.className = "cm-audit-item cm-audit-" + f.severity;
-    row.innerHTML =
-      '<span class="cm-audit-icon"><svg><use href="#' + (AUDIT_ICONS[f.severity] || "i-info") + '"/></svg></span>' +
-      '<span class="cm-audit-msg"></span>';
-    row.querySelector(".cm-audit-msg").textContent = f.message;
-    consentAuditBody.appendChild(row);
+    var k = f.ruleId || "_" + grupos.length;
+    if (!porRegla[k]) { porRegla[k] = { f: f, msgs: [] }; grupos.push(porRegla[k]); }
+    porRegla[k].msgs.push(f.message);
+  });
+  grupos.forEach(function (g) {
+    var f = g.f;
+    var ico = '<span class="cm-audit-icon"><svg><use href="#' + (AUDIT_ICONS[f.severity] || "i-info") + '"/></svg></span>';
+    if (!f.ruleId) {
+      var row = document.createElement("div");
+      row.className = "cm-audit-item cm-audit-" + f.severity;
+      row.innerHTML = ico + '<span class="cm-audit-msg"></span>';
+      row.querySelector(".cm-audit-msg").textContent = f.message;
+      consentAuditBody.appendChild(row);
+      return;
+    }
+    var det = document.createElement("details");
+    det.className = "cm-audit-item cm-aviso cm-audit-" + f.severity;
+    det.dataset.regla = f.ruleId;
+    var sum = document.createElement("summary");
+    sum.innerHTML = ico + '<span class="cm-aviso-txt"><strong></strong><span></span></span>' +
+      '<span class="cm-aviso-mas"><span class="cm-aviso-abrir">' + t("Más info") + '</span><span class="cm-aviso-cerrar">' + t("Menos") + '</span></span>';
+    sum.querySelector(".cm-aviso-txt strong").textContent = f.titulo || f.message;
+    var dato = sum.querySelector(".cm-aviso-txt span");
+    dato.textContent = f.resumen || (g.msgs.length > 1 ? t("{n} casos", { n: g.msgs.length }) : "");
+    if (!dato.textContent) dato.remove();
+    var cuerpo = document.createElement("div");
+    cuerpo.className = "cm-aviso-cuerpo";
+    g.msgs.forEach(function (m) {
+      var p = document.createElement("p");
+      p.textContent = m;
+      cuerpo.appendChild(p);
+    });
+    if (f.docs) {
+      var a = document.createElement("a");
+      a.href = f.docs; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = t("Documentación");
+      cuerpo.appendChild(a);
+    }
+    det.appendChild(sum);
+    det.appendChild(cuerpo);
+    consentAuditBody.appendChild(det);
   });
   // Resumen compacto en el summary; sólo se auto-abre si hay errores
   var nErr = findings.filter(function (f) { return f.severity === "error"; }).length;
@@ -5343,9 +5390,10 @@ function renderGcdCalc() {
 if (consentGcdCalcInput) consentGcdCalcInput.addEventListener("input", renderGcdCalc);
 
 // ---- Sub-pestañas del Consent (Estado / Pings) ----
-document.querySelectorAll(".cm-tab").forEach(function (btn) {
+// Solo las de Consent (data-cmtab): Debug usa la misma clase para sus pestañas
+document.querySelectorAll(".cm-tab[data-cmtab]").forEach(function (btn) {
   btn.addEventListener("click", function () {
-    document.querySelectorAll(".cm-tab").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+    document.querySelectorAll(".cm-tab[data-cmtab]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
     var key = btn.dataset.cmtab;
     var estado = document.getElementById("cmTabEstado");
     var hits = document.getElementById("cmTabHits");
