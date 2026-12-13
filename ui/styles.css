@@ -3935,7 +3935,7 @@ body.shot-page {
 .cmv-tools { display: flex; gap: 2px; flex: none; }
 
 /* Señales: una marca dibujada por estado, sin cajas ni fondos */
-.cmv-tabla { margin: 0 12px 14px; }
+.cmv-tabla { margin: 0 12px 20px; }
 .cmv-r {
   display: grid;
   grid-template-columns: 1fr 56px 16px 56px;
@@ -3953,7 +3953,7 @@ body.shot-page {
 .cmv-no { color: var(--cmv-no); }
 .cmv-nd { color: var(--cmv-oc); }
 .cmv-vacio { color: var(--text-hint); }
-.cmv-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11px; }
+.cmv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; }
 .cmv-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
 .cmv-leyenda svg { width: 12px; height: 12px; }
 .cmv-leyenda .cmv-vacio { color: var(--text-muted); }
