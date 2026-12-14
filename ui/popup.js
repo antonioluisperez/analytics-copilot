@@ -1337,6 +1337,14 @@ function scanPageTags() {
     });
   } catch (e) {}
 
+  // Todos los hits de GA4 con datos en la URL, para buscar emails (datos personales)
+  var ga4Hits = [];
+  try {
+    performance.getEntriesByType("resource").forEach(function (e) {
+      if (ga4Hits.length < 300 && /\/g\/collect(\?|$)/.test(e.name)) ga4Hits.push(e.name);
+    });
+  } catch (e) {}
+
   // Cargadores de Google y hits de GA4 que ha pedido la página, para saber desde
   // qué dominio se sirven (Google tag gateway, server-side o directo a Google)
   var googleResources = [];
@@ -1350,6 +1358,7 @@ function scanPageTags() {
 
   return {
     ga4PageViews: ga4PageViews,
+    ga4Hits: ga4Hits,
     googleResources: googleResources,
     scripts: scriptSrcs,
     iframes: iframeSrcs,
@@ -1430,6 +1439,66 @@ function googleTagRoutesHtml(rutas) {
   return h + `</div>`;
 }
 
+// Instalaciones que Google dejará de admitir (support.google.com/tagmanager/answer/17231523):
+// un ID de Google tag (G-, AW-, DC-) cargado con gtm.js, o una página con gtm.js que
+// configura etiquetas con gtag('config') sin cargar gtag.js. Google cambia los snippets
+// de GTM para que dejen de esperar esos config (anunciado para enero de 2027).
+function googleTagNoSoportado(ctx) {
+  // Solo scripts: los pings de medición (/a?id=G-…, /td?id=G-…) también llevan ?id=
+  const urls = (ctx.scripts || []).concat((ctx.googleResources || []).filter((r) => r.type === "script").map((r) => r.url));
+  const gtmConId = new Set();
+  let hayGtm = false, hayGtag = false;
+  for (const raw of urls) {
+    let u;
+    try { u = new URL(raw); } catch (e) { continue; }
+    const id = (u.searchParams.get("id") || "").toUpperCase();
+    if (/\/gtm\.js$/.test(u.pathname)) {
+      if (/^(G|AW|DC)-/.test(id)) gtmConId.add(id);
+      else if (/^GTM-/.test(id)) hayGtm = true;
+    } else if (u.searchParams.has("cx")) {
+      // gtag.js que carga GTM por su cuenta (…&cx=c): no es el snippet de la web
+      continue;
+    } else if (/\/gtag\/js$/.test(u.pathname) || /^(G|GT|AW|DC)-/.test(id)) {
+      // gtag.js, también servido desde una ruta propia (Google tag gateway)
+      hayGtag = true;
+    }
+  }
+  const configSueltos = hayGtm && !hayGtag
+    ? [...new Set((ctx.dataLayerConfigs || []).map((x) => String(x).toUpperCase()).filter((x) => /^(G|AW|DC)-/.test(x)))]
+    : [];
+  return { gtmConId: [...gtmConId], configSueltos };
+}
+
+// Emails en los hits de GA4: Google prohíbe mandar datos personales a Analytics y
+// suelen colarse por la URL (dl, dr), el título (dt), el user_id o un parámetro.
+// Solo se mira lo que va en la URL del hit; los eventos agrupados en el cuerpo de
+// un POST no se ven desde aquí.
+const GA4_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+function ga4EmailsEnHits(urls) {
+  const vistos = new Map();
+  for (const raw of urls || []) {
+    let u;
+    try { u = new URL(raw); } catch (e) { continue; }
+    const tid = u.searchParams.get("tid") || "";
+    for (const [k, v] of u.searchParams) {
+      if (!/^(dl|dr|dt|uid|ep\..+|epn\..+|up\..+|upn\..+)$/.test(k)) continue;
+      let val = v;
+      try { val = decodeURIComponent(v); } catch (e) {}
+      const m = val.match(GA4_EMAIL_RE);
+      if (!m) continue;
+      const clave = tid + "|" + k;
+      if (!vistos.has(clave)) vistos.set(clave, { tid, param: k, ejemplo: ga4EmailOculto(m[0]), n: 0 });
+      vistos.get(clave).n++;
+    }
+  }
+  return [...vistos.values()];
+}
+// a***@dominio.com: se ve qué es sin enseñar el dato entero
+function ga4EmailOculto(email) {
+  const i = email.indexOf("@");
+  return email.slice(0, 1) + "***" + email.slice(i);
+}
+
 // page_view de GA4 duplicados: el mismo ID de medición manda page_view para la
 // misma URL varias veces en pocos segundos. Suele ser GTM y gtag a la vez, dos
 // etiquetas de configuración o un page_view manual sin send_page_view: false.
@@ -1459,6 +1528,19 @@ function ga4DuplicatePageViews(hits) {
     }
   }
   return dups;
+}
+
+// Aviso de Tags en una línea (qué pasa y el dato clave) y la explicación detrás de
+// "Más info". `detalle` y `explicacion` llegan ya escapados (pueden llevar <code>).
+function tagsAviso(titulo, detalle, explicacion, ayuda, tooltip) {
+  return `<details class="tags-warn tags-aviso"${tooltip ? ` title="${escapeHtml(tooltip)}"` : ""}>
+    <summary>
+      <svg class="tags-aviso-ico" aria-hidden="true"><use href="#i-alert"/></svg>
+      <span class="tags-aviso-txt"><strong>${escapeHtml(titulo)}</strong><span>${detalle}</span></span>
+      <span class="tags-aviso-mas"><span class="tags-aviso-abrir">${t("Más info")}</span><span class="tags-aviso-cerrar">${t("Menos")}</span></span>
+    </summary>
+    <div class="tags-aviso-cuerpo">${explicacion}${ayuda ? ` <a href="${ayuda}" target="_blank" rel="noopener noreferrer">${t("Ayuda de Google")}</a>` : ""}</div>
+  </details>`;
 }
 
 async function runTagScan() {
@@ -1605,6 +1687,8 @@ async function runTagScan() {
     }
 
     const ga4DupWarnings = ga4DuplicatePageViews(ctx.ga4PageViews);
+    const ga4Emails = ga4EmailsEnHits(ctx.ga4Hits);
+    const noSoportado = googleTagNoSoportado(ctx);
 
     // ID badge color class
     function idColorClass(id) {
@@ -1673,15 +1757,41 @@ async function runTagScan() {
           <div class="tags-item-ids">
             ${item.ids.map((id) => `<span class="tags-id ${idColorClass(id)}">${escapeHtml(id)}</span>`).join("")}
           </div>
+          ${item.name === "Google Analytics 4" ? ga4Emails.map((m) => tagsAviso(
+            t("Email en los hits de GA4"),
+            escapeHtml(t("{id} en {param}: {ejemplo}", { id: m.tid || "GA4", param: m.param, ejemplo: m.ejemplo })),
+            escapeHtml(t("Google prohíbe mandar datos personales a Analytics. Quita el email de la URL, del título o del parámetro antes de que salga el hit.")),
+            "https://support.google.com/analytics/answer/6366371")).join("") : ""}
           ${item.name === "Google Analytics 4" ? ga4DupWarnings.map((d) => {
             let ruta = d.dl;
             try { const u = new URL(d.dl); ruta = u.pathname + u.search; } catch (e) {}
-            return `<div class="tags-warn" title="${escapeHtml(d.dl)}">⚠ <strong>${t("page_view duplicado")}</strong>. ${escapeHtml(t("{id} lo ha enviado {n} veces seguidas para {ruta}.", { id: d.tid, n: d.count, ruta: ruta || t("esta página") }))} ${t("Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin")} <code>send_page_view: false</code>.</div>`;
+            return tagsAviso(
+              t("page_view duplicado"),
+              escapeHtml(t("{id} lo envió {n} veces en {ruta}", { id: d.tid, n: d.count, ruta: ruta || t("esta página") })),
+              t("Suele ser GTM y gtag a la vez, dos etiquetas de configuración o un page_view manual sin {codigo}.", { codigo: "<code>send_page_view: false</code>" }),
+              null, d.dl);
           }).join("") : ""}
         </div>`;
       }
 
-      if (catKey === "google") html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
+      if (catKey === "google") {
+        const AYUDA_NO_SOPORTADO = "https://support.google.com/tagmanager/answer/17231523";
+        if (noSoportado.gtmConId.length) {
+          html += tagsAviso(
+            t("Instalación que Google dejará de admitir"),
+            escapeHtml(t("{ids} cargado con gtm.js", { ids: noSoportado.gtmConId.join(", ") })),
+            escapeHtml(t("gtm.js es el snippet de un contenedor de GTM. Google cambia pronto cómo funciona (anunciado para enero de 2027) y la etiqueta puede dejar de medir igual. Usa el snippet de gtag.js con ese ID o pon el contenedor GTM-… en gtm.js.")),
+            AYUDA_NO_SOPORTADO);
+        }
+        if (noSoportado.configSueltos.length) {
+          html += tagsAviso(
+            t("Instalación que Google dejará de admitir"),
+            escapeHtml(t("gtag('config') de {ids} sin gtag.js", { ids: noSoportado.configSueltos.join(", ") })),
+            escapeHtml(t("La página solo carga gtm.js. Google cambia pronto los snippets de GTM para que ignoren esos config (anunciado para enero de 2027). Carga también gtag.js o configura la etiqueta dentro de GTM.")),
+            AYUDA_NO_SOPORTADO);
+        }
+        html += googleTagRoutesHtml(googleTagRoutes(ctx.url, ctx.scripts, ctx.googleResources));
+      }
       html += `</div>`;
     }
 
@@ -3669,6 +3779,11 @@ function scanConsentMode() {
     // Estado que aplica de verdad el tag (google_tag_data.ics.getConsentState):
     // 1 permitido, 2 denegado, 3 permitido implícito, 4 denegado implícito, 0 nada
     effective: null,
+    // Peticiones de píxeles publicitarios que no son de Google en esta página
+    otherPixels: {},
+    // ¿Ha tocado el usuario la página? y cookies de medición nacidas en esta misma
+    // carga. Sirve para ver un consentimiento que la CMP da sola, sin que nadie acepte
+    visita: { interactuo: null, nuevas: [] },
     // Contexto: distingue "la web no tiene Consent Mode" de "no pudimos leerlo"
     hasDataLayer: false,
     hasGoogleTagData: false,
@@ -3915,7 +4030,8 @@ function scanConsentMode() {
     { name: "Iubenda", check: function () { return !!window._iub; } },
     { name: "TrustArc", check: function () { return !!window.truste; } },
     { name: "Osano", check: function () { return !!window.Osano; } },
-    { name: "Quantcast", check: function () { return !!window.__cmpapi || !!window.quantserve; } },
+    // window.quantserve es el píxel de medición de Quantcast, no su CMP
+    { name: "Quantcast", check: function () { return !!window.__cmpapi; } },
     { name: "Consentmanager", check: function () { return !!window.__cmp && typeof window.__cmp === "function"; } },
     { name: "CMP (TCF)", check: function () { return !!window.__tcfapi; } },
     { name: "Cookie Script", check: function () { return !!window.CookieScript; } },
@@ -3930,6 +4046,51 @@ function scanConsentMode() {
       }
     } catch (e) {}
   }
+
+  // 6b. Píxeles publicitarios que no son de Google y ya han enviado algo en esta
+  // página (Consent Mode no los controla: los tiene que bloquear la CMP)
+  try {
+    var PIXELES = [
+      { nombre: "Meta", re: /^https?:\/\/(www\.)?facebook\.com\/tr\/?(\?|$)/ },
+      { nombre: "TikTok", re: /^https?:\/\/analytics\.tiktok\.com\/api\/v2\/pixel/ },
+      { nombre: "Pinterest", re: /^https?:\/\/ct\.pinterest\.com\/(v3|user)\// },
+      { nombre: "Snapchat", re: /^https?:\/\/tr\.snapchat\.com\// },
+      { nombre: "LinkedIn", re: /^https?:\/\/px\.ads\.linkedin\.com\/(collect|wa)/ },
+      { nombre: "X (Twitter)", re: /^https?:\/\/(t\.co\/i\/adsct|analytics\.twitter\.com\/i\/adsct)/ },
+      { nombre: "Reddit", re: /^https?:\/\/alb\.reddit\.com\/rp\.gif/ },
+    ];
+    performance.getEntriesByType("resource").forEach(function (en) {
+      for (var q = 0; q < PIXELES.length; q++) {
+        if (PIXELES[q].re.test(en.name)) {
+          result.otherPixels[PIXELES[q].nombre] = (result.otherPixels[PIXELES[q].nombre] || 0) + 1;
+          break;
+        }
+      }
+    });
+  } catch (e) {}
+
+  // 6c. Visita. userActivation solo se activa con un clic, una tecla o un toque de
+  // verdad (hacer scroll no cuenta). Las cookies _ga, _gcl_au y _fbp llevan dentro
+  // cuándo se crearon: si es después de empezar esta carga, el navegador no tenía
+  // ninguna, así que tampoco podía haber un consentimiento guardado de otra visita.
+  try {
+    if (navigator.userActivation) result.visita.interactuo = !!navigator.userActivation.hasBeenActive;
+    var inicio = (performance.timeOrigin || (Date.now() - performance.now())) - 3000;
+    var NACE = [
+      { nombre: "_ga", re: /^GA\d\.\d\.\d+\.(\d{9,10})$/, ms: 1000 },
+      { nombre: "_gcl_au", re: /^\d\.\d\.\d+\.(\d{9,10})$/, ms: 1000 },
+      { nombre: "_fbp", re: /^fb\.\d\.(\d{12,13})\.\d+$/, ms: 1 },
+    ];
+    document.cookie.split(/;\s*/).forEach(function (par) {
+      var i = par.indexOf("=");
+      if (i < 1) return;
+      var nombre = par.slice(0, i), valor = par.slice(i + 1);
+      NACE.forEach(function (n) {
+        var m = nombre === n.nombre && n.re.exec(valor);
+        if (m && Number(m[1]) * n.ms >= inicio && result.visita.nuevas.indexOf(nombre) === -1) result.visita.nuevas.push(nombre);
+      });
+    });
+  } catch (e) {}
 
   // 7. Hits de Google con estado de consentimiento: interceptados en vivo +
   // performance entries (capturan hits disparados ANTES de inyectar el interceptor)
@@ -4357,6 +4518,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Para tráfico EEE/UK, ePrivacy y RGPD exigen que las señales que implican cookies no esenciales partan de default='denied'. El ejemplo oficial de Google cubre ad_storage, ad_user_data, ad_personalization y analytics_storage; personalization_storage se incluye como buena práctica de esta auditoría. Un default 'granted' implica tracking antes del consentimiento."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ctx.SENSITIVE.filter(function (k) { return ctx.getDef(k) === "granted"; }).join(", "); },
     check: function (ctx) {
       var msgs = [];
       ctx.SENSITIVE.forEach(function (k) {
@@ -4528,6 +4690,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Si a una señal de almacenamiento no le llega ningún default ni update que se aplique al visitante, Google le pone un valor implícito según su país. Fuera de la zona que exige consentimiento ese valor es permitido: las etiquetas escriben cookies y gcs marca la señal con «-», como si no estuviera definida."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/concepts/consent-mode",
+    resumen: function (ctx) { return ctx.implicitGranted.filter(function (k) { return k === "ad_storage" || k === "analytics_storage"; }).join(", "); },
     check: function (ctx) {
       var msgs = ctx.implicitGranted.filter(function (k) { return k === "ad_storage" || k === "analytics_storage"; })
         .map(function (k) {
@@ -4542,6 +4705,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("El gcd de cada hit dice si Consent Mode estaba activo cuando salió. Si la página tiene default pero algún hit dice que no, ese hit se disparó antes del gtag('consent','default') y salió sin ninguna regla de consentimiento."),
     severity: "warn",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return t("{n} hits", { n: ctx.hitsSinConsent.length }); },
     check: function (ctx) {
       if (ctx.hasAnyDefault && ctx.hitsSinConsent.length) {
         return t("{n} hits salieron antes de que la página fijara el consentimiento (su gcd dice que Consent Mode no estaba activo). El gtag('consent','default') tiene que ejecutarse antes de cargar gtag o GTM.", { n: ctx.hitsSinConsent.length });
@@ -4554,6 +4718,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Google permite fijar defaults de consentimiento en la configuración de la etiqueta o del flujo. Cuando se usan, sustituyen al gtag('consent','default') de la página, así que la página puede decir una cosa y los hits otra."),
     severity: "info",
     docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ctx.gcdFlags && ctx.gcdFlags.scoped ? gcdScopedList(ctx.gcdFlags.scoped) : ""; },
     check: function (ctx) {
       var sc = ctx.gcdFlags && ctx.gcdFlags.scoped;
       if (sc && sc.used) {
@@ -4583,6 +4748,48 @@ const CONSENT_AUDIT_RULES = [
       if (ctx.gcdFlags && ctx.gcdFlags.adsSignals === false) {
         return t("allow_ad_personalization_signals está en false. Los datos no se usan para anuncios personalizados ni remarketing aunque el usuario lo haya aceptado.");
       }
+    },
+  },
+  {
+    id: "non-google-pixels-denied",
+    title: t("Píxeles que no son de Google con la publicidad denegada"),
+    description: t("Consent Mode solo controla las etiquetas de Google. Los píxeles de Meta, TikTok, Pinterest y demás los tiene que bloquear la CMP hasta que el usuario acepte. Si envían datos con ad_storage denegado, es tracking sin consentimiento. Para comprobarlo, recarga y escanea antes de responder al banner, y otra vez después de rechazar."),
+    severity: "error",
+    docs: "https://www.cnil.fr/fr/cookies-et-autres-traceurs",
+    resumen: function (ctx) { var px = (ctx.data && ctx.data.otherPixels) || {}; return Object.keys(px).filter(function (k) { return px[k] > 0; }).map(function (k) { return k + " (" + px[k] + ")"; }).join(", "); },
+    check: function (ctx) {
+      if (!ctx.adDenegado) return;
+      var px = (ctx.data && ctx.data.otherPixels) || {};
+      var msgs = Object.keys(px).filter(function (k) { return px[k] > 0; }).map(function (k) {
+        return px[k] === 1
+          ? t("El píxel de {pixel} ha enviado 1 petición en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k })
+          : t("El píxel de {pixel} ha enviado {n} peticiones en esta página con ad_storage denegado. Si el usuario no ha aceptado o ha rechazado, es tracking sin consentimiento: la CMP tiene que bloquearlo hasta que acepte.", { pixel: k, n: px[k] });
+      });
+      return msgs.length ? msgs : null;
+    },
+  },
+  {
+    id: "consent-without-interaction",
+    title: t("Consentimiento aceptado sin que el usuario lo diga"),
+    description: t("Algunas CMPs dan el consentimiento solas, por ejemplo con una regla por país que no enseña el banner y acepta todo. Se detecta cuando llega un update que permite ad_storage o analytics_storage, nadie ha hecho clic ni pulsado una tecla en la página y las cookies de medición se han creado en esta misma carga, así que no había ninguna decisión guardada de otra visita. Para probarlo, borra los datos del sitio, recarga y escanea sin tocar la página."),
+    severity: "error",
+    docs: "https://developers.google.com/tag-platform/security/guides/consent",
+    resumen: function (ctx) { return ((ctx.data && ctx.data.visita && ctx.data.visita.nuevas) || []).join(", "); },
+    check: function (ctx) {
+      var v = ctx.data && ctx.data.visita;
+      if (!v || v.interactuo !== false || !v.nuevas || !v.nuevas.length) return;
+      var sig = (ctx.data && ctx.data.signals) || {};
+      var permitidas = ["ad_storage", "analytics_storage"].filter(function (k) { return sig[k] && sig[k].update === "granted"; });
+      if (!permitidas.length) return;
+      var px = (ctx.data && ctx.data.otherPixels) || {};
+      var pixeles = Object.keys(px).filter(function (k) { return px[k] > 0; });
+      var msg = t("Hay un update que permite {senales} y nadie ha tocado la página. Las cookies {cookies} se han creado en esta misma carga, así que no venía ninguna decisión de otra visita. Lo ha aceptado la CMP{cmp} por su cuenta. Si lo hace solo fuera de la UE, comprueba que a un visitante de la UE le sale el banner.", {
+        senales: permitidas.join(", "),
+        cookies: v.nuevas.join(", "),
+        cmp: ctx.data.cmp ? " (" + ctx.data.cmp + ")" : "",
+      });
+      if (pixeles.length) msg += " " + t("Con ese consentimiento también han enviado datos {pixeles}.", { pixeles: pixeles.join(", ") });
+      return msg;
     },
   },
   {
@@ -4662,6 +4869,7 @@ const CONSENT_AUDIT_RULES = [
     description: t("Se detectaron hits de Google enviados con todo el consentimiento denegado (gcs=G100). Es el comportamiento del modo Avanzado. Válido para Google, pero algunas autoridades europeas lo cuestionan; confirma que encaja con tu política de privacidad."),
     severity: "info",
     docs: "https://support.google.com/analytics/answer/9976101",
+    resumen: function (ctx) { return t("{n} pings sin consentimiento", { n: ctx.deniedPings.length }); },
     check: function (ctx) {
       if (ctx.deniedPings.length > 0) {
         return t("Se enviaron {n} pings cookieless con el consentimiento denegado (modo Avanzado). Confirma que tu política de privacidad lo contempla.", { n: ctx.deniedPings.length });
@@ -4735,6 +4943,14 @@ function buildConsentAuditContext(data) {
     tcfDecidido: !!(data && data.frameworks && data.frameworks.tcf &&
       (data.frameworks.tcf.eventStatus === "useractioncomplete" || data.frameworks.tcf.eventStatus === "tcloaded")),
     gpcNavegador: !!(data && data.frameworks && data.frameworks.gpc === true),
+    // ad_storage denegado según la etiqueta de Google (tiene en cuenta region) o, si no
+    // se pudo leer, según el dataLayer
+    adDenegado: (function () {
+      var ev = data && data.effective ? data.effective.ad_storage : undefined;
+      if (ev === 2 || ev === 4) return true;
+      if (ev === 1 || ev === 3) return false;
+      return ad === "denied";
+    })(),
     gcdFlags: decodeGCDFlags(data && data.gcdRaw),
     implicitGranted: implicitGranted,
     hitsSinConsent: hits.filter(function (h) { var f = decodeGCDFlags(h.gcd); return f && !f.active; }),
@@ -4753,8 +4969,10 @@ function auditConsent(data) {
     try { result = rule.check(ctx); } catch (e) { continue; }
     if (!result) continue;
     var msgs = Array.isArray(result) ? result : [result];
+    var res = "";
+    try { res = rule.resumen ? rule.resumen(ctx) || "" : ""; } catch (e) {}
     for (var j = 0; j < msgs.length; j++) {
-      findings.push({ severity: rule.severity, message: msgs[j], ruleId: rule.id });
+      findings.push({ severity: rule.severity, message: msgs[j], ruleId: rule.id, titulo: rule.title, resumen: res, docs: rule.docs });
     }
     if (rule.terminal) return findings;
   }
@@ -4790,25 +5008,46 @@ function cmvFrase(data) {
   return t("Consentimiento parcial");
 }
 
+// Cada estado es una marca dibujada (concedido, denegado, sin elegir o sin definir).
+// La palabra va oculta para lectores de pantalla y en el title al pasar el ratón.
 function cmvCelda(v, opts) {
   var c = document.createElement("span");
+  var marca, texto, titulo;
   if (!v) {
     if (opts.ahora) {
       c.className = "cmv-v cmv-vacio";
-      c.textContent = t("sin elegir");
-      c.title = t("Sin update todavía. El usuario no ha interactuado con el banner");
+      marca = "i-marca-nada"; texto = t("sin elegir");
+      titulo = t("Sin update todavía. El usuario no ha interactuado con el banner");
     } else {
       c.className = "cmv-v " + (opts.sensible ? "cmv-nd" : "cmv-vacio");
-      c.textContent = t("sin definir");
-      c.title = opts.sensible
+      marca = "i-marca-nada"; texto = t("sin definir");
+      titulo = opts.sensible
         ? t("Sin configurar: al no declararse, los tags de Google actúan como si fuese GRANTED (tracking sin consentimiento). En EEA debería declararse denied por defecto.")
         : t("Sin configurar. Para esta señal suele ser aceptable (por defecto se comporta como granted)");
     }
-    return c;
+  } else {
+    c.className = "cmv-v cmv-" + (v === "granted" ? "si" : "no");
+    marca = v === "granted" ? "i-marca-si" : "i-marca-no";
+    texto = v; titulo = v;
   }
-  c.className = "cmv-v cmv-" + (v === "granted" ? "si" : "no");
-  c.textContent = v;
+  c.title = titulo;
+  c.innerHTML = '<svg aria-hidden="true"><use href="#' + marca + '"/></svg><span class="cmv-txt"></span>';
+  c.querySelector(".cmv-txt").textContent = texto;
   return c;
+}
+
+function cmvLeyenda() {
+  var l = document.createElement("div");
+  l.className = "cmv-leyenda";
+  [["cmv-si", "i-marca-si", t("concedido")], ["cmv-no", "i-marca-no", t("denegado")],
+   ["cmv-nd", "i-marca-nada", t("sin definir")], ["cmv-vacio", "i-marca-nada", t("sin elegir")]].forEach(function (x) {
+    var it = document.createElement("span");
+    it.className = x[0];
+    it.innerHTML = '<svg aria-hidden="true"><use href="#' + x[1] + '"/></svg>';
+    it.appendChild(document.createTextNode(x[2]));
+    l.appendChild(it);
+  });
+  return l;
 }
 
 function renderConsentVista(data, est, findings, modo) {
@@ -4846,9 +5085,10 @@ function renderConsentVista(data, est, findings, modo) {
   consentLead.textContent = lead;
 
   consentFallos.innerHTML = "";
-  errores.slice(0, 3).forEach(function (f) {
+  var vistas = {};
+  errores.filter(function (f) { var nueva = !vistas[f.ruleId]; vistas[f.ruleId] = true; return nueva; }).slice(0, 3).forEach(function (f) {
     var li = document.createElement("li");
-    li.textContent = f.message;
+    li.textContent = (f.titulo || f.message) + (f.resumen ? " (" + f.resumen + ")" : "");
     consentFallos.appendChild(li);
   });
   consentFallos.classList.toggle("hidden", !errores.length);
@@ -4859,7 +5099,7 @@ function renderConsentVista(data, est, findings, modo) {
 
   var cab = document.createElement("div");
   cab.className = "cmv-r cmv-cab";
-  cab.innerHTML = "<span>" + t("Señal") + "</span><span>" + t("Al cargar") + "</span><span>" + t("Ahora") + "</span>";
+  cab.innerHTML = "<span>" + t("Señal") + "</span><span>" + t("Al cargar") + "</span><span></span><span>" + t("Ahora") + "</span>";
   consentSignalsBody.appendChild(cab);
   CMV_SENALES.forEach(function (k) {
     var sg = data.signals[k] || {};
@@ -4872,11 +5112,15 @@ function renderConsentVista(data, est, findings, modo) {
     nom.textContent = k;
     fila.appendChild(nom);
     fila.appendChild(cmvCelda(sg.default || null, { sensible: CMV_SENSIBLES.indexOf(k) !== -1 }));
+    var fl = document.createElement("span");
+    fl.className = "cmv-flecha"; fl.setAttribute("aria-hidden", "true"); fl.textContent = "→";
+    fila.appendChild(fl);
     // Si hubo update pero no tocó esta señal, sigue valiendo el default
     var ahora = est.hasAnyUpdate ? (sg.update || sg.default || null) : null;
     fila.appendChild(cmvCelda(ahora, { ahora: true }));
     consentSignalsBody.appendChild(fila);
   });
+  consentSignalsBody.appendChild(cmvLeyenda());
 }
 
 function renderConsentResults(data) {
@@ -4985,14 +5229,50 @@ function renderConsentResults(data) {
   var findings = auditConsent(data);
   var AUDIT_ICONS = { ok: "i-check-circle", info: "i-info", warn: "i-info", error: "i-ban" };
   consentAuditBody.innerHTML = "";
+  // Una fila por regla: el título y el dato clave a la vista, el porqué plegado
+  var grupos = [], porRegla = {};
   findings.forEach(function (f) {
-    var row = document.createElement("div");
-    row.className = "cm-audit-item cm-audit-" + f.severity;
-    row.innerHTML =
-      '<span class="cm-audit-icon"><svg><use href="#' + (AUDIT_ICONS[f.severity] || "i-info") + '"/></svg></span>' +
-      '<span class="cm-audit-msg"></span>';
-    row.querySelector(".cm-audit-msg").textContent = f.message;
-    consentAuditBody.appendChild(row);
+    var k = f.ruleId || "_" + grupos.length;
+    if (!porRegla[k]) { porRegla[k] = { f: f, msgs: [] }; grupos.push(porRegla[k]); }
+    porRegla[k].msgs.push(f.message);
+  });
+  grupos.forEach(function (g) {
+    var f = g.f;
+    var ico = '<span class="cm-audit-icon"><svg><use href="#' + (AUDIT_ICONS[f.severity] || "i-info") + '"/></svg></span>';
+    if (!f.ruleId) {
+      var row = document.createElement("div");
+      row.className = "cm-audit-item cm-audit-" + f.severity;
+      row.innerHTML = ico + '<span class="cm-audit-msg"></span>';
+      row.querySelector(".cm-audit-msg").textContent = f.message;
+      consentAuditBody.appendChild(row);
+      return;
+    }
+    var det = document.createElement("details");
+    det.className = "cm-audit-item cm-aviso cm-audit-" + f.severity;
+    det.dataset.regla = f.ruleId;
+    var sum = document.createElement("summary");
+    sum.innerHTML = ico + '<span class="cm-aviso-txt"><strong></strong><span></span></span>' +
+      '<span class="cm-aviso-mas"><span class="cm-aviso-abrir">' + t("Más info") + '</span><span class="cm-aviso-cerrar">' + t("Menos") + '</span></span>';
+    sum.querySelector(".cm-aviso-txt strong").textContent = f.titulo || f.message;
+    var dato = sum.querySelector(".cm-aviso-txt span");
+    dato.textContent = f.resumen || (g.msgs.length > 1 ? t("{n} casos", { n: g.msgs.length }) : "");
+    if (!dato.textContent) dato.remove();
+    var cuerpo = document.createElement("div");
+    cuerpo.className = "cm-aviso-cuerpo";
+    g.msgs.forEach(function (m) {
+      var p = document.createElement("p");
+      p.textContent = m;
+      cuerpo.appendChild(p);
+    });
+    if (f.docs) {
+      var a = document.createElement("a");
+      a.href = f.docs; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = t("Documentación");
+      cuerpo.appendChild(a);
+    }
+    det.appendChild(sum);
+    det.appendChild(cuerpo);
+    consentAuditBody.appendChild(det);
   });
   // Resumen compacto en el summary; sólo se auto-abre si hay errores
   var nErr = findings.filter(function (f) { return f.severity === "error"; }).length;
@@ -5004,7 +5284,7 @@ function renderConsentResults(data) {
     if (nWarn) parts.push('<span class="cm-audit-count cm-count-warn">' + (nWarn > 1 ? t("{n} avisos", { n: nWarn }) : t("1 aviso")) + '</span>');
     if (nInfo) parts.push('<span class="cm-audit-count cm-count-info">' + nInfo + ' info</span>');
     if (!parts.length) parts.push('<span class="cm-audit-count cm-count-ok">' + t("todo correcto") + ' ✓</span>');
-    consentAuditSummary.innerHTML = t("Auditoría") + ' ' + parts.join(" ");
+    consentAuditSummary.innerHTML = t("Auditoría") + '. <span class="cm-audit-cuentas">' + parts.join(", ") + '</span>';
   }
   if (consentAuditDetails) consentAuditDetails.open = nErr > 0;
   consentAuditSection.classList.remove("hidden");
@@ -5186,9 +5466,10 @@ function renderGcdCalc() {
 if (consentGcdCalcInput) consentGcdCalcInput.addEventListener("input", renderGcdCalc);
 
 // ---- Sub-pestañas del Consent (Estado / Pings) ----
-document.querySelectorAll(".cm-tab").forEach(function (btn) {
+// Solo las de Consent (data-cmtab): Debug usa la misma clase para sus pestañas
+document.querySelectorAll(".cm-tab[data-cmtab]").forEach(function (btn) {
   btn.addEventListener("click", function () {
-    document.querySelectorAll(".cm-tab").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+    document.querySelectorAll(".cm-tab[data-cmtab]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
     var key = btn.dataset.cmtab;
     var estado = document.getElementById("cmTabEstado");
     var hits = document.getElementById("cmTabHits");

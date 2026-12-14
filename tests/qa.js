@@ -147,6 +147,8 @@ const CASOS = [
             d.signals.ad_personalization = s('denied', null);
             d.cmp = 'Cookiebot';
             d.detected = true; d.v2 = true;
+            // Visita neutra: en el CI (EE. UU.) gtag crea _ga solo y saltaría la regla de la CMP que acepta sola
+            d.visita = { interactuo: null, nuevas: [] };
             renderConsentResults(d);
             const tl = document.getElementById('consentTimeline');
             const celdas = (k) => [...tl.querySelector('[data-senal="' + k + '"]').querySelectorAll('.cmv-v')].map((c) => c.textContent).join('/');
@@ -400,9 +402,11 @@ const CASOS = [
             const titulo = document.querySelector('#tabDataLayer .tool-back-title').textContent;
             document.querySelector('[data-dbgtab="vivo"]').click();
             const vivo = !document.getElementById('dbgVivo').classList.contains('hidden') && document.getElementById('dbgLanzar').classList.contains('hidden');
+            // Las pestañas de Debug no pueden tocar las de Consent (comparten clase)
+            const consentIntacto = document.querySelector('[data-cmtab="estado"]').classList.contains('is-active') && !document.getElementById('cmTabEstado').classList.contains('hidden');
             navigateHome();
             const botones = [...document.querySelectorAll('.header-actions .shot-icon-btn:not(.hidden)')].map(b => getComputedStyle(b).borderColor);
-            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
+            return { n: cards.length, distintos: new Set(colores).size, lanzar, vivo, titulo, consentIntacto, azules: botones.filter(c => c === 'rgb(37, 99, 235)').length };
         })()`);
         await foto('inicio');
         await ev("navigateTo('events'); shotShowResult(true); 1"); await espera(500);
@@ -411,7 +415,117 @@ const CASOS = [
         if (r.n !== 9 || r.distintos !== 9) return r.n + ' tarjetas con ' + r.distintos + ' colores distintos';
         if (!r.lanzar || r.titulo !== 'Debug') return 'Eventos GA4 no abre "Lanzar un evento" en Debug: ' + JSON.stringify(r);
         if (!r.vivo) return 'la pestaña "Pushes en vivo" no vuelve';
+        if (!r.consentIntacto) return 'pulsar las pestañas de Debug deja Consent sin su pestaña Estado';
         return r.azules ? r.azules + ' botones de la cabecera en azul sin usarlos' : null;
+    }],
+    ['Avisos de instalación no soportada, emails en GA4 y píxeles con la publicidad denegada', async () => {
+        // 1. Instalación que Google dejará de admitir (answer/17231523)
+        const ns = await ev(`(() => {
+            const gtm = 'https://www.googletagmanager.com/gtm.js?id=';
+            const a = googleTagNoSoportado({ scripts: [gtm + 'G-NOSOP1'], dataLayerConfigs: [] });
+            const b = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1'], dataLayerConfigs: ['G-CFG1', 'AW-123'] });
+            const c = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://www.googletagmanager.com/gtag/js?id=G-CFG1'], dataLayerConfigs: ['G-CFG1'] });
+            const d = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://tienda.es/metrics/?id=G-CFG1'], dataLayerConfigs: ['G-CFG1'] });
+            // El gtag.js que carga GTM por su cuenta (cx=c) no cuenta como snippet de la web
+            const e = googleTagNoSoportado({ scripts: [gtm + 'GTM-ABC1', 'https://www.googletagmanager.com/gtag/js?id=G-CFG1&cx=c&gtm=4e'], dataLayerConfigs: ['G-CFG1'] });
+            return [a.gtmConId.join(), b.configSueltos.join(), c.configSueltos.length + c.gtmConId.length, d.configSueltos.length, e.configSueltos.join()].join(' | ');
+        })()`);
+        if (ns !== 'G-NOSOP1 | G-CFG1,AW-123 | 0 | 0 | G-CFG1') return 'no soportado: ' + ns;
+        // 2. Emails en los hits de GA4, ocultos al enseñarlos; un @ suelto no cuenta
+        const em = await ev(`(() => ga4EmailsEnHits([
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=page_view&dl=' + encodeURIComponent('https://tienda.es/gracias?email=ana.perez%40gmail.com'),
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=login&ep.user_email=luis%40empresa.es',
+            'https://region1.google-analytics.com/g/collect?v=2&tid=G-A1&en=page_view&dl=https%3A%2F%2Ftienda.es%2F%40marca&dt=Hola',
+        ]).map(m => m.param + ':' + m.ejemplo).join(' | '))()`);
+        if (em !== 'dl:a***@gmail.com | ep.user_email:l***@empresa.es') return 'emails: ' + em;
+        // La web de prueba (gtag.js con su config) no da avisos falsos
+        await navegar(WEB);
+        await ev("navigateTo('tags'); runTagScan().then(() => 1)"); await espera(1500);
+        const tags = await ev("document.getElementById('tagsResults').textContent");
+        if (/dejará de admitir|Email en los hits/.test(tags)) return 'avisos falsos en Tag Scanner';
+        // 3. Un píxel de Meta que sale en la página se cuenta y avisa solo con ad_storage denegado
+        await ev("new Image().src = 'https://www.facebook.com/tr?id=123&ev=PageView&noscript=1'; 1", web);
+        await espera(800);
+        const fuente = await ev('scanConsentMode.toString()');
+        const px = await ev(`(${fuente})().otherPixels`, web);
+        if (!px || !(px.Meta >= 1)) return 'píxel de Meta no contado: ' + JSON.stringify(px);
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const r = await ev(`(() => {
+            const d = JSON.parse(JSON.stringify(lastConsentData));
+            d.otherPixels = ${JSON.stringify(px)};
+            const tiene = (x) => auditConsent(x).some(f => f.ruleId === 'non-google-pixels-denied');
+            const den = JSON.parse(JSON.stringify(d)); den.effective = { ad_storage: 2 };
+            const ok = JSON.parse(JSON.stringify(d)); ok.effective = { ad_storage: 1 };
+            const sin = JSON.parse(JSON.stringify(den)); sin.otherPixels = {};
+            return [tiene(den), tiene(ok), tiene(sin)].join();
+        })()`);
+        if (r !== 'true,false,false') return 'regla de píxeles (denegado, permitido, sin píxeles): ' + r;
+        // 4. La página de prueba tests/web/avisos.html dispara los tres de verdad
+        await navegar(WEB + 'avisos.html');
+        await ev("navigateTo('tags'); runTagScan().then(() => 1)"); await espera(1500);
+        const txt = await ev("document.getElementById('tagsResults').textContent");
+        const dbgScripts = await ev("[...document.scripts].map(s => s.src).filter(Boolean).concat(performance.getEntriesByType('resource').filter(e => /id=/.test(e.name)).map(e => e.initiatorType + ' ' + e.name.slice(0, 110)))", web);
+        await ev("(() => { const a = document.querySelectorAll('#tagsResults .tags-aviso')[1]; if (a) a.open = true; return 1; })()");
+        await foto('avisos-tags');
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const reglas = await ev("auditConsent(lastConsentData).map(f => f.ruleId).join()");
+        // En Consent cada regla es una línea con su dato y el porqué plegado
+        const pix = await ev(`(() => {
+            const d = document.querySelector('#consentAuditBody .cm-aviso[data-regla="non-google-pixels-denied"]');
+            if (!d) return null;
+            document.getElementById('consentAuditDetails').open = true;
+            d.open = true; d.scrollIntoView();
+            return { dato: d.querySelector('.cm-aviso-txt span')?.textContent, cerrado: getComputedStyle(d.querySelector('.cm-aviso-cuerpo')).display,
+                fallo: document.querySelector('#consentFallos li')?.textContent };
+        })()`);
+        await ev("document.body.style.maxHeight = 'none'; 1");
+        await foto('avisos-consent');
+        await ev("document.body.style.maxHeight = ''; 1");
+        await navegar(WEB);
+        if ((txt.match(/dejará de admitir/g) || []).length !== 2) return 'avisos.html: faltan avisos de instalación no soportada. Scripts: ' + JSON.stringify(dbgScripts);
+        if (!/Email en los hits de GA4/.test(txt) || !/a\*\*\*@gmail\.com/.test(txt)) return 'avisos.html: falta el aviso del email';
+        if (!/non-google-pixels-denied/.test(reglas)) return 'avisos.html: falta el aviso del píxel de Meta (' + reglas + ')';
+        if (!pix || !/^Meta \(\d+\)/.test(pix.dato || '')) return 'Consent: el aviso del píxel no enseña su dato: ' + JSON.stringify(pix);
+        return /Píxeles que no son de Google/.test(pix.fallo || '') ? null : 'Consent: el veredicto no usa el título corto: ' + pix.fallo;
+    }],
+    ['Consentimiento que la CMP acepta sola, sin que nadie toque la página', async () => {
+        // 1. El escaneo ve qué cookies de medición nacen en esta carga y si hubo gesto
+        await navegar(WEB);
+        const ahora = Math.floor(Date.now() / 1000);
+        await ev(`document.cookie = '_ga=GA1.1.123.${ahora}; path=/'; document.cookie = '_gcl_au=1.1.456.1600000000; path=/'; 1`, web);
+        // El píxel de medición de Quantcast no es una CMP
+        await ev("window.quantserve = function () {}; window.CookieScript = { instance: {} }; 1", web);
+        // El escaneo de verdad (executeScript desde el popup) no cuenta como gesto
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const real = await ev('({ v: lastConsentData.visita, cmp: lastConsentData.cmp })');
+        if (!real.v || real.v.interactuo !== false || real.v.nuevas.join() !== '_ga') return 'escaneo del popup: ' + JSON.stringify(real);
+        if (real.cmp !== 'Cookie Script') return 'CMP detectada: ' + real.cmp;
+        const fuente = await ev('scanConsentMode.toString()');
+        const antes = await ev(`(${fuente})().visita`, web);
+        await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: 5, y: 5, button: 'left', clickCount: 1 }, web);
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 5, y: 5, button: 'left', clickCount: 1 }, web);
+        const despues = await ev(`(${fuente})().visita`, web);
+        await ev("document.cookie = '_ga=; max-age=0; path=/'; document.cookie = '_gcl_au=; max-age=0; path=/'; 1", web);
+        await navegar(WEB);
+        if (!antes || antes.interactuo !== false || antes.nuevas.join() !== '_ga') return 'sin tocar la página: ' + JSON.stringify(antes);
+        if (!despues || despues.interactuo !== true) return 'tras un clic no cuenta como interacción: ' + JSON.stringify(despues);
+        // 2. La regla salta solo con update permitido, sin gesto y con cookies nuevas
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const r = await ev(`(() => {
+            const base = JSON.parse(JSON.stringify(lastConsentData));
+            base.signals = Object.assign({}, base.signals, { ad_storage: { default: 'denied', update: 'granted', current: 'granted' } });
+            base.visita = { interactuo: false, nuevas: ['_ga', '_fbp'] };
+            base.otherPixels = { Meta: 2 };
+            const tiene = (cambio) => { const d = JSON.parse(JSON.stringify(base)); cambio(d); return auditConsent(d).some(f => f.ruleId === 'consent-without-interaction'); };
+            const f = auditConsent(base).find(f => f.ruleId === 'consent-without-interaction');
+            return { msg: f && f.message, res: f && f.resumen, sev: f && f.severity,
+                otras: [tiene(d => d.visita.interactuo = true), tiene(d => d.visita.nuevas = []),
+                    tiene(d => d.signals.ad_storage = { default: 'granted', update: null, current: 'granted' }),
+                    tiene(d => d.signals.ad_storage = { default: 'denied', update: 'denied', current: 'denied' })].join() };
+        })()`);
+        if (!r.msg || r.sev !== 'error') return 'no salta con update permitido sin gesto: ' + JSON.stringify(r);
+        if (!/ad_storage/.test(r.msg) || !/Meta/.test(r.msg) || r.res !== '_ga, _fbp') return 'mensaje o dato incompletos: ' + JSON.stringify(r);
+        return r.otras === 'false,false,false,false' ? null : 'salta donde no debe (clic, sin cookies nuevas, solo default, update denegado): ' + r.otras;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');

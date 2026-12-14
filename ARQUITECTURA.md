@@ -60,6 +60,12 @@ Convenciones del proyecto y reglas que no hay que repetir: `CLAUDE.md`.
   subdominio (lo típico de sGTM) o en otro dominio. Avisa si con ruta propia siguen saliendo hits
   de GA4 directos a Google
 
+- Instalación que Google dejará de admitir (`googleTagNoSoportado`, answer/17231523): un ID G-/AW-/DC-
+  cargado con `gtm.js`, o `gtag('config')` en una página que solo carga `gtm.js` (gtag.js servido
+  desde una ruta propia con `?id=G-…` cuenta como gtag.js)
+- Emails en los hits de GA4 (`ga4EmailsEnHits`): dl, dr, dt, uid, ep.*, up.* de la URL de los hits
+  (performance entries; lo agrupado en el cuerpo de un POST no se ve). Se enseñan ocultos
+
 ### 3. Time Travel
 - Sobreescribe `window.Date` con una fecha/hora personalizada
 - Permite probar tracking con fechas pasadas/futuras

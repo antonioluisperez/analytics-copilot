@@ -61,6 +61,7 @@ Aprobar (fusionar) la PR que sube la versión **es** publicar: `.github/workflow
 2. **`docs/release-notes/vX.Y.Z.md` siempre**, para el agente de la web
 3. `docs/store-listing.md` (texto de "Qué hay de nuevo") y `docs/landing-brief.md` si cambia el número de herramientas
 4. `tests/qa.js` en verde, sin `new Function`/`eval` y sin referencias a empresas, correos ni a Claude
+5. Si añade un permiso, su justificación escrita en la pestaña Privacidad del panel de la Store **antes** de fusionar. Sin ella la subida entra pero no se envía a revisión (pasó con `sidePanel` en la 1.10.0)
 
 Los secretos `CWS_*` van en el entorno `store` de GitHub, que solo puede usar main (nunca como secretos del repo, porque cualquier rama podría leerlos). La herramienta de subida se instala desde `.github/cws/package-lock.json` (versiones exactas, sin scripts). Las acciones de los workflows van fijadas por commit y con permisos mínimos, y `scorecard.yml` mide la seguridad cada lunes (resultados en Security). Si faltan, la release se crea igual y la subida a la Store queda para hacerla a mano. Los ZIP también se pueden generar en local, en `dist/`.
 
