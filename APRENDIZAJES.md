@@ -46,13 +46,16 @@ llega a los usuarios de la extensión.
 15. (05-12) Cerró la PR #5 sin fusionar porque tocaba el Cookie Audit, que en la v1.8.0 pasó a ser el Recorrido de compra. Él trabajaba en paralelo en la rama release-1.8.0 (rediseño grande) y la idea era buena, pero llegó sobre código que iba a desaparecer. Antes de elegir la mejora, mirar TODAS las ramas del repo (no solo main) y las PR abiertas: si Antonio tiene una rama de versión (release-*, vX.Y.Z) que toca la misma herramienta, no tocarla esa semana, o trabajar sobre su versión nueva cuando ya esté en main.
 16. (07-12) Antonio publica ahora sus propias versiones seguidas (1.8.0, 1.8.1 y 1.8.2 en una semana; la 1.9.0 de Consent abierta con «No fusionar hasta que la Store apruebe la 1.8.2»). Si tiene una versión suya abierta o esperando a la Store, no abrir otra esa semana: chocaría en el número de versión y metería otra subida a la Store en plena revisión. En su lugar, probar su versión (node tests/qa.js en su rama y mirar la foto) y contárselo en el parte.
 17. (07-12) Las propuestas 6 y 7 llevan dos partes sin respuesta, mientras que las encuestas diarias del equipo de noticias sí las contesta casi todos los días: responde mejor a un toque que a escribir «sí N».
+18. (14-12) Antonio hizo él mismo las propuestas 6, 7 y 8 (y la de píxeles de otros) en sus v1.10.0 y v1.11.0, sin contestar «sí»: lee el parte y le sirve como lista de trabajo. Que no responda no es que no le interese. Antes de puntuar una idea, mirar si su rama abierta ya la hace.
+19. (14-12) Tercera semana seguida (07-12, 14-12) con una versión suya abierta esperando a la Store: el revisor no deja mejora. Las ideas pequeñas y declarativas (una regla más) encajan mejor encima de su versión que una versión aparte.
 3. (03-11) Cuando dos ideas suyas son la misma pieza (enlace + plantillas), van juntas en una PR: una sin la otra no sirve.
 
 ## Registro
 
 | Fecha | Qué hice | Resultado |
 |---|---|---|
-| 2026-12-07 | Sin PR: Antonio tiene abierta su v1.9.0 (Consent), a la espera de que la Store apruebe la 1.8.2. Probé su rama: 21 de 21 bien | — |
+| 2026-12-14 | Sin PR: su v1.11.0 (PR #13) espera a que la Store apruebe la 1.10.0. Probé su rama: 27 de 27 bien | — |
+| 2026-12-07 | Sin PR: Antonio tiene abierta su v1.9.0 (Consent), a la espera de que la Store apruebe la 1.8.2. Probé su rama: 21 de 21 bien | Las propuestas 6, 7 y 8 del parte las hizo él en sus v1.10.0 y v1.11.0 |
 | 2026-11-30 | PR #5 v1.8.0: Cookie Audit avisa de las compras sin transaction_id, vacío o de relleno. Investigación propia (23-11), sin «sí» pendiente que la cubriera | Cerrada sin fusionar el 05-12: Antonio rehízo Cookie Audit como «Recorrido de compra» en su propia v1.8.0 (ya avisa del transaction_id ausente) y rehace lo de los valores de relleno en la v1.8.1 |
 | 2026-11-23 | PR #4 v1.7.0: el Tag Scanner dice desde dónde se sirven las etiquetas de Google (gateway / server-side / directo). Propuesta 5 aprobada | Fusionada el 24-11 (al día siguiente), sin comentarios |
 | 2026-11-16 | PR #3 v1.6.1: Consent lee bien los gcd con mayúsculas (declare y delegación). Idea de Antonio del 12-11 | Fusionada el 16-11 (el mismo día) |
