@@ -147,6 +147,8 @@ const CASOS = [
             d.signals.ad_personalization = s('denied', null);
             d.cmp = 'Cookiebot';
             d.detected = true; d.v2 = true;
+            // Visita neutra: en el CI (EE. UU.) gtag crea _ga solo y saltaría la regla de la CMP que acepta sola
+            d.visita = { interactuo: null, nuevas: [] };
             renderConsentResults(d);
             const tl = document.getElementById('consentTimeline');
             const celdas = (k) => [...tl.querySelector('[data-senal="' + k + '"]').querySelectorAll('.cmv-v')].map((c) => c.textContent).join('/');
