@@ -69,6 +69,30 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     // Desde la ventana, elegir "a la derecha" la abre ya ahí
     if (b.dataset.abrir === "lateral" && !IS_LATERAL && !document.body.classList.contains("panel-mode")) abrirLateral();
   }));
+
+  // Buscador de eventos en Tag Assistant (lo registra background.js). Activarlo pide
+  // permiso solo sobre tagassistant.google.com, y tiene que ser dentro del clic.
+  const TA_ORIGEN = "https://tagassistant.google.com/*";
+  const taOps = Array.from(pop.querySelectorAll("[data-ta]"));
+  const marcarTa = (v) => taOps.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ta === v)));
+  Promise.all([chrome.storage.local.get("taFiltro"), chrome.permissions.contains({ origins: [TA_ORIGEN] })])
+    .then(([r, permiso]) => marcarTa(r.taFiltro !== false && permiso ? "si" : "no"))
+    .catch(() => marcarTa("no"));
+  taOps.forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.ta === "no") {
+      marcarTa("no");
+      chrome.storage.local.set({ taFiltro: false }).catch(() => {});
+      return;
+    }
+    // La preferencia se guarda antes de pedir permiso: si el diálogo cierra la ventana,
+    // background.js registra el buscador al concederse (permissions.onAdded)
+    chrome.storage.local.set({ taFiltro: true }).catch(() => {});
+    chrome.permissions.request({ origins: [TA_ORIGEN] }).then((ok) => {
+      if (!ok) { marcarTa("no"); return; }
+      marcarTa("si");
+      showStatus(t("Listo. Recarga Tag Assistant para ver el buscador encima de la lista de eventos."), "success");
+    }).catch(() => marcarTa("no"));
+  }));
 })();
 
 // Abre el panel lateral en esta ventana y cierra el popup. Tiene que ir dentro del
@@ -2498,7 +2522,9 @@ function dlvPintarEstado() {
 function dlvPintar() {
   var total = dlvPintarEstado();
   var paginas = (dlvSt && dlvSt.paginas) || [];
-  var filtro = (dlvFiltro.value || "").trim().toLowerCase();
+  // Varios términos separados por comas valen como "o" (page_view, purchase), igual
+  // que el buscador que la extensión pone en Tag Assistant
+  var terminos = (dlvFiltro.value || "").toLowerCase().split(",").map(function (s) { return s.trim(); }).filter(Boolean);
   var verGtm = dlvGtm.checked;
   var sc = dlvScroller();
   var arriba = sc ? sc.scrollTop : 0;
@@ -2510,8 +2536,13 @@ function dlvPintar() {
     var filas = pag.pushes.slice().reverse().filter(function (ps) {
       var nom = dlvNombre(ps.datos);
       if (!verGtm && /^gtm\./.test(nom)) return false;
-      if (!filtro) return true;
-      return nom.toLowerCase().indexOf(filtro) !== -1 || JSON.stringify(ps.datos).toLowerCase().indexOf(filtro) !== -1;
+      if (!terminos.length) return true;
+      var n = nom.toLowerCase(), txt = null;
+      return terminos.some(function (f) {
+        if (n.indexOf(f) !== -1) return true;
+        if (txt === null) txt = JSON.stringify(ps.datos).toLowerCase();
+        return txt.indexOf(f) !== -1;
+      });
     });
     if (!filas.length) return;
     visibles += filas.length;

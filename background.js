@@ -127,6 +127,37 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+// Buscador de eventos en Tag Assistant. Activo por defecto (taFiltro !== false), pero
+// solo se registra si el usuario ha dado permiso sobre tagassistant.google.com (vale
+// el permiso general de webs o el concreto que se pide desde Ajustes).
+const TA_CS = "tag-assistant-filtro";
+const TA_ORIGEN = "https://tagassistant.google.com/*";
+async function taAjustar() {
+  try {
+    const { taFiltro } = await chrome.storage.local.get("taFiltro");
+    const permiso = await chrome.permissions.contains({ origins: [TA_ORIGEN] });
+    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [TA_CS] });
+    if (taFiltro !== false && permiso) {
+      if (!regs.length) {
+        await chrome.scripting.registerContentScripts([{
+          id: TA_CS, matches: [TA_ORIGEN], js: ["content/tag-assistant-filtro.js"],
+          runAt: "document_idle", persistAcrossSessions: true,
+        }]);
+      }
+    } else if (regs.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: [TA_CS] });
+    }
+  } catch (e) {
+    console.warn("[Copilot] Tag Assistant:", e && e.message);
+  }
+}
+taAjustar();
+chrome.runtime.onInstalled.addListener(taAjustar);
+chrome.runtime.onStartup.addListener(taAjustar);
+chrome.permissions.onAdded.addListener(taAjustar);
+chrome.permissions.onRemoved.addListener(taAjustar);
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.taFiltro) taAjustar(); });
+
 // On startup, register widget and check time-travel
 chrome.permissions.contains({ origins: ["http://*/*", "https://*/*"] }).then(has => {
   if (has) registerFloatingWidget();

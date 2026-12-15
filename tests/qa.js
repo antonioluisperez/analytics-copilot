@@ -527,6 +527,66 @@ const CASOS = [
         if (!/ad_storage/.test(r.msg) || !/Meta/.test(r.msg) || r.res !== '_ga, _fbp') return 'mensaje o dato incompletos: ' + JSON.stringify(r);
         return r.otras === 'false,false,false,false' ? null : 'salta donde no debe (clic, sin cookies nuevas, solo default, update denegado): ' + r.otras;
     }],
+    ['Buscador de eventos en Tag Assistant y en Debug, con varios nombres separados por comas', async () => {
+        // 1. El buscador sobre una copia de la lista de Tag Assistant
+        await navegar(WEB + 'tag-assistant.html');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
+        // En una pestaña de fondo Chrome espacia los temporizadores hasta 1 s
+        await espera(1500);
+        const ta = await ev(`(async () => {
+            const vis = () => [...document.querySelectorAll('.message-list__row--indented:not(.ac-ta-oculto)')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()).join('|');
+            const inp = document.querySelector('.message-list__scrollpane > .ac-ta-caja input');
+            if (!inp) return { error: 'no pone la caja dentro de la lista' };
+            const r = { todos: vis() };
+            inp.value = 'PAGE_VIEW, scroll'; inp.dispatchEvent(new Event('input'));
+            r.filtrado = vis(); r.cuenta = document.querySelector('.ac-ta-cuenta').textContent;
+            inp.value = 'add_to'; inp.dispatchEvent(new Event('input'));
+            r.grupoOculto = document.querySelectorAll('.message-list__group')[1].classList.contains('ac-ta-oculto');
+            // Tag Assistant añade mensajes nuevos: el filtro les llega solo
+            const g = document.querySelector('.message-list__group');
+            const fila = g.children[1].cloneNode(true);
+            fila.querySelector('[title]').setAttribute('title', 'purchase'); fila.querySelector('[title]').textContent = 'purchase';
+            g.insertBefore(fila, g.children[1]);
+            await new Promise(x => setTimeout(x, 1500));
+            r.nuevoOculto = fila.classList.contains('ac-ta-oculto');
+            // y si repinta la lista entera, la caja vuelve con su búsqueda
+            const panel = document.querySelector('.message-list__scrollpane');
+            panel.replaceWith(panel.cloneNode(true));
+            await new Promise(x => setTimeout(x, 1500));
+            const caja = document.querySelector('.message-list__scrollpane > .ac-ta-caja input');
+            r.vuelve = caja ? caja.value : null;
+            return r;
+        })()`, web);
+        await navegar(WEB);
+        if (ta.error) return ta.error;
+        if (ta.todos.split('|').length !== 6) return 'sin búsqueda no enseña todo: ' + ta.todos;
+        if (ta.filtrado !== '3 page_view|6 scroll' || ta.cuenta !== '2 de 6') return 'búsqueda con comas: ' + ta.filtrado + ' (' + ta.cuenta + ')';
+        if (!ta.grupoOculto) return 'no esconde la página sin coincidencias';
+        if (!ta.nuevoOculto) return 'un mensaje nuevo que no coincide se queda a la vista';
+        if (ta.vuelve !== 'add_to') return 'tras repintar la lista, la caja no vuelve: ' + ta.vuelve;
+        // 2. background.js lo registra solo en tagassistant.google.com y lo quita al desactivarlo
+        const reg = await ev(`(async () => {
+            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro'] })).map(s => s.matches.join());
+            await chrome.storage.local.set({ taFiltro: true }); await new Promise(x => setTimeout(x, 500));
+            const a = await leer();
+            await chrome.storage.local.set({ taFiltro: false }); await new Promise(x => setTimeout(x, 500));
+            const b = await leer();
+            await chrome.storage.local.remove('taFiltro'); await new Promise(x => setTimeout(x, 500));
+            return [a.join(), b.length, (await leer()).join()].join(' | ');
+        })()`);
+        const esperado = 'https://tagassistant.google.com/* | 0 | https://tagassistant.google.com/*';
+        if (reg !== esperado) return 'registro del script: ' + reg;
+        // 3. Debug acepta los mismos términos separados por comas
+        const dbg = await ev(`(() => {
+            const datos = (ev) => ({ event: ev });
+            dlvSt = { active: false, paginas: [{ id: 'p', url: '${WEB}', ts: Date.now(), pushes: ['page_view', 'purchase', 'scroll'].map((e, i) => ({ n: i + 1, ts: Date.now(), datos: datos(e) })) }] };
+            dlvFiltro.value = 'purchase, page_view'; dlvPintar();
+            const r = [...dlvLista.querySelectorAll('.dlv-push .dlv-ev')].map(e => e.textContent).sort().join();
+            dlvFiltro.value = ''; dlvSt = null; dlvPintar();
+            return r;
+        })()`);
+        return dbg === 'page_view,purchase' ? null : 'Debug con comas: ' + dbg;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

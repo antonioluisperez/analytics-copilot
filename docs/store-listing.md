@@ -198,6 +198,25 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.12.0 (diciembre 2026)
+
+Buscador de eventos en Tag Assistant, sin permisos nuevos en el manifiesto.
+
+- Pone una caja encima de la lista de eventos de tagassistant.google.com y deja a la vista solo los que se buscan. Varios nombres separados por comas (page_view, purchase).
+- El permiso sobre tagassistant.google.com sale de `optional_host_permissions`, que ya existía. Se pide desde Ajustes dentro del clic del usuario, o vale el permiso general de webs si ya lo dio. Se puede desactivar en Ajustes.
+- Solo esconde filas de la lista. No lee ni envía nada de la sesión de depuración.
+- El filtro de Debug acepta también varios nombres separados por comas.
+
+**Qué contestar si preguntan por el script en tagassistant.google.com**: añade un buscador a la lista de mensajes de Tag Assistant para filtrar eventos por nombre. Es una función que el usuario activa y puede quitar en Ajustes, y solo cambia la visibilidad de las filas.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Nuevo buscador de eventos en Tag Assistant. Escribe page_view, purchase y la lista de la izquierda enseña solo esos eventos. El filtro de Debug también acepta varios nombres separados por comas.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> New event search in Tag Assistant. Type page_view, purchase and the list on the left shows only those events. The Debug filter also accepts several names separated by commas.
+
+---
+
 ## Actualización v1.11.0 (diciembre 2026)
 
 Cuatro avisos nuevos, sin permisos nuevos. Solo leen lo que la extensión ya leía de la página.

@@ -237,6 +237,11 @@
           <button type="button" class="ajustes-op" data-abrir="popup" role="radio">Ventana</button>
           <button type="button" class="ajustes-op" data-abrir="lateral" role="radio">A la derecha</button>
         </div>
+        <div class="ajustes-titulo ajustes-titulo-sep">Buscador de eventos en Tag Assistant</div>
+        <div class="ajustes-opciones" role="radiogroup" aria-label="Buscador de eventos en Tag Assistant">
+          <button type="button" class="ajustes-op" data-ta="si" role="radio">Activado</button>
+          <button type="button" class="ajustes-op" data-ta="no" role="radio">Desactivado</button>
+        </div>
       </div>
     </div>
 
@@ -401,7 +406,7 @@
           <button id="dlvToggleBtn" type="button" class="rc-rec-btn">Detener</button>
         </div>
         <div class="dlv-herr">
-          <input id="dlvFiltro" class="dlv-filtro" type="search" placeholder="Filtrar por evento o texto" spellcheck="false">
+          <input id="dlvFiltro" class="dlv-filtro" type="search" placeholder="Filtrar eventos (page_view, purchase)" spellcheck="false">
           <label class="dlv-gtm" title="Enseñar también los eventos internos de GTM (gtm.js, gtm.dom, gtm.load…)"><input id="dlvGtm" type="checkbox"><span>Ver gtm.*</span></label>
           <button id="dlvCopyBtn" class="btn-icon" title="Copiar todos los pushes en JSON"><svg><use href="#i-clipboard"/></svg></button>
           <button id="dlvClearBtn" class="btn-icon" title="Vaciar la lista"><svg><use href="#i-trash"/></svg></button>
