@@ -596,13 +596,18 @@ const CASOS = [
     ['GTM: lápiz para editar cada {{variable}} desde el campo donde se usa', async () => {
         // Copia de la pantalla de una etiqueta y de la API de variables de GTM (tests/web/api/...)
         await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
-        await ev('window.open = (u) => { window.__abierto = u; }; ' + fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
         await espera(2000);
         const r = await ev(`(async () => {
             const capa = (id) => { const c = document.querySelector('#' + id + ' > .ac-gtm-vars'); return c ? [...c.children].map(x => x.textContent.trim()).join('|') : ''; };
             const r = { editando: capa('editando'), vista: capa('vista'), sin: capa('sinvars') };
+            // Abre la variable encima, en un iframe de la propia GTM, sin salir de la etiqueta
             document.querySelector('#editando .ac-gtm-vars button').click();
-            r.abierto = window.__abierto || '';
+            const marco = document.querySelector('.ac-gtm-encima iframe');
+            r.abierto = marco ? marco.src.replace(location.origin, '') : '';
+            r.sigue = location.hash;
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            r.cerrado = !document.querySelector('.ac-gtm-encima');
             // Al cambiar el campo, el enlace cambia con él
             const inp = document.querySelector('#editando input');
             inp.value = '{{DLV - value}}'; inp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -617,7 +622,9 @@ const CASOS = [
         if (r.editando !== 'Editar GA4 ID') return 'campo en edición: "' + r.editando + '"';
         if (r.vista !== 'Editar DLV - value|{{No existe}} no existe en este espacio de trabajo') return 'campo en vista (integrada sin lápiz, la que falta avisada): "' + r.vista + '"';
         if (r.sin !== '') return 'un campo sin variables lleva enlace: ' + r.sin;
-        if (r.abierto !== 'https://tagmanager.google.com/#/container/accounts/1/containers/2/workspaces/3/variables/7') return 'abre: ' + r.abierto;
+        if (r.abierto !== '/#/container/accounts/1/containers/2/workspaces/3/variables/7') return 'abre: ' + r.abierto;
+        if (r.sigue !== '#/container/accounts/1/containers/2/workspaces/3/tags/8') return 'sale de la etiqueta: ' + r.sigue;
+        if (!r.cerrado) return 'Esc no cierra la variable abierta encima';
         if (r.tecleado !== 'Editar DLV - value') return 'tras teclear: "' + r.tecleado + '"';
         return r.borrado === '' ? null : 'tras quitar la variable sigue el enlace: ' + r.borrado;
     }],

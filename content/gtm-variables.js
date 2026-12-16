@@ -1,9 +1,8 @@
 // Analytics Copilot: editar variables desde donde se usan (tagmanager.google.com)
 //
 // Debajo de cada campo de GTM que lleva {{Una variable}} pone un enlace con lápiz
-// que abre esa variable en una pestaña nueva, lista para editar. Sirve en etiquetas,
-// activadores y variables, tanto en vista como en edición. En una pestaña nueva y no
-// en la misma para no perder lo que se esté editando.
+// que abre esa variable encima, lista para editar, sin cerrar la etiqueta, el
+// activador o la variable que se está editando. Sirve en vista y en edición.
 //
 // GTM solo enseña el nombre de la variable. Su ID sale de la misma API que usa la web
 // de GTM para listar las variables del espacio de trabajo (/api/accounts/.../variables),
@@ -19,8 +18,8 @@
 
   var es = /^es\b/i.test(document.documentElement.lang || navigator.language || "");
   var TXT = es
-    ? { editar: "Editar", titulo: "Abrir la variable en una pestaña nueva", falta: "no existe en este espacio de trabajo" }
-    : { editar: "Edit", titulo: "Open the variable in a new tab", falta: "does not exist in this workspace" };
+    ? { editar: "Editar", titulo: "Abrir la variable encima, sin cerrar lo que estás editando. Esc la cierra.", falta: "no existe en este espacio de trabajo" }
+    : { editar: "Edit", titulo: "Open the variable on top, without closing what you are editing. Esc closes it.", falta: "does not exist in this workspace" };
   // Las integradas tienen IDs altos y fijos (2147481607...): no se pueden editar
   var ID_INTEGRADA = 2147000000;
   var CAPA = "ac-gtm-vars";
@@ -32,7 +31,13 @@
     "." + CAPA + " button:hover{text-decoration:underline}" +
     "." + CAPA + " button:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:2px}" +
     "." + CAPA + " svg{width:14px;height:14px;flex:none}" +
-    "." + CAPA + " .ac-gtm-falta{color:#c5221f}";
+    "." + CAPA + " .ac-gtm-falta{color:#c5221f}" +
+    ".ac-gtm-encima{position:fixed;inset:0;z-index:2147483000;background:rgba(32,33,36,.32)}" +
+    ".ac-gtm-encima iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0}" +
+    ".ac-gtm-encima.ac-gtm-listo iframe{opacity:1}" +
+    ".ac-gtm-cargando{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 20px;border-radius:8px;" +
+    "background:#fff;color:#202124;font:14px Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)}" +
+    ".ac-gtm-listo .ac-gtm-cargando{display:none}";
   (document.head || document.documentElement).appendChild(estilo);
 
   var LAPIZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
@@ -74,9 +79,56 @@
     return out;
   }
 
-  function abrir(esp, id) {
-    window.open("https://tagmanager.google.com/#/container/accounts/" + esp.a + "/containers/" + esp.c +
-      "/workspaces/" + esp.w + "/variables/" + id, "_blank", "noopener");
+  // La variable se abre encima de lo que se está editando, sin cerrarlo: un iframe de
+  // la propia GTM (mismo origen, así que se puede) en el que solo se deja a la vista
+  // su panel. Al guardar o cerrar ese panel GTM cambia de ruta y el iframe se quita.
+  var capaAbierta = null;
+  function cerrarEncima() {
+    if (!capaAbierta) return;
+    clearInterval(capaAbierta.vigia);
+    capaAbierta.el.remove();
+    document.removeEventListener("keydown", capaAbierta.tecla, true);
+    capaAbierta = null;
+    cache = {}; // puede haber cambiado el nombre de la variable
+    programar();
+  }
+  function abrir(esp, id, nombre) {
+    cerrarEncima();
+    var url = location.origin + "/#/container/accounts/" + esp.a + "/containers/" + esp.c +
+      "/workspaces/" + esp.w + "/variables/" + id;
+    var el = document.createElement("div");
+    el.className = "ac-gtm-encima";
+    var aviso = document.createElement("div");
+    aviso.className = "ac-gtm-cargando";
+    aviso.textContent = (es ? "Abriendo " : "Opening ") + "{{" + nombre + "}}…";
+    var marco = document.createElement("iframe");
+    marco.title = "{{" + nombre + "}}";
+    marco.src = url;
+    el.appendChild(aviso);
+    el.appendChild(marco);
+    document.body.appendChild(el);
+
+    var visto = false;
+    var tecla = function (e) { if (e.key === "Escape") { e.stopPropagation(); cerrarEncima(); } };
+    document.addEventListener("keydown", tecla, true);
+    var vigia = setInterval(function () {
+      var d = null, ruta = "";
+      try { d = marco.contentDocument; ruta = marco.contentWindow.location.hash; } catch (e) { return; }
+      if (!d || !d.body) return;
+      var panel = d.querySelector(".gtm-sheet");
+      if (!visto && panel) {
+        visto = true;
+        // Dentro del iframe solo queda el panel de la variable, sobre lo de fuera
+        var st = d.createElement("style");
+        st.textContent = "html,body{background:transparent!important}await-bootstrap-ng2{visibility:hidden!important}";
+        (d.head || d.documentElement).appendChild(st);
+        d.addEventListener("keydown", tecla, true);
+        el.classList.add("ac-gtm-listo");
+      }
+      // Guardar o cerrar el panel lleva a la lista de variables: ya está
+      if (visto && !/\/variables\/\d+/.test(ruta)) cerrarEncima();
+    }, 200);
+    capaAbierta = { el: el, vigia: vigia, tecla: tecla };
   }
 
   // Cada campo de texto de GTM: en edición manda el input, en vista el texto
@@ -119,7 +171,7 @@
       b.title = TXT.titulo;
       b.innerHTML = LAPIZ;
       b.appendChild(document.createTextNode(TXT.editar + " " + n));
-      b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); abrir(esp, id); });
+      b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); abrir(esp, id, n); });
       capa.appendChild(b);
     });
     if (!capa.childNodes.length) capa.remove();
