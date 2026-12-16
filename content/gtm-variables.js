@@ -96,26 +96,65 @@
   // (variableEditorDialogService.show, un "sheet" apilado encima). Es instantáneo
   // porque no carga nada nuevo. Por eso este script corre en el mundo de la página
   // (world MAIN): necesita el window.angular de GTM.
-  function abrirNativo(esp, id) {
+  function abrirNativo(esp, id, nombre) {
     try {
       var ng = window.angular;
       var inj = ng && ng.element(document.documentElement).injector();
       if (!inj || !inj.has("variableEditorDialogService")) return false;
-      inj.get("variableEditorDialogService").show({
+      var prom = inj.get("variableEditorDialogService").show({
         variableKey: { accountId: esp.a, containerId: esp.c, macroId: id, containerDraftId: Number(esp.w) },
         inCreateMode: false,
         disableCloseButton: false,
       });
       if (inj.has("$rootScope")) inj.get("$rootScope").$applyAsync();
-      cache = {}; // al guardar puede cambiar el nombre
+      // Se resuelve al guardar y se rechaza al cerrar sin guardar
+      if (prom && typeof prom.then === "function") prom.then(function () { trasGuardar(esp, id, nombre); }, function () {});
       return true;
     } catch (e) {
       return false;
     }
   }
 
+  // GTM cambia el nombre en las etiquetas guardadas, pero la que está abierta
+  // conserva el antiguo en memoria. Si se está editando, se cambia en sus campos
+  // (se va a guardar igual). Si solo se está viendo, tocar los campos la dejaría
+  // "con cambios sin guardar", así que se vuelve a abrir y GTM la pide de nuevo.
+  function trasGuardar(esp, id, viejo) {
+    variables(esp, true).then(function (mapa) {
+      var nuevo = null;
+      for (var n in mapa) if (mapa[n] === id) nuevo = n;
+      if (!nuevo || nuevo === viejo) return;
+      var buscado = "{{" + viejo + "}}";
+      var envs = Array.prototype.filter.call(document.querySelectorAll(".vt-text-input-wrapper"), function (env) {
+        return valorDe(env).indexOf(buscado) !== -1;
+      });
+      var enEdicion = envs.filter(function (env) {
+        var inp = env.querySelector("input.ctui-text-input, textarea");
+        return inp && inp.offsetWidth > 0;
+      });
+      if (enEdicion.length) {
+        enEdicion.forEach(function (env) {
+          var ctui = env.querySelector("ctui-text-input") || env.querySelector("input.ctui-text-input, textarea");
+          var ngm = window.angular && window.angular.element(ctui).controller("ngModel");
+          if (!ngm || typeof ngm.$viewValue !== "string") return;
+          ngm.$setViewValue(ngm.$viewValue.split(buscado).join("{{" + nuevo + "}}"));
+          ngm.$render();
+        });
+        try { window.angular.element(document.documentElement).injector().get("$rootScope").$applyAsync(); } catch (e) {}
+        programar();
+        return;
+      }
+      if (!envs.length) return;
+      var ruta = location.hash;
+      var m = /^(.*\/(?:tags|triggers|variables))\/\d+/.exec(ruta);
+      if (!m) return;
+      location.hash = m[1];
+      setTimeout(function () { location.hash = ruta; }, 300);
+    });
+  }
+
   function abrir(esp, id, nombre) {
-    if (abrirNativo(esp, id)) return;
+    if (abrirNativo(esp, id, nombre)) return;
     // Respaldo si Google cambia ese servicio: la variable en un iframe de la propia GTM
     cerrarEncima();
     var url = location.origin + "/#/container/accounts/" + esp.a + "/containers/" + esp.c +

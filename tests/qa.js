@@ -607,6 +607,47 @@ const CASOS = [
             return JSON.stringify({ n: llamadas.length, key: llamadas[0] && llamadas[0].variableKey, crear: llamadas[0] && llamadas[0].inCreateMode, iframe: !!document.querySelector('.ac-gtm-encima') });
         })()`, web);
         if (nativo !== JSON.stringify({ n: 1, key: { accountId: '1', containerId: '2', macroId: 7, containerDraftId: 3 }, crear: false, iframe: false })) return 'panel nativo de GTM: ' + nativo;
+        // Si al guardar la variable cambia de nombre, la etiqueta abierta lo recoge
+        const renombre = await ev(`(async () => {
+            const espera = (ms) => new Promise(x => setTimeout(x, ms));
+            const fetchReal = window.fetch;
+            window.fetch = (u, o) => /variables$/.test(String(u))
+                ? Promise.resolve(new Response(")]}',\\n" + JSON.stringify({ default: { variable: [{ key: { macroId: 7 }, data: { name: window.__ren ? 'GA4 ID nuevo' : 'GA4 ID' } }, { key: { macroId: 12 }, data: { name: 'DLV - value' } }] } })))
+                : fetchReal(u, o);
+            window.angular = { element: (el) => ({
+                injector: () => ({ has: () => true, get: (n) => n === 'variableEditorDialogService' ? { show: () => { window.__ren = true; return Promise.resolve({}); } } : { $applyAsync() {} } }),
+                controller: () => { const inp = el.querySelector ? el.querySelector('input') : el; return { $viewValue: inp.value, $setViewValue(v) { inp.value = v; }, $render() {} }; },
+            }) };
+            const r = {};
+            // a) editando: se cambia en el campo
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            await espera(1500);
+            r.campo = document.querySelector('#editando input').value;
+            // b) solo viendo: se vuelve a abrir la etiqueta (la ruta va a la lista y vuelve)
+            const ed = document.querySelector('#editando');
+            ed.querySelector('input').value = '{{GA4 ID}}';
+            ed.querySelector('ctui-text-input').style.display = 'none';
+            ed.querySelector('.show-read-only').style.display = '';
+            // otra vez con el nombre antiguo en GTM; la caché se renueva al no encontrarlo
+            window.__ren = false;
+            await espera(3500);
+            ed.querySelector('input').dispatchEvent(new Event('input', { bubbles: true }));
+            await espera(1500);
+            const rutas = []; const oir = () => rutas.push(location.hash.split('/').pop()); window.addEventListener('hashchange', oir);
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            await espera(2500);
+            window.removeEventListener('hashchange', oir);
+            r.rutas = rutas.join(',');
+            r.campoVista = ed.querySelector('input').value;
+            ed.querySelector('ctui-text-input').style.display = '';
+            ed.querySelector('.show-read-only').style.display = 'none';
+            window.fetch = fetchReal; delete window.angular;
+            return JSON.stringify(r);
+        })()`, web);
+        if (renombre !== JSON.stringify({ campo: '{{GA4 ID nuevo}}', rutas: 'tags,8', campoVista: '{{GA4 ID}}' })) return 'variable renombrada (editando / viendo): ' + renombre;
+        await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
+        await espera(2000);
         // Sin él, el respaldo con iframe
         const r = await ev(`(async () => {
             const capa = (id) => { const c = document.querySelector('#' + id + ' > .ac-gtm-vars'); return c ? [...c.children].map(x => x.textContent.trim()).join('|') : ''; };
