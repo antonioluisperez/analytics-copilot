@@ -133,7 +133,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // webs o el concreto que se pide desde Ajustes).
 const ATAJOS = [
   { id: "tag-assistant-filtro", origen: "https://tagassistant.google.com/*", js: "content/tag-assistant-filtro.js" },
-  { id: "gtm-variables", origen: "https://tagmanager.google.com/*", js: "content/gtm-variables.js" },
+  // En el mundo de la página: abre la variable con el propio servicio de GTM (angular)
+  { id: "gtm-variables", origen: "https://tagmanager.google.com/*", js: "content/gtm-variables.js", world: "MAIN" },
 ];
 async function taAjustar() {
   const { taFiltro } = await chrome.storage.local.get("taFiltro").catch(() => ({}));
@@ -141,10 +142,16 @@ async function taAjustar() {
     try {
       const permiso = await chrome.permissions.contains({ origins: [a.origen] });
       const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [a.id] });
+      // Registrado en otro mundo por una versión anterior: se vuelve a registrar
+      if (regs.length && (regs[0].world || "ISOLATED") !== (a.world || "ISOLATED")) {
+        await chrome.scripting.unregisterContentScripts({ ids: [a.id] });
+        regs.length = 0;
+      }
       if (taFiltro !== false && permiso) {
         if (!regs.length) {
           await chrome.scripting.registerContentScripts([{
             id: a.id, matches: [a.origen], js: [a.js], runAt: "document_idle", persistAcrossSessions: true,
+            world: a.world || "ISOLATED",
           }]);
         }
       } else if (regs.length) {

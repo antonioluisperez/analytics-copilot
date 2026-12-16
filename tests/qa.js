@@ -571,7 +571,7 @@ const CASOS = [
         if (ta.vuelve !== 'add_to') return 'tras repintar la lista, la caja no vuelve: ' + ta.vuelve;
         // 2. background.js lo registra solo en tagassistant.google.com y lo quita al desactivarlo
         const reg = await ev(`(async () => {
-            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro', 'gtm-variables'] })).map(s => s.matches.join()).sort();
+            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro', 'gtm-variables'] })).map(s => s.matches.join() + (s.world === 'MAIN' ? ' MAIN' : '')).sort();
             await chrome.storage.local.set({ taFiltro: true }); await new Promise(x => setTimeout(x, 500));
             const a = await leer();
             await chrome.storage.local.set({ taFiltro: false }); await new Promise(x => setTimeout(x, 500));
@@ -579,7 +579,7 @@ const CASOS = [
             await chrome.storage.local.remove('taFiltro'); await new Promise(x => setTimeout(x, 500));
             return [a.join(), b.length, (await leer()).join()].join(' | ');
         })()`);
-        const ambos = 'https://tagassistant.google.com/*,https://tagmanager.google.com/*';
+        const ambos = 'https://tagassistant.google.com/*,https://tagmanager.google.com/* MAIN';
         const esperado = ambos + ' | 0 | ' + ambos;
         if (reg !== esperado) return 'registro del script: ' + reg;
         // 3. Debug acepta los mismos términos separados por comas
@@ -598,6 +598,16 @@ const CASOS = [
         await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
         await ev(fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
         await espera(2000);
+        // Con el servicio de GTM a mano, la variable se abre como panel nativo, sin iframe
+        const nativo = await ev(`(() => {
+            const llamadas = [];
+            window.angular = { element: () => ({ injector: () => ({ has: () => true, get: (n) => n === 'variableEditorDialogService' ? { show: (o) => llamadas.push(o) } : { $applyAsync() {} } }) }) };
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            delete window.angular;
+            return JSON.stringify({ n: llamadas.length, key: llamadas[0] && llamadas[0].variableKey, crear: llamadas[0] && llamadas[0].inCreateMode, iframe: !!document.querySelector('.ac-gtm-encima') });
+        })()`, web);
+        if (nativo !== JSON.stringify({ n: 1, key: { accountId: '1', containerId: '2', macroId: 7, containerDraftId: 3 }, crear: false, iframe: false })) return 'panel nativo de GTM: ' + nativo;
+        // Sin él, el respaldo con iframe
         const r = await ev(`(async () => {
             const capa = (id) => { const c = document.querySelector('#' + id + ' > .ac-gtm-vars'); return c ? [...c.children].map(x => x.textContent.trim()).join('|') : ''; };
             const r = { editando: capa('editando'), vista: capa('vista'), sin: capa('sinvars') };

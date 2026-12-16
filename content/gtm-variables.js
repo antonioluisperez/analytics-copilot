@@ -79,9 +79,9 @@
     return out;
   }
 
-  // La variable se abre encima de lo que se está editando, sin cerrarlo: un iframe de
-  // la propia GTM (mismo origen, así que se puede) en el que solo se deja a la vista
-  // su panel. Al guardar o cerrar ese panel GTM cambia de ruta y el iframe se quita.
+  // Respaldo: la variable en un iframe de la propia GTM (mismo origen, así que se
+  // puede) en el que solo se deja a la vista su panel. Tarda lo que tarda en cargar
+  // GTM. Al guardar o cerrar ese panel GTM cambia de ruta y el iframe se quita.
   var capaAbierta = null;
   function cerrarEncima() {
     if (!capaAbierta) return;
@@ -92,7 +92,31 @@
     cache = {}; // puede haber cambiado el nombre de la variable
     programar();
   }
+  // Lo normal: el mismo panel que abre GTM al crear una variable desde una etiqueta
+  // (variableEditorDialogService.show, un "sheet" apilado encima). Es instantáneo
+  // porque no carga nada nuevo. Por eso este script corre en el mundo de la página
+  // (world MAIN): necesita el window.angular de GTM.
+  function abrirNativo(esp, id) {
+    try {
+      var ng = window.angular;
+      var inj = ng && ng.element(document.documentElement).injector();
+      if (!inj || !inj.has("variableEditorDialogService")) return false;
+      inj.get("variableEditorDialogService").show({
+        variableKey: { accountId: esp.a, containerId: esp.c, macroId: id, containerDraftId: Number(esp.w) },
+        inCreateMode: false,
+        disableCloseButton: false,
+      });
+      if (inj.has("$rootScope")) inj.get("$rootScope").$applyAsync();
+      cache = {}; // al guardar puede cambiar el nombre
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function abrir(esp, id, nombre) {
+    if (abrirNativo(esp, id)) return;
+    // Respaldo si Google cambia ese servicio: la variable en un iframe de la propia GTM
     cerrarEncima();
     var url = location.origin + "/#/container/accounts/" + esp.a + "/containers/" + esp.c +
       "/workspaces/" + esp.w + "/variables/" + id;
