@@ -198,6 +198,21 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.12.1 (diciembre 2026)
+
+Buscador de etiquetas en Tag Assistant, sin permisos nuevos. Usa el mismo script y el mismo permiso que el buscador de eventos de la 1.12.0.
+
+- En la pestaña Etiquetas de cada evento, una caja deja solo las etiquetas que coinciden con el nombre o el tipo, en su apartado (activadas, bloqueadas o no activadas).
+- Solo cambia la visibilidad de las tarjetas y despliega la lista de no activadas si estaba plegada.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Ahora también puedes buscar etiquetas en Tag Assistant. Escribe su nombre y ves al momento si se activó en cada evento.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> You can now search tags in Tag Assistant too. Type a tag name and see right away whether it fired on each event.
+
+---
+
 ## Actualización v1.12.0 (diciembre 2026)
 
 Buscador de eventos en Tag Assistant, sin permisos nuevos en el manifiesto.

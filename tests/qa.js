@@ -587,6 +587,42 @@ const CASOS = [
         })()`);
         return dbg === 'page_view,purchase' ? null : 'Debug con comas: ' + dbg;
     }],
+    ['Buscador de etiquetas en Tag Assistant: dice si una etiqueta se activó o no', async () => {
+        await navegar(WEB + 'tag-assistant.html');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
+        await espera(1500);
+        const r = await ev(`(async () => {
+            const espera = (ms) => new Promise(x => setTimeout(x, ms));
+            const inp = document.querySelector('tags-tab > .ac-ta-caja--etiquetas input');
+            if (!inp) return { error: 'no pone la caja encima de las etiquetas' };
+            const vis = (sel) => [...document.querySelectorAll(sel + ' .tags-tab__tag:not(.ac-ta-oculto) .gtm-debug-card__title')].map(e => e.textContent.trim()).join('|');
+            const buscar = async (v) => { inp.value = v; inp.dispatchEvent(new Event('input')); await espera(1500); };
+            const r = {};
+            // purchase no está activada: las no activadas, plegadas, se despliegan solas
+            await buscar('purchase');
+            r.activadas = vis('.tags-tab__fired-tags'); r.no = vis('.tags-tab__blocked-tags');
+            r.nota = (document.querySelector('.tags-tab__fired-tags .ac-ta-nada') || {}).textContent || '';
+            r.cuenta = document.querySelector('.ac-ta-caja--etiquetas .ac-ta-cuenta').textContent;
+            // por tipo de etiqueta y con comas
+            await buscar('google ads, meta');
+            r.tipo = vis('tags-tab');
+            r.notaFuera = !document.querySelector('.tags-tab__fired-tags .ac-ta-nada');
+            // Tag Assistant repinta la pestaña al cambiar de evento: la búsqueda sigue
+            const tab = document.querySelector('tags-tab');
+            const copia = tab.cloneNode(true); copia.querySelector('.ac-ta-caja').remove();
+            tab.replaceWith(copia);
+            await espera(1500);
+            const nueva = document.querySelector('tags-tab > .ac-ta-caja--etiquetas input');
+            r.sigue = nueva ? nueva.value + ' ' + vis('tags-tab') : null;
+            return r;
+        })()`, web);
+        await navegar(WEB);
+        if (r.error) return r.error;
+        if (r.activadas !== '' || r.no !== 'GA4 - purchase') return 'purchase (activadas / no activadas): "' + r.activadas + '" / "' + r.no + '"';
+        if (!/Ninguna coincide/.test(r.nota) || r.cuenta !== '1 de 4') return 'nota o cuenta: ' + r.nota + ' (' + r.cuenta + ')';
+        if (r.tipo !== 'Meta - PageView|Google Ads - Compra' || !r.notaFuera) return 'por tipo y con comas: ' + r.tipo;
+        return r.sigue === 'google ads, meta Meta - PageView|Google Ads - Compra' ? null : 'tras repintar: ' + r.sigue;
+    }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
         const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");

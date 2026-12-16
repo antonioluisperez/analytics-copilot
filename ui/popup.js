@@ -90,7 +90,7 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     chrome.permissions.request({ origins: [TA_ORIGEN] }).then((ok) => {
       if (!ok) { marcarTa("no"); return; }
       marcarTa("si");
-      showStatus(t("Listo. Recarga Tag Assistant para ver el buscador encima de la lista de eventos."), "success");
+      showStatus(t("Listo. Recarga Tag Assistant para ver los buscadores de eventos y etiquetas."), "success");
     }).catch(() => marcarTa("no"));
   }));
 })();

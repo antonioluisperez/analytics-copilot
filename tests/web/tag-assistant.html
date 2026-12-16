@@ -21,4 +21,25 @@
     </div>
   </div></div>
 </div></message-list></div>
+<!-- Pestaña Etiquetas de un evento, con las no activadas plegadas como puede venir -->
+<div class="content__view" style="margin-left:320px"><tags-tab><div><div id="gtm-debug-id-has-tags">
+  <div class="tags-tab__fired-tags">
+    <div class="gtm-debug-pane-header"> Etiquetas activadas </div>
+    <div class="tags-tab__tag gtm-debug-card" role="button"><div class="gtm-debug-card__title"> GA4 - page_view </div><div class="gtm-debug-card__subtitle"> Google Analytics: evento de GA4 </div></div>
+    <div class="tags-tab__tag gtm-debug-card" role="button"><div class="gtm-debug-card__title"> Meta - PageView </div><div class="gtm-debug-card__subtitle"> HTML personalizado </div></div>
+  </div>
+  <div class="tags-tab__blocked-tags">
+    <div class="gtm-debug-pane-header"> Etiquetas no activadas <button class="btn tags-not-fired-toggle-btn" id="mostrarNo"> Mostrar </button></div>
+    <div id="noActivadas"></div>
+  </div>
+</div></div></tags-tab></div>
+<script>
+  // Como Tag Assistant: al pulsar se pintan las no activadas
+  document.getElementById('mostrarNo').addEventListener('click', function () {
+    document.getElementById('noActivadas').innerHTML =
+      '<div class="tags-tab__tag gtm-debug-card" role="button"><div class="gtm-debug-card__title"> GA4 - purchase </div><div class="gtm-debug-card__subtitle"> Google Analytics: evento de GA4 </div></div>' +
+      '<div class="tags-tab__tag gtm-debug-card" role="button"><div class="gtm-debug-card__title"> Google Ads - Compra </div><div class="gtm-debug-card__subtitle"> Seguimiento de conversiones de Google Ads </div></div>';
+    this.textContent = ' Ocultar ';
+  });
+</script>
 </body></html>
