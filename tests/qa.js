@@ -571,7 +571,7 @@ const CASOS = [
         if (ta.vuelve !== 'add_to') return 'tras repintar la lista, la caja no vuelve: ' + ta.vuelve;
         // 2. background.js lo registra solo en tagassistant.google.com y lo quita al desactivarlo
         const reg = await ev(`(async () => {
-            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro'] })).map(s => s.matches.join());
+            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro', 'gtm-variables'] })).map(s => s.matches.join()).sort();
             await chrome.storage.local.set({ taFiltro: true }); await new Promise(x => setTimeout(x, 500));
             const a = await leer();
             await chrome.storage.local.set({ taFiltro: false }); await new Promise(x => setTimeout(x, 500));
@@ -579,7 +579,8 @@ const CASOS = [
             await chrome.storage.local.remove('taFiltro'); await new Promise(x => setTimeout(x, 500));
             return [a.join(), b.length, (await leer()).join()].join(' | ');
         })()`);
-        const esperado = 'https://tagassistant.google.com/* | 0 | https://tagassistant.google.com/*';
+        const ambos = 'https://tagassistant.google.com/*,https://tagmanager.google.com/*';
+        const esperado = ambos + ' | 0 | ' + ambos;
         if (reg !== esperado) return 'registro del script: ' + reg;
         // 3. Debug acepta los mismos términos separados por comas
         const dbg = await ev(`(() => {
@@ -591,6 +592,34 @@ const CASOS = [
             return r;
         })()`);
         return dbg === 'page_view,purchase' ? null : 'Debug con comas: ' + dbg;
+    }],
+    ['GTM: lápiz para editar cada {{variable}} desde el campo donde se usa', async () => {
+        // Copia de la pantalla de una etiqueta y de la API de variables de GTM (tests/web/api/...)
+        await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
+        await ev('window.open = (u) => { window.__abierto = u; }; ' + fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
+        await espera(2000);
+        const r = await ev(`(async () => {
+            const capa = (id) => { const c = document.querySelector('#' + id + ' > .ac-gtm-vars'); return c ? [...c.children].map(x => x.textContent.trim()).join('|') : ''; };
+            const r = { editando: capa('editando'), vista: capa('vista'), sin: capa('sinvars') };
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            r.abierto = window.__abierto || '';
+            // Al cambiar el campo, el enlace cambia con él
+            const inp = document.querySelector('#editando input');
+            inp.value = '{{DLV - value}}'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise(x => setTimeout(x, 2000));
+            r.tecleado = capa('editando');
+            inp.value = 'G-SIN'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise(x => setTimeout(x, 2000));
+            r.borrado = capa('editando');
+            return r;
+        })()`, web);
+        await navegar(WEB);
+        if (r.editando !== 'Editar GA4 ID') return 'campo en edición: "' + r.editando + '"';
+        if (r.vista !== 'Editar DLV - value|{{No existe}} no existe en este espacio de trabajo') return 'campo en vista (integrada sin lápiz, la que falta avisada): "' + r.vista + '"';
+        if (r.sin !== '') return 'un campo sin variables lleva enlace: ' + r.sin;
+        if (r.abierto !== 'https://tagmanager.google.com/#/container/accounts/1/containers/2/workspaces/3/variables/7') return 'abre: ' + r.abierto;
+        if (r.tecleado !== 'Editar DLV - value') return 'tras teclear: "' + r.tecleado + '"';
+        return r.borrado === '' ? null : 'tras quitar la variable sigue el enlace: ' + r.borrado;
     }],
     ['Buscador de etiquetas en Tag Assistant: dice si una etiqueta se activó o no', async () => {
         await navegar(WEB + 'tag-assistant.html');
