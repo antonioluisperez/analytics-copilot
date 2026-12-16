@@ -1,0 +1,2 @@
+)]}',
+{"default":{"variable":[{"key":{"accountId":"1","containerId":"2","macroId":7,"containerDraftId":3},"data":{"name":"GA4 ID","type":41}},{"key":{"accountId":"1","containerId":"2","macroId":12,"containerDraftId":3},"data":{"name":"DLV - value","type":17}},{"key":{"accountId":"1","containerId":"2","macroId":2147481611,"containerDraftId":3},"data":{"name":"Click URL","type":2}}]}}

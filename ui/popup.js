@@ -70,12 +70,12 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     if (b.dataset.abrir === "lateral" && !IS_LATERAL && !document.body.classList.contains("panel-mode")) abrirLateral();
   }));
 
-  // Buscador de eventos en Tag Assistant (lo registra background.js). Activarlo pide
-  // permiso solo sobre tagassistant.google.com, y tiene que ser dentro del clic.
-  const TA_ORIGEN = "https://tagassistant.google.com/*";
+  // Atajos en Tag Assistant (buscadores) y GTM (lápiz de variables), que registra
+  // background.js. Activarlo pide permiso solo sobre esas dos webs, dentro del clic.
+  const TA_ORIGENES = ["https://tagassistant.google.com/*", "https://tagmanager.google.com/*"];
   const taOps = Array.from(pop.querySelectorAll("[data-ta]"));
   const marcarTa = (v) => taOps.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ta === v)));
-  Promise.all([chrome.storage.local.get("taFiltro"), chrome.permissions.contains({ origins: [TA_ORIGEN] })])
+  Promise.all([chrome.storage.local.get("taFiltro"), chrome.permissions.contains({ origins: TA_ORIGENES })])
     .then(([r, permiso]) => marcarTa(r.taFiltro !== false && permiso ? "si" : "no"))
     .catch(() => marcarTa("no"));
   taOps.forEach((b) => b.addEventListener("click", () => {
@@ -87,10 +87,10 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
     // La preferencia se guarda antes de pedir permiso: si el diálogo cierra la ventana,
     // background.js registra el buscador al concederse (permissions.onAdded)
     chrome.storage.local.set({ taFiltro: true }).catch(() => {});
-    chrome.permissions.request({ origins: [TA_ORIGEN] }).then((ok) => {
+    chrome.permissions.request({ origins: TA_ORIGENES }).then((ok) => {
       if (!ok) { marcarTa("no"); return; }
       marcarTa("si");
-      showStatus(t("Listo. Recarga Tag Assistant para ver el buscador encima de la lista de eventos."), "success");
+      showStatus(t("Listo. Recarga Tag Assistant y GTM para ver los atajos."), "success");
     }).catch(() => marcarTa("no"));
   }));
 })();

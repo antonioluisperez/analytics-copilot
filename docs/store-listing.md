@@ -198,6 +198,24 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.12.1 (diciembre 2026)
+
+Buscador de etiquetas en Tag Assistant y lápiz para editar variables en GTM, sin permisos nuevos en el manifiesto. Los dos permisos de web (tagassistant.google.com y tagmanager.google.com) salen de `optional_host_permissions`, que ya existía, y se piden desde Ajustes dentro del clic del usuario.
+
+- En la pestaña Etiquetas de cada evento, una caja deja solo las etiquetas que coinciden con el nombre o el tipo, en su apartado (activadas, bloqueadas o no activadas).
+- Solo cambia la visibilidad de las tarjetas y despliega la lista de no activadas si estaba plegada.
+- En tagmanager.google.com, debajo de cada campo con `{{variable}}`, un enlace abre esa variable encima, con el mismo panel que usa GTM al crear una variable desde una etiqueta, sin cerrar lo que se está editando. Por eso ese script corre en el mundo de la página (world MAIN). Si GTM cambiara ese panel, la abre en un iframe de la propia GTM (mismo origen). Para saber su ID lee la lista de variables del espacio de trabajo de la misma API que usa la web de GTM, con la sesión del usuario. No modifica nada en GTM ni envía datos fuera.
+
+**Qué contestar si preguntan por el script en tagmanager.google.com**: añade un enlace para abrir cada variable desde el campo donde se usa. Solo lee la lista de variables que la propia web de GTM ya carga y abre el panel de edición de la variable con el propio GTM. No cambia ni guarda nada en el contenedor por su cuenta; lo que se guarde lo guarda el usuario en el panel de GTM.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Ahora también puedes buscar etiquetas en Tag Assistant y ver al momento si se activaron en cada evento. Y en GTM, cada {{variable}} lleva un enlace para abrirla y editarla sin ir a buscarla.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> You can now search tags in Tag Assistant too and see right away whether they fired on each event. And in GTM, every {{variable}} gets a link to open and edit it without hunting for it.
+
+---
+
 ## Actualización v1.12.0 (diciembre 2026)
 
 Buscador de eventos en Tag Assistant, sin permisos nuevos en el manifiesto.

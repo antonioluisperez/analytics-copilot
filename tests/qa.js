@@ -533,6 +533,11 @@ const CASOS = [
         await ev(fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
         // En una pestaña de fondo Chrome espacia los temporizadores hasta 1 s
         await espera(1500);
+        // Una segunda copia de la extensión (otro mundo aislado) no pone otra caja
+        await ev('delete window.__AC_TA_FILTRO; ' + fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
+        await espera(1500);
+        const cajas = await ev("document.querySelectorAll('.ac-ta-caja').length", web);
+        if (cajas !== 2) return 'con dos copias de la extensión salen ' + cajas + ' cajas en vez de 2 (eventos y etiquetas)';
         const ta = await ev(`(async () => {
             const vis = () => [...document.querySelectorAll('.message-list__row--indented:not(.ac-ta-oculto)')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()).join('|');
             const inp = document.querySelector('.message-list__scrollpane > .ac-ta-caja input');
@@ -566,7 +571,7 @@ const CASOS = [
         if (ta.vuelve !== 'add_to') return 'tras repintar la lista, la caja no vuelve: ' + ta.vuelve;
         // 2. background.js lo registra solo en tagassistant.google.com y lo quita al desactivarlo
         const reg = await ev(`(async () => {
-            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro'] })).map(s => s.matches.join());
+            const leer = async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tag-assistant-filtro', 'gtm-variables'] })).map(s => s.matches.join() + (s.world === 'MAIN' ? ' MAIN' : '')).sort();
             await chrome.storage.local.set({ taFiltro: true }); await new Promise(x => setTimeout(x, 500));
             const a = await leer();
             await chrome.storage.local.set({ taFiltro: false }); await new Promise(x => setTimeout(x, 500));
@@ -574,7 +579,8 @@ const CASOS = [
             await chrome.storage.local.remove('taFiltro'); await new Promise(x => setTimeout(x, 500));
             return [a.join(), b.length, (await leer()).join()].join(' | ');
         })()`);
-        const esperado = 'https://tagassistant.google.com/* | 0 | https://tagassistant.google.com/*';
+        const ambos = 'https://tagassistant.google.com/*,https://tagmanager.google.com/* MAIN';
+        const esperado = ambos + ' | 0 | ' + ambos;
         if (reg !== esperado) return 'registro del script: ' + reg;
         // 3. Debug acepta los mismos términos separados por comas
         const dbg = await ev(`(() => {
@@ -586,6 +592,128 @@ const CASOS = [
             return r;
         })()`);
         return dbg === 'page_view,purchase' ? null : 'Debug con comas: ' + dbg;
+    }],
+    ['GTM: lápiz para editar cada {{variable}} desde el campo donde se usa', async () => {
+        // Copia de la pantalla de una etiqueta y de la API de variables de GTM (tests/web/api/...)
+        await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
+        await espera(2000);
+        // Con el servicio de GTM a mano, la variable se abre como panel nativo, sin iframe
+        const nativo = await ev(`(() => {
+            const llamadas = [];
+            window.angular = { element: () => ({ injector: () => ({ has: () => true, get: (n) => n === 'variableEditorDialogService' ? { show: (o) => llamadas.push(o) } : { $applyAsync() {} } }) }) };
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            delete window.angular;
+            return JSON.stringify({ n: llamadas.length, key: llamadas[0] && llamadas[0].variableKey, crear: llamadas[0] && llamadas[0].inCreateMode, iframe: !!document.querySelector('.ac-gtm-encima') });
+        })()`, web);
+        if (nativo !== JSON.stringify({ n: 1, key: { accountId: '1', containerId: '2', macroId: 7, containerDraftId: 3 }, crear: false, iframe: false })) return 'panel nativo de GTM: ' + nativo;
+        // Si al guardar la variable cambia de nombre, la etiqueta abierta lo recoge
+        const renombre = await ev(`(async () => {
+            const espera = (ms) => new Promise(x => setTimeout(x, ms));
+            const fetchReal = window.fetch;
+            window.fetch = (u, o) => /variables$/.test(String(u))
+                ? Promise.resolve(new Response(")]}',\\n" + JSON.stringify({ default: { variable: [{ key: { macroId: 7 }, data: { name: window.__ren ? 'GA4 ID nuevo' : 'GA4 ID' } }, { key: { macroId: 12 }, data: { name: 'DLV - value' } }] } })))
+                : fetchReal(u, o);
+            window.angular = { element: (el) => ({
+                injector: () => ({ has: () => true, get: (n) => n === 'variableEditorDialogService' ? { show: () => { window.__ren = true; return Promise.resolve({}); } } : { $applyAsync() {} } }),
+                controller: () => { const inp = el.querySelector ? el.querySelector('input') : el; return { $viewValue: inp.value, $setViewValue(v) { inp.value = v; }, $render() {} }; },
+            }) };
+            const r = {};
+            // a) editando: se cambia en el campo
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            await espera(1500);
+            r.campo = document.querySelector('#editando input').value;
+            // b) solo viendo: se vuelve a abrir la etiqueta (la ruta va a la lista y vuelve)
+            const ed = document.querySelector('#editando');
+            ed.querySelector('input').value = '{{GA4 ID}}';
+            ed.querySelector('ctui-text-input').style.display = 'none';
+            ed.querySelector('.show-read-only').style.display = '';
+            // otra vez con el nombre antiguo en GTM; la caché se renueva al no encontrarlo
+            window.__ren = false;
+            await espera(3500);
+            ed.querySelector('input').dispatchEvent(new Event('input', { bubbles: true }));
+            await espera(1500);
+            const rutas = []; const oir = () => rutas.push(location.hash.split('/').pop()); window.addEventListener('hashchange', oir);
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            await espera(2500);
+            window.removeEventListener('hashchange', oir);
+            r.rutas = rutas.join(',');
+            r.campoVista = ed.querySelector('input').value;
+            ed.querySelector('ctui-text-input').style.display = '';
+            ed.querySelector('.show-read-only').style.display = 'none';
+            window.fetch = fetchReal; delete window.angular;
+            return JSON.stringify(r);
+        })()`, web);
+        if (renombre !== JSON.stringify({ campo: '{{GA4 ID nuevo}}', rutas: 'tags,8', campoVista: '{{GA4 ID}}' })) return 'variable renombrada (editando / viendo): ' + renombre;
+        await navegar(WEB + 'gtm.html#/container/accounts/1/containers/2/workspaces/3/tags/8');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'gtm-variables.js'), 'utf8') + '; 1', web);
+        await espera(2000);
+        // Sin él, el respaldo con iframe
+        const r = await ev(`(async () => {
+            const capa = (id) => { const c = document.querySelector('#' + id + ' > .ac-gtm-vars'); return c ? [...c.children].map(x => x.textContent.trim()).join('|') : ''; };
+            const r = { editando: capa('editando'), vista: capa('vista'), sin: capa('sinvars') };
+            // Abre la variable encima, en un iframe de la propia GTM, sin salir de la etiqueta
+            document.querySelector('#editando .ac-gtm-vars button').click();
+            const marco = document.querySelector('.ac-gtm-encima iframe');
+            r.abierto = marco ? marco.src.replace(location.origin, '') : '';
+            r.sigue = location.hash;
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            r.cerrado = !document.querySelector('.ac-gtm-encima');
+            // Al cambiar el campo, el enlace cambia con él
+            const inp = document.querySelector('#editando input');
+            inp.value = '{{DLV - value}}'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise(x => setTimeout(x, 2000));
+            r.tecleado = capa('editando');
+            inp.value = 'G-SIN'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise(x => setTimeout(x, 2000));
+            r.borrado = capa('editando');
+            return r;
+        })()`, web);
+        await navegar(WEB);
+        if (r.editando !== 'Editar GA4 ID') return 'campo en edición: "' + r.editando + '"';
+        if (r.vista !== 'Editar DLV - value|{{No existe}} no existe en este espacio de trabajo') return 'campo en vista (integrada sin lápiz, la que falta avisada): "' + r.vista + '"';
+        if (r.sin !== '') return 'un campo sin variables lleva enlace: ' + r.sin;
+        if (r.abierto !== '/#/container/accounts/1/containers/2/workspaces/3/variables/7') return 'abre: ' + r.abierto;
+        if (r.sigue !== '#/container/accounts/1/containers/2/workspaces/3/tags/8') return 'sale de la etiqueta: ' + r.sigue;
+        if (!r.cerrado) return 'Esc no cierra la variable abierta encima';
+        if (r.tecleado !== 'Editar DLV - value') return 'tras teclear: "' + r.tecleado + '"';
+        return r.borrado === '' ? null : 'tras quitar la variable sigue el enlace: ' + r.borrado;
+    }],
+    ['Buscador de etiquetas en Tag Assistant: dice si una etiqueta se activó o no', async () => {
+        await navegar(WEB + 'tag-assistant.html');
+        await ev(fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
+        await espera(1500);
+        const r = await ev(`(async () => {
+            const espera = (ms) => new Promise(x => setTimeout(x, ms));
+            const inp = document.querySelector('tags-tab > .ac-ta-caja--etiquetas input');
+            if (!inp) return { error: 'no pone la caja encima de las etiquetas' };
+            const vis = (sel) => [...document.querySelectorAll(sel + ' .tags-tab__tag:not(.ac-ta-oculto) .gtm-debug-card__title')].map(e => e.textContent.trim()).join('|');
+            const buscar = async (v) => { inp.value = v; inp.dispatchEvent(new Event('input')); await espera(1500); };
+            const r = {};
+            // purchase no está activada: las no activadas, plegadas, se despliegan solas
+            await buscar('purchase');
+            r.activadas = vis('.tags-tab__fired-tags'); r.no = vis('.tags-tab__blocked-tags');
+            r.nota = (document.querySelector('.tags-tab__fired-tags .ac-ta-nada') || {}).textContent || '';
+            r.cuenta = document.querySelector('.ac-ta-caja--etiquetas .ac-ta-cuenta').textContent;
+            // por tipo de etiqueta y con comas
+            await buscar('google ads, meta');
+            r.tipo = vis('tags-tab');
+            r.notaFuera = !document.querySelector('.tags-tab__fired-tags .ac-ta-nada');
+            // Tag Assistant repinta la pestaña al cambiar de evento: la búsqueda sigue
+            const tab = document.querySelector('tags-tab');
+            const copia = tab.cloneNode(true); copia.querySelector('.ac-ta-caja').remove();
+            tab.replaceWith(copia);
+            await espera(1500);
+            const nueva = document.querySelector('tags-tab > .ac-ta-caja--etiquetas input');
+            r.sigue = nueva ? nueva.value + ' ' + vis('tags-tab') : null;
+            return r;
+        })()`, web);
+        await navegar(WEB);
+        if (r.error) return r.error;
+        if (r.activadas !== '' || r.no !== 'GA4 - purchase') return 'purchase (activadas / no activadas): "' + r.activadas + '" / "' + r.no + '"';
+        if (!/Ninguna coincide/.test(r.nota) || r.cuenta !== '1 de 4') return 'nota o cuenta: ' + r.nota + ' (' + r.cuenta + ')';
+        if (r.tipo !== 'Meta - PageView|Google Ads - Compra' || !r.notaFuera) return 'por tipo y con comas: ' + r.tipo;
+        return r.sigue === 'google ads, meta Meta - PageView|Google Ads - Compra' ? null : 'tras repintar: ' + r.sigue;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
         await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');

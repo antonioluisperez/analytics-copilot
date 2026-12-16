@@ -127,28 +127,39 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-// Buscador de eventos en Tag Assistant. Activo por defecto (taFiltro !== false), pero
-// solo se registra si el usuario ha dado permiso sobre tagassistant.google.com (vale
-// el permiso general de webs o el concreto que se pide desde Ajustes).
-const TA_CS = "tag-assistant-filtro";
-const TA_ORIGEN = "https://tagassistant.google.com/*";
+// Atajos en las webs de Google: buscadores de eventos y etiquetas en Tag Assistant y
+// lápiz para editar variables en GTM. Activos por defecto (taFiltro !== false), pero
+// cada uno solo se registra si hay permiso sobre su web (vale el permiso general de
+// webs o el concreto que se pide desde Ajustes).
+const ATAJOS = [
+  { id: "tag-assistant-filtro", origen: "https://tagassistant.google.com/*", js: "content/tag-assistant-filtro.js" },
+  // En el mundo de la página: abre la variable con el propio servicio de GTM (angular)
+  { id: "gtm-variables", origen: "https://tagmanager.google.com/*", js: "content/gtm-variables.js", world: "MAIN" },
+];
 async function taAjustar() {
-  try {
-    const { taFiltro } = await chrome.storage.local.get("taFiltro");
-    const permiso = await chrome.permissions.contains({ origins: [TA_ORIGEN] });
-    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [TA_CS] });
-    if (taFiltro !== false && permiso) {
-      if (!regs.length) {
-        await chrome.scripting.registerContentScripts([{
-          id: TA_CS, matches: [TA_ORIGEN], js: ["content/tag-assistant-filtro.js"],
-          runAt: "document_idle", persistAcrossSessions: true,
-        }]);
+  const { taFiltro } = await chrome.storage.local.get("taFiltro").catch(() => ({}));
+  for (const a of ATAJOS) {
+    try {
+      const permiso = await chrome.permissions.contains({ origins: [a.origen] });
+      const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [a.id] });
+      // Registrado en otro mundo por una versión anterior: se vuelve a registrar
+      if (regs.length && (regs[0].world || "ISOLATED") !== (a.world || "ISOLATED")) {
+        await chrome.scripting.unregisterContentScripts({ ids: [a.id] });
+        regs.length = 0;
       }
-    } else if (regs.length) {
-      await chrome.scripting.unregisterContentScripts({ ids: [TA_CS] });
+      if (taFiltro !== false && permiso) {
+        if (!regs.length) {
+          await chrome.scripting.registerContentScripts([{
+            id: a.id, matches: [a.origen], js: [a.js], runAt: "document_idle", persistAcrossSessions: true,
+            world: a.world || "ISOLATED",
+          }]);
+        }
+      } else if (regs.length) {
+        await chrome.scripting.unregisterContentScripts({ ids: [a.id] });
+      }
+    } catch (e) {
+      console.warn("[Copilot] " + a.id + ":", e && e.message);
     }
-  } catch (e) {
-    console.warn("[Copilot] Tag Assistant:", e && e.message);
   }
 }
 taAjustar();
