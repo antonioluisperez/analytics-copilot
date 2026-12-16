@@ -16,6 +16,12 @@
 (function () {
   if (window.__AC_TA_FILTRO) return;
   window.__AC_TA_FILTRO = true;
+  // La marca va también en el DOM: cada copia de la extensión (la de la Store y una
+  // descomprimida, por ejemplo) corre en su propio mundo aislado y no ve la variable
+  // de la otra, así que sin esto salían dos cajas
+  var raiz = document.documentElement;
+  if (raiz.hasAttribute("data-ac-ta-filtro")) return;
+  raiz.setAttribute("data-ac-ta-filtro", "");
 
   var OCULTO = "ac-ta-oculto";
   var es = /^es\b/i.test(document.documentElement.lang || navigator.language || "");

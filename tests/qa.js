@@ -533,6 +533,11 @@ const CASOS = [
         await ev(fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
         // En una pestaña de fondo Chrome espacia los temporizadores hasta 1 s
         await espera(1500);
+        // Una segunda copia de la extensión (otro mundo aislado) no pone otra caja
+        await ev('delete window.__AC_TA_FILTRO; ' + fs.readFileSync(path.join(RAIZ, 'content', 'tag-assistant-filtro.js'), 'utf8') + '; 1', web);
+        await espera(1500);
+        const cajas = await ev("document.querySelectorAll('.ac-ta-caja').length", web);
+        if (cajas !== 2) return 'con dos copias de la extensión salen ' + cajas + ' cajas en vez de 2 (eventos y etiquetas)';
         const ta = await ev(`(async () => {
             const vis = () => [...document.querySelectorAll('.message-list__row--indented:not(.ac-ta-oculto)')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()).join('|');
             const inp = document.querySelector('.message-list__scrollpane > .ac-ta-caja input');
