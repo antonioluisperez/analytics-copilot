@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prueba de cookies creadas con el consentimiento denegado</title>
+<script>
+  // Consent Mode con todo denegado, como antes de responder al banner
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied'
+  });
+  // Una etiqueta que se salta Consent Mode: crea _ga ahora, con la analítica denegada.
+  // _gcl_au viene de otra visita (fecha antigua): no ha nacido en esta carga y no cuenta.
+  var ahora = Math.floor(Date.now() / 1000);
+  document.cookie = '_ga=GA1.1.987654321.' + ahora + '; path=/';
+  document.cookie = '_gcl_au=1.1.456.1600000000; path=/';
+</script>
+</head>
+<body>
+<h1>Cookies de medición creadas con el consentimiento denegado</h1>
+<p>Esta página crea _ga con analytics_storage denegado. Abre Consent.</p>
+</body>
+</html>

@@ -527,6 +527,50 @@ const CASOS = [
         if (!/ad_storage/.test(r.msg) || !/Meta/.test(r.msg) || r.res !== '_ga, _fbp') return 'mensaje o dato incompletos: ' + JSON.stringify(r);
         return r.otras === 'false,false,false,false' ? null : 'salta donde no debe (clic, sin cookies nuevas, solo default, update denegado): ' + r.otras;
     }],
+    ['Consent avisa de cookies de medición creadas con el consentimiento denegado', async () => {
+        // 1. La página de prueba crea _ga con la analítica denegada (y un _gcl_au de otra visita)
+        await navegar(WEB + 'cookies-denegadas.html');
+        await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(1500);
+        const real = await ev(`(() => { const f = auditConsent(lastConsentData).find(f => f.ruleId === 'cookies-born-denied');
+            return { nuevas: lastConsentData.visita.nuevas.join(), msg: f && f.message, res: f && f.resumen, sev: f && f.severity }; })()`);
+        const aviso = await ev(`(() => {
+            const d = document.querySelector('#consentAuditBody .cm-aviso[data-regla="cookies-born-denied"]');
+            if (!d) return null;
+            document.getElementById('consentAuditDetails').open = true;
+            d.open = true; d.scrollIntoView();
+            return d.querySelector('.cm-aviso-txt span')?.textContent;
+        })()`);
+        await ev("document.body.style.maxHeight = 'none'; 1");
+        await foto('cookies-denegadas');
+        await ev("document.body.style.maxHeight = ''; 1");
+        await ev("document.cookie = '_ga=; max-age=0; path=/'; document.cookie = '_gcl_au=; max-age=0; path=/'; 1", web);
+        await navegar(WEB);
+        if (!real.msg || real.sev !== 'error') return 'no salta con _ga creada y la analítica denegada: ' + JSON.stringify(real);
+        if (real.res !== '_ga' || !/analytics_storage/.test(real.msg)) return 'dato o mensaje: ' + JSON.stringify(real);
+        if (aviso !== '_ga') return 'el aviso no enseña su dato: ' + aviso;
+        // 2. No salta si se permitió en algún momento, si la etiqueta la tiene permitida
+        //    (región) o si la cookie es de otra visita; con _fbp habla del píxel de Meta
+        const r = await ev(`(() => {
+            const base = JSON.parse(JSON.stringify(lastConsentData));
+            const s = (def, upd) => ({ default: def, update: upd, current: upd || def });
+            base.signals = Object.assign({}, base.signals, { analytics_storage: s('denied', null), ad_storage: s('denied', null) });
+            base.consentHistory = [{ action: 'default', config: { analytics_storage: 'denied', ad_storage: 'denied' }, index: 0 }];
+            base.effective = null;
+            base.visita = { interactuo: false, nuevas: ['_ga'] };
+            const reg = (d) => auditConsent(d).find(f => f.ruleId === 'cookies-born-denied');
+            const con = (cambio) => { const d = JSON.parse(JSON.stringify(base)); cambio(d); return !!reg(d); };
+            const fbp = reg(Object.assign(JSON.parse(JSON.stringify(base)), { visita: { interactuo: false, nuevas: ['_fbp'] } }));
+            return { base: !!reg(base), fbp: fbp && fbp.message,
+                otras: [con(d => d.signals.analytics_storage = s('denied', 'granted')),
+                    con(d => d.consentHistory.push({ action: 'update', config: { analytics_storage: 'granted' } }, { action: 'update', config: { analytics_storage: 'denied' } })),
+                    con(d => d.effective = { analytics_storage: 1 }),
+                    con(d => d.visita.nuevas = []),
+                    con(d => { d.visita.nuevas = ['_gcl_au']; d.signals.ad_storage = s('denied', 'granted'); })].join() };
+        })()`);
+        if (!r.base) return 'no salta con los datos de base';
+        if (!/Meta/.test(r.fbp || '')) return 'con _fbp no habla del píxel de Meta: ' + r.fbp;
+        return r.otras === 'false,false,false,false,false' ? null : 'salta donde no debe (update permitido, permitido y luego rechazado, permitido por región, sin cookies nuevas, _gcl_au con publicidad permitida): ' + r.otras;
+    }],
     ['Buscador de eventos en Tag Assistant y en Debug, con varios nombres separados por comas', async () => {
         // 1. El buscador sobre una copia de la lista de Tag Assistant
         await navegar(WEB + 'tag-assistant.html');
