@@ -4824,6 +4824,22 @@ const CONSENT_AUDIT_RULES = [
     },
   },
   {
+    id: "cookies-born-denied",
+    title: t("Cookies de medición creadas con el consentimiento denegado"),
+    description: t("Con analytics_storage denegado las etiquetas de Google no leen ni escriben cookies de analítica, y con ad_storage denegado no se escriben cookies nuevas de publicidad. Si _ga, _gcl_au o _fbp nacen en esta carga sin que ningún update lo haya permitido, las escribe algo que se salta Consent Mode: un gtag o una etiqueta sin consentimiento, una plantilla de terceros o el píxel de Meta. Para probarlo, borra los datos del sitio, recarga y escanea antes de responder al banner, y otra vez después de rechazar."),
+    severity: "error",
+    docs: "https://developers.google.com/tag-platform/security/concepts/consent-mode",
+    resumen: function (ctx) { return ctx.cookiesSinConsent.map(function (c) { return c.cookie; }).join(", "); },
+    check: function (ctx) {
+      var msgs = ctx.cookiesSinConsent.map(function (c) {
+        return c.cookie === "_fbp"
+          ? t("La cookie _fbp se ha creado en esta carga con ad_storage denegado y sin ningún update que lo permita. La escribe el píxel de Meta, que Consent Mode no controla: la CMP tiene que bloquearlo hasta que el usuario acepte.")
+          : t("La cookie {cookie} se ha creado en esta carga con {senal} denegado y sin ningún update que lo permita. Google dice que con esa señal denegada sus etiquetas no la escriben: algo se salta Consent Mode (un gtag o una etiqueta sin consentimiento, o una plantilla de terceros).", { cookie: c.cookie, senal: c.senal });
+      });
+      return msgs.length ? msgs : null;
+    },
+  },
+  {
     id: "tcf-vs-consent-mode",
     title: t("TCF y Consent Mode dicen cosas distintas"),
     description: t("Si la web usa TCF, la CMP debería dar lo mismo a los dos. El propósito 1 de TCF (guardar y leer en el dispositivo) va con ad_storage, y los propósitos 3 y 4 (perfil y anuncios personalizados) con ad_personalization. Si no cuadran, Google y el resto de proveedores reciben decisiones distintas del mismo usuario."),
@@ -4981,6 +4997,27 @@ function buildConsentAuditContext(data) {
       if (ev === 2 || ev === 4) return true;
       if (ev === 1 || ev === 3) return false;
       return ad === "denied";
+    })(),
+    // Cookies de medición nacidas en esta carga con su señal denegada y sin ningún
+    // update que la haya permitido antes (si se aceptó y luego se rechazó, no cuenta)
+    cookiesSinConsent: (function () {
+      var nuevas = (data && data.visita && data.visita.nuevas) || [];
+      var SENAL = { _ga: "analytics_storage", _gcl_au: "ad_storage", _fbp: "ad_storage" };
+      var denegada = function (k) {
+        var ev = data && data.effective ? data.effective[k] : undefined;
+        if (ev === 2 || ev === 4) return true;
+        if (ev === 1 || ev === 3) return false;
+        return get(k) === "denied";
+      };
+      var algunaVezPermitida = function (k) {
+        var s = data && data.signals && data.signals[k];
+        if (s && s.update === "granted") return true;
+        return history.some(function (h) { return h.action !== "default" && h.config && h.config[k] === "granted"; });
+      };
+      return nuevas.filter(function (c) {
+        var k = SENAL[c];
+        return k && denegada(k) && !algunaVezPermitida(k);
+      }).map(function (c) { return { cookie: c, senal: SENAL[c] }; });
     })(),
     gcdFlags: decodeGCDFlags(data && data.gcdRaw),
     implicitGranted: implicitGranted,

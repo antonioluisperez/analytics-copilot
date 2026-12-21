@@ -37,7 +37,7 @@ El nombre y el resumen salen de `_locales/es` y `_locales/en`: la Store usa el q
 10 herramientas para quien implementa y audita GA4, GTM, Google Ads y Meta, en tu web o en la de un cliente:
 
 🍪 Recorrido de compra: haz el camino de un cliente, del anuncio a la página de gracias, y te dice si GA4, Google Ads y Meta reciben lo necesario para atribuir la venta. El clic guardado en _gcl_aw y _fbc, la sesión sin cortes entre dominios y la compra con value, currency, transaction_id, conversiones mejoradas, fbc y eventID.
-🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 29 reglas.
+🔒 Consent Mode v2: señales default y update, GCS/GCD decodificado, modo Básico o Avanzado, hits con su estado de consentimiento, calculadora GCD, TCF, GPP y GPC, y auditoría con 30 reglas.
 📡 Debug: graba cada dataLayer.push con todos sus datos, agrupado por página, aunque cambies de página o de dominio. Sigue una compra de prueba entera sin abrir la consola. Y lanza tus propios eventos: genera el dataLayer.push() del funnel ecommerce completo.
 🏷 Tag Scanner: detecta 40+ herramientas de tracking con sus IDs y permite bloquearlas para pruebas.
 📸 Captura de página completa con editor: flechas, cajas, texto y difuminado de datos sensibles antes de compartirla.
@@ -52,7 +52,7 @@ En español e inglés. Sin cuentas ni telemetría: todo ocurre en tu navegador.
 10 tools for anyone who implements and audits GA4, GTM, Google Ads and Meta, on your own site or a client's:
 
 🍪 Purchase journey: walk the customer's path, from the ad to the thank you page, and see whether GA4, Google Ads and Meta get what they need to attribute the sale. The click stored in _gcl_aw and _fbc, the session holding up across domains and the purchase with value, currency, transaction_id, enhanced conversions, fbc and eventID.
-🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator, TCF, GPP and GPC, and an audit with 28 rules.
+🔒 Consent Mode v2: default and update signals, decoded GCS/GCD, Basic or Advanced mode, hits with their consent state, GCD calculator, TCF, GPP and GPC, and an audit with 30 rules.
 📡 Debug: records every dataLayer.push with all its data, grouped by page, even when you change page or domain. Follow a whole test purchase without opening the console. And send your own events: it builds dataLayer.push() for the whole ecommerce funnel.
 🏷 Tag Scanner: detects 40+ tracking tools with their IDs and lets you block them for testing.
 📸 Full page screenshot with an editor: arrows, boxes, text and blur for sensitive data before you share it.
@@ -195,6 +195,21 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 **Texto para "Qué hay de nuevo" (EN)**:
 > New purchase journey: walk the customer's path from the ad to the purchase and check whether GA4, Google Ads and Meta receive the sale. Consent redesigned so you see the state at a glance. Now in English, with a new logo and a choice of icon colours.
+
+---
+
+## Actualización v1.13.0 (diciembre 2026)
+
+Un aviso nuevo en la auditoría de Consent, sin permisos nuevos. Solo usa lo que la extensión ya leía de la página: el estado de consentimiento y la fecha de creación que llevan dentro las cookies _ga, _gcl_au y _fbp.
+
+- Consent avisa si _ga nace en esta carga con analytics_storage denegado, o _gcl_au o _fbp con ad_storage denegado, sin ningún update que lo haya permitido. Google documenta que con esas señales denegadas sus etiquetas no escriben esas cookies.
+- La auditoría pasa de 29 a 30 reglas.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> Consent avisa si se crean cookies de medición (_ga, _gcl_au, _fbp) con el consentimiento denegado: alguna etiqueta se está saltando Consent Mode. Antes había que buscarlas a mano en las cookies del navegador.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> Consent now warns when measurement cookies (_ga, _gcl_au, _fbp) are created with consent denied: some tag is bypassing Consent Mode. Before, you had to look for them by hand in the browser's cookies.
 
 ---
 
