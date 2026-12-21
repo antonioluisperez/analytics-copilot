@@ -48,12 +48,15 @@ llega a los usuarios de la extensión.
 17. (07-12) Las propuestas 6 y 7 llevan dos partes sin respuesta, mientras que las encuestas diarias del equipo de noticias sí las contesta casi todos los días: responde mejor a un toque que a escribir «sí N».
 18. (14-12) Antonio hizo él mismo las propuestas 6, 7 y 8 (y la de píxeles de otros) en sus v1.10.0 y v1.11.0, sin contestar «sí»: lee el parte y le sirve como lista de trabajo. Que no responda no es que no le interese. Antes de puntuar una idea, mirar si su rama abierta ya la hace.
 19. (14-12) Tercera semana seguida (07-12, 14-12) con una versión suya abierta esperando a la Store: el revisor no deja mejora. Las ideas pequeñas y declarativas (una regla más) encajan mejor encima de su versión que una versión aparte.
+20. (21-12) Antonio sacó la 1.11.0, la 1.12.0 y la 1.12.1 en tres días (14 a 16-12) y la Store ya enseñaba la 1.12.1 el 21-12. La ficha de la Store dice qué versión está publicada: si coincide con main, no hay nada en revisión y la semana sí admite mejora.
+21. (21-12) La propuesta 10 se hizo sin «sí» escrito, como permite el filtro (12 puntos y sin «no 10»), en cuanto su versión estuvo publicada: dejarla anunciada una semana antes le da margen para decir «no».
 3. (03-11) Cuando dos ideas suyas son la misma pieza (enlace + plantillas), van juntas en una PR: una sin la otra no sirve.
 
 ## Registro
 
 | Fecha | Qué hice | Resultado |
 |---|---|---|
+| 2026-12-21 | PR #16 v1.13.0: Consent avisa de cookies de medición creadas con el consentimiento denegado (propuesta 10, sin «no»). 31 de 31 bien | — |
 | 2026-12-14 | Sin PR: su v1.11.0 (PR #13) espera a que la Store apruebe la 1.10.0. Probé su rama: 27 de 27 bien | — |
 | 2026-12-07 | Sin PR: Antonio tiene abierta su v1.9.0 (Consent), a la espera de que la Store apruebe la 1.8.2. Probé su rama: 21 de 21 bien | Las propuestas 6, 7 y 8 del parte las hizo él en sus v1.10.0 y v1.11.0 |
 | 2026-11-30 | PR #5 v1.8.0: Cookie Audit avisa de las compras sin transaction_id, vacío o de relleno. Investigación propia (23-11), sin «sí» pendiente que la cubriera | Cerrada sin fusionar el 05-12: Antonio rehízo Cookie Audit como «Recorrido de compra» en su propia v1.8.0 (ya avisa del transaction_id ausente) y rehace lo de los valores de relleno en la v1.8.1 |
