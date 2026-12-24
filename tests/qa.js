@@ -1,6 +1,8 @@
 // Prueba de la extensión en un Chrome real, sin dependencias.
 //
 //   node tests/qa.js            (CHROME=ruta si Chrome no está en la ruta por defecto)
+//   node tests/qa.js icono      solo los casos con ese texto en el nombre
+//   PARTE=2/4 PUERTO=8802 node tests/qa.js   un trozo, para lanzar varios a la vez
 //
 // Carga una copia de la extensión con los permisos ya concedidos (los opcionales no
 // se pueden aceptar sin un clic), abre tests/web/ en http://localhost:8799 y abre el
@@ -18,7 +20,7 @@ const path = require('path');
 
 const RAIZ = path.resolve(__dirname, '..');
 const SALIDA = path.join(__dirname, 'capturas');
-const PUERTO = 8799;
+const PUERTO = Number(process.env.PUERTO) || 8799;
 const WEB = `http://localhost:${PUERTO}/`;
 const OTRA_WEB = `http://127.0.0.1:${PUERTO}/`;
 const CHROME = process.env.CHROME || (process.platform === 'win32'
@@ -716,8 +718,12 @@ const CASOS = [
         return r.sigue === 'google ads, meta Meta - PageView|Google Ads - Compra' ? null : 'tras repintar: ' + r.sigue;
     }],
     ['Tag Scanner no saca IDs de textos como IMG-12345 o DRAW-99999', async () => {
-        await ev("navigateTo('tags'); 1"); await espera(2500); await foto('tags');
-        const ids = await ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
+        await ev("navigateTo('tags'); 1");
+        const leer = () => ev("[...document.querySelectorAll('#tagsResults .tags-id')].map(e => e.textContent)");
+        let ids = [];
+        // Con varias pruebas a la vez el primer escaneo tarda más: se espera al resultado
+        for (let i = 0; i < 20 && !ids.includes('G-QATEST1234'); i++) { await espera(500); ids = await leer(); if (i === 8) await ev("runTagScan().then(() => 1)"); }
+        await foto('tags');
         if (!ids.includes('G-QATEST1234')) return 'no detecta G-QATEST1234';
         const malos = ids.filter((i) => ['G-12345', 'AW-99999'].includes(i));
         return malos.length ? 'falsos positivos: ' + malos.join(', ') : null;
@@ -897,6 +903,61 @@ const CASOS = [
         const vuelta = await ev("(async () => (await chrome.storage.local.get('iconColor')).iconColor)()");
         return vuelta === 'negro' ? null : 'no vuelve al oficial: ' + vuelta;
     }],
+    ['El icono de la barra dice si el consentimiento está aceptado, rechazado, a medias o sin elegir', async () => {
+        // El icono pintado no se puede leer: se mira el texto que lleva la pestaña y, aparte, el dibujo
+        const titulo = async (quiero) => {
+            let t = '';
+            for (let i = 0; i < 24; i++) {
+                t = await ev("(async () => { const id = (await chrome.tabs.query({}))[0].id; return chrome.action.getTitle({ tabId: id }); })()");
+                if (t.includes(quiero)) return null;
+                await espera(250);
+            }
+            return '"' + t.replace(/\n/g, ' / ') + '" en vez de "' + quiero + '"';
+        };
+        const pulsar = (id) => ev(`document.getElementById('${id}').click(); 1`, web);
+        let mal;
+        try {
+            await ev("chrome.storage.local.set({ consentIcono: true, lang: 'es' }).then(() => 1)"); await espera(600);
+            await navegar(WEB + 'consent-icono.html');
+            // Un update al cargar no es una decisión: la CMP dice que nadie ha elegido
+            if (mal = await titulo('Consentimiento pendiente')) return 'antes de elegir: ' + mal;
+            await ev("navigateTo('consent'); runConsentScan().then(() => 1)"); await espera(600);
+            const v = await ev("document.getElementById('consentBadge').textContent");
+            if (v !== 'Default correcto, falta elegir') return 'la herramienta Consent no dice lo mismo que el icono: ' + v;
+            await pulsar('aceptar');
+            if (mal = await titulo('Consentimiento aceptado\nAnalítica permitida\nAnuncios permitidos')) return 'al aceptar: ' + mal;
+            await pulsar('parte');
+            if (mal = await titulo('Consentimiento parcial\nAnalítica permitida\nAnuncios denegados\nSin conceder ad_storage, ad_user_data, ad_personalization')) return 'al aceptar solo analítica: ' + mal;
+            await pulsar('rechazar');
+            if (mal = await titulo('Consentimiento rechazado')) return 'al rechazar: ' + mal;
+            // Desactivarlo en Ajustes lo quita y volver a activarlo lo pone sin recargar la web
+            await ev("document.querySelector('[data-ci=no]').click(); 1"); await espera(800);
+            const fuera = await ev("(async () => [(await chrome.scripting.getRegisteredContentScripts({ ids: ['consent-relay', 'consent-estado'] })).length, await chrome.action.getTitle({ tabId: (await chrome.tabs.query({}))[0].id })].join('|'))()");
+            if (/Consentimiento/.test(fuera) || !fuera.startsWith('0|')) return 'desactivado sigue saliendo: ' + fuera;
+            await ev("chrome.storage.local.set({ consentIcono: true }).then(() => 1)");
+            if (mal = await titulo('Consentimiento rechazado')) return 'al volver a activarlo: ' + mal;
+            // El usuario acepta y la web no se lo dice a Google: ni verde ni "rechazado"
+            await navegar(WEB + 'consent-icono.html?callada'); await pulsar('aceptar');
+            if (mal = await titulo('ya ha elegido, pero a Google no le ha llegado el update\nAnalítica denegada')) return 'aceptar sin update: ' + mal;
+            // Una web sin Consent Mode deja el icono como siempre
+            await navegar(WEB + 'pasarela.html');
+            const sin = await ev("(async () => chrome.action.getTitle({ tabId: (await chrome.tabs.query({}))[0].id }))()");
+            if (/Consentimiento/.test(sin)) return 'sin Consent Mode enseña: ' + sin;
+        } finally {
+            await ev("chrome.storage.local.remove('consentIcono').then(() => 1)");
+            await navegar(WEB);
+        }
+        // El dibujo: color del sello en su borde izquierdo y derecho, y hueco alrededor
+        const px = await ev(`(() => { const n = 96, r = {};
+            for (const e of ['', 'si', 'no', 'espera', 'parcial']) { const d = iconoImageData('negro', n, e).data;
+                const en = (x, y) => { const i = (Math.round(y * n / 100) * n + Math.round(x * n / 100)) * 4; return d[i + 3] < 40 ? 'hueco' : [d[i], d[i + 1], d[i + 2]].join(); };
+                r[e || 'nada'] = [en(73, 42), en(73 - 14, 73 + 16), en(73 + 14, 73 + 16)].join(' '); }
+            return r; })()`);
+        const V = '31,168,85', R = '229,72,77', A = '240,160,32';
+        const quiero = { nada: null, si: `hueco ${V} ${V}`, no: `hueco ${R} ${R}`, espera: `hueco ${A} ${A}`, parcial: `hueco ${V} ${R}` };
+        const m = Object.keys(quiero).filter((k) => quiero[k] ? px[k] !== quiero[k] : /hueco/.test(px[k]));
+        return m.length ? 'dibujo del sello: ' + m.map((k) => k + ' = ' + px[k]).join('; ') : null;
+    }],
     ['En inglés no queda ningún texto sin traducir', async () => {
         // 1. Estática: toda clave t("...") del código tiene su traducción en en.js
         const sinClave = await ev(`(async () => {
@@ -965,7 +1026,10 @@ const CASOS = [
     await foto('inicio');
 
     let fallos = 0;
-    for (const [nombre, caso] of CASOS) {
+    const filtro = (process.argv[2] || '').toLowerCase();
+    const [parte, partes] = (process.env.PARTE || '1/1').split('/').map(Number);
+    const lista = CASOS.filter(([n]) => n.toLowerCase().includes(filtro)).filter((_, i, l) => Math.floor(i * partes / l.length) === parte - 1);
+    for (const [nombre, caso] of lista) {
         let motivo;
         try { motivo = await caso(); } catch (e) { motivo = 'excepción: ' + e.message.split('\n')[0]; }
         console.log((motivo ? '✗ ' : '✓ ') + nombre + (motivo ? '\n    ' + motivo : ''));
@@ -975,7 +1039,8 @@ const CASOS = [
     const sueltos = errores.filter((e) => !/unique ID/.test(e));
     console.log((sueltos.length ? '✗ ' : '✓ ') + 'Sin errores en la consola del popup' + (sueltos.length ? '\n    ' + sueltos.slice(0, 5).join('\n    ') : ''));
     if (sueltos.length) fallos++;
-    console.log(`\n${CASOS.length + 1 - fallos} de ${CASOS.length + 1} bien · capturas en tests/capturas/`);
+    const total = lista.length + 1;
+    console.log(`\n${total - fallos} de ${total} bien · capturas en tests/capturas/`);
     chrome.kill(); srv.close();
     process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); chrome.kill(); srv.close(); process.exit(1); });

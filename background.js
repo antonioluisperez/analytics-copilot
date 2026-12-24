@@ -841,6 +841,93 @@ chrome.storage.onChanged.addListener((changes, area) => {
     aplicarIcono(changes.iconColor.newValue).catch((e) => console.warn("[Copilot] Icono:", e && e.message));
   }
 });
+
+// =====================================================================
+// CONSENTIMIENTO EN EL ICONO
+// =====================================================================
+// Un sello en el icono de cada pestaña dice si el consentimiento está aceptado,
+// rechazado, a medias o sin elegir. Lo lee content/consent-estado.js en la página.
+// Activo por defecto (consentIcono !== false), pero solo donde ya hay permiso
+// general sobre las webs. Chrome limpia solo el icono de la pestaña al navegar.
+const CI_ORIGENES = ["http://*/*", "https://*/*"];
+const CI_SCRIPTS = [
+  { id: "consent-relay", js: ["content/consent-relay.js"], world: "ISOLATED" },
+  { id: "consent-estado", js: ["content/consent-estado.js"], world: "MAIN" },
+];
+const CI_TITULOS = {
+  es: {
+    si: "Consentimiento aceptado", no: "Consentimiento rechazado", parcial: "Consentimiento parcial", espera: "Consentimiento pendiente, sin elegir todavía",
+    an: { granted: "Analítica permitida", denied: "Analítica denegada" },
+    ad: { granted: "Anuncios permitidos", denied: "Anuncios denegados" }, faltan: "Sin conceder",
+    sinUpdate: "El usuario ya ha elegido, pero a Google no le ha llegado el update",
+  },
+  en: {
+    si: "Consent accepted", no: "Consent rejected", parcial: "Partial consent", espera: "Consent pending, no choice yet",
+    an: { granted: "Analytics granted", denied: "Analytics denied" },
+    ad: { granted: "Ads granted", denied: "Ads denied" }, faltan: "Not granted",
+    sinUpdate: "The user has already chosen, but Google never got the update",
+  },
+};
+
+async function ciActivo() {
+  const { consentIcono } = await chrome.storage.local.get("consentIcono");
+  return consentIcono !== false && await chrome.permissions.contains({ origins: CI_ORIGENES });
+}
+
+async function ciPintar(tabId, m) {
+  const estado = ICONO_SELLOS[m.estado] ? m.estado : "";
+  const { iconColor, lang } = await chrome.storage.local.get(["iconColor", "lang"]);
+  const es = lang ? lang === "es" : /^es\b/i.test(chrome.i18n.getUILanguage());
+  const T = CI_TITULOS[es ? "es" : "en"];
+  let titulo = "";
+  if (estado) {
+    const senal = (k) => (T[k][m[k]] ? "\n" + T[k][m[k]] : "");
+    titulo = "Analytics Copilot\n" + (m.sinUpdate ? T.sinUpdate : T[estado]) + senal("an") + senal("ad");
+    // A medias puede ser solo por ad_user_data o ad_personalization: se dice cuál falta
+    if (estado === "parcial" && /^[a-z_, ]+$/.test(m.faltan || "")) titulo += "\n" + T.faltan + " " + m.faltan;
+  }
+  await aplicarIconoPestana(tabId, iconColor || ICONO_OFICIAL, estado);
+  await chrome.action.setTitle({ tabId, title: titulo });
+}
+
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (!m || m.type !== "consent-icono" || !sender.tab || sender.documentLifecycle === "prerender") return;
+  ciActivo().then((si) => si && ciPintar(sender.tab.id, m)).catch(() => {}); // pestaña cerrada
+});
+
+// Registra o quita los scripts y pone al día las pestañas que ya están abiertas
+let ciCola = Promise.resolve();
+function ciAjustar() { return (ciCola = ciCola.then(ciAjustarYa).catch((e) => console.warn("[Copilot] Consent en el icono:", e && e.message))); }
+async function ciAjustarYa() {
+  const activo = await ciActivo();
+  const ids = CI_SCRIPTS.map((s) => s.id);
+  const regs = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (activo && regs.length < ids.length) {
+    if (regs.length) await chrome.scripting.unregisterContentScripts({ ids: regs.map((r) => r.id) });
+    await chrome.scripting.registerContentScripts(CI_SCRIPTS.map((s) => ({ ...s, matches: CI_ORIGENES, runAt: "document_start", persistAcrossSessions: true })));
+  } else if (!activo && regs.length) {
+    await chrome.scripting.unregisterContentScripts({ ids: regs.map((r) => r.id) });
+  }
+  for (const tab of await chrome.tabs.query({})) {
+    if (tab.discarded) continue;
+    if (activo) {
+      if (!/^https?:/.test(tab.url || "")) continue;
+      (async () => {
+        for (const s of CI_SCRIPTS) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: s.js, world: s.world });
+        await chrome.tabs.sendMessage(tab.id, { type: "consent-icono-ajuste", activo: true });
+      })().catch(() => {}); // páginas donde Chrome no deja entrar
+    } else {
+      chrome.tabs.sendMessage(tab.id, { type: "consent-icono-ajuste", activo: false }).catch(() => {});
+      ciPintar(tab.id, {}).catch(() => {});
+    }
+  }
+}
+ciAjustar();
+chrome.runtime.onInstalled.addListener(ciAjustar);
+chrome.runtime.onStartup.addListener(ciAjustar);
+chrome.permissions.onAdded.addListener(ciAjustar);
+chrome.permissions.onRemoved.addListener(ciAjustar);
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.consentIcono || c.iconColor || c.lang)) ciAjustar(); });
 rcRegistrarColector();
 chrome.permissions.onAdded.addListener((perms) => {
   if (perms.permissions?.includes("webRequest")) rcRegistrarColector();

@@ -678,6 +678,7 @@ const I18N_EN = {
   "Anclar a la derecha": "Dock to the right",
   "Al pulsar el icono, abrir": "When clicking the icon, open",
   "Atajos en Tag Assistant y GTM": "Shortcuts in Tag Assistant and GTM",
+  "Consentimiento en el icono": "Consent on the icon",
   "Activado": "On",
   "Desactivado": "Off",
   "Listo. Recarga Tag Assistant y GTM para ver los atajos.": "Done. Reload Tag Assistant and GTM to see the shortcuts.",
