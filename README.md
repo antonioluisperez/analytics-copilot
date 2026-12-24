@@ -69,7 +69,7 @@ background.js      Service worker (inyecciones, Lab y estado del recorrido)
 recorrido.js       Motor del recorrido de compra
 _locales/          Nombre y descripción en español e inglés
 ui/                Popup, panel DevTools, visor de capturas, lógica y estilos
-content/           Content scripts dinámicos (Time Travel, widget, captura de consola)
+content/           Content scripts dinámicos (Time Travel, widget, captura de consola, consentimiento en el icono)
 icons/             Iconos y fuentes SVG
 docs/              Capturas, notas de versión y material de publicación
 ```
