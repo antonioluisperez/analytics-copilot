@@ -268,6 +268,8 @@ Popup/Panel (popup.js)
 Content Scripts:
     ├── content/time-travel-cs.js (dinámico, se registra al activar time-travel)
     ├── content/console-capture-cs.js (dinámico, world MAIN, registrado durante la captura de consola)
+    ├── content/consent-estado.js (dinámico, world MAIN, lee Consent Mode y la CMP para el sello del icono)
+    ├── content/consent-relay.js (dinámico, aislado, se lo pasa al service worker, que pinta el icono de la pestaña)
     └── content/floating-widget.js (dinámico, se inyecta al activar features)
 ```
 

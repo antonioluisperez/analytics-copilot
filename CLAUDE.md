@@ -51,6 +51,8 @@ Ambos son declarativos: añadir uno no toca lógica.
 
 ## Pruebas
 
+Para ir rápido, `node tests/qa.js <texto>` pasa solo los casos con ese texto en el nombre, y `PARTE=1/4 PUERTO=8811 node tests/qa.js` pasa un trozo (lanzar los cuatro a la vez, cada uno con su puerto).
+
 `node tests/qa.js` carga la extensión en un Chrome real y comprueba cada fallo que ya pasó una vez (Consent con `arguments`, IDs falsos, reglas duplicadas, Time Travel, Lab por dominio, service worker dormido). GitHub la pasa en cada push y PR (`.github/workflows/qa.yml`). **Todo arreglo añade su caso a `CASOS`**, que falle sin el arreglo y pase con él.
 
 ## Publicar una versión

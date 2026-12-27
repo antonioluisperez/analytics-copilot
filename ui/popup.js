@@ -93,6 +93,21 @@ try { chrome.storage.local.set({ lang: AC_LANG }); } catch (e) { /* nada */ }
       showStatus(t("Listo. Recarga Tag Assistant y GTM para ver los atajos."), "success");
     }).catch(() => marcarTa("no"));
   }));
+
+  // Sello del consentimiento en el icono de la barra (lo pinta background.js). Tiene
+  // que ver todas las webs, así que activarlo pide el permiso general dentro del clic.
+  const CI_ORIGENES = ["http://*/*", "https://*/*"];
+  const ciOps = Array.from(pop.querySelectorAll("[data-ci]"));
+  const marcarCi = (v) => ciOps.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ci === v)));
+  Promise.all([chrome.storage.local.get("consentIcono"), chrome.permissions.contains({ origins: CI_ORIGENES })])
+    .then(([r, permiso]) => marcarCi(r.consentIcono !== false && permiso ? "si" : "no"))
+    .catch(() => marcarCi("no"));
+  ciOps.forEach((b) => b.addEventListener("click", () => {
+    const si = b.dataset.ci === "si";
+    marcarCi(b.dataset.ci);
+    chrome.storage.local.set({ consentIcono: si }).catch(() => {});
+    if (si) chrome.permissions.request({ origins: CI_ORIGENES }).then((ok) => marcarCi(ok ? "si" : "no")).catch(() => marcarCi("no"));
+  }));
 })();
 
 // Abre el panel lateral en esta ventana y cierra el popup. Tiene que ir dentro del
@@ -3815,6 +3830,9 @@ function scanConsentMode() {
     // ¿Ha tocado el usuario la página? y cookies de medición nacidas en esta misma
     // carga. Sirve para ver un consentimiento que la CMP da sola, sin que nadie acepte
     visita: { interactuo: null, nuevas: [] },
+    // ¿La CMP tiene una decisión guardada? true, false o null si no se sabe. Lo da
+    // content/consent-estado.js, el mismo que pinta el sello del icono
+    decidido: null,
     // Contexto: distingue "la web no tiene Consent Mode" de "no pudimos leerlo"
     hasDataLayer: false,
     hasGoogleTagData: false,
@@ -4099,6 +4117,8 @@ function scanConsentMode() {
       }
     });
   } catch (e) {}
+
+  try { if (window.__acConsent) result.decidido = window.__acConsent().decidido; } catch (e) {}
 
   // 6c. Visita. userActivation solo se activa con un clic, una tecla o un toque de
   // verdad (hacer scroll no cuenta). Las cookies _ga, _gcl_au y _fbp llevan dentro
@@ -5100,7 +5120,8 @@ function renderConsentVista(data, est, findings, modo) {
       tono = "mal"; icono = "i-ban";
       titular = errores.length > 1 ? t("{n} fallos que revisar", { n: errores.length }) : t("1 fallo que revisar");
       lead = quien + tecnico;
-    } else if (!est.hasAnyUpdate) {
+    } else if (!est.hasAnyUpdate || data.decidido === false) {
+      // Hay CMPs que mandan un update al cargar, antes de que nadie elija
       tono = "aviso"; icono = "i-info";
       titular = t("Default correcto, falta elegir");
       lead = quien + t("Acepta o rechaza en el banner y vuelve a escanear para comprobar el update.");

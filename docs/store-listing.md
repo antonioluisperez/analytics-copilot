@@ -198,6 +198,25 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
+## Actualización v1.13.0 (diciembre 2026)
+
+El icono de la barra dice si el consentimiento de la web está aceptado, rechazado, a medias o sin elegir, sin abrir la extensión. Sin permisos nuevos.
+
+- Un sello en el icono de cada pestaña. Verde aceptado, rojo rechazado, mitad y mitad si es parcial y ámbar si nadie ha elegido. Cambia en el momento al pulsar el banner. Las webs sin Consent Mode dejan el icono como siempre.
+- Al pasar el ratón dice cómo están la analítica y los anuncios, qué señales faltan si es parcial, y avisa si el usuario ya eligió pero a Google no le ha llegado el update.
+- Funciona donde el usuario ya dio el permiso general sobre las webs (`optional_host_permissions`, que ya existía). Se desactiva en Ajustes.
+- Consent ya no da por elegido el consentimiento cuando la CMP manda un update al cargar, antes de que nadie pulse el banner.
+
+**Qué contestar si preguntan por el script que corre en todas las webs**: lee el estado de Consent Mode que la página ya tiene (google_tag_data, dataLayer y la API de la CMP) para pintar el icono de esa pestaña. Solo lee, no cambia la página, no guarda nada y no envía ningún dato fuera del navegador. El usuario lo puede apagar en Ajustes.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> El icono ahora te dice si el consentimiento está aceptado, rechazado, a medias o sin elegir. Pulsa el banner y míralo cambiar sin abrir la extensión.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> The icon now tells you whether consent is accepted, rejected, partial or still pending. Click the banner and watch it change without opening the extension.
+
+---
+
 ## Actualización v1.12.1 (diciembre 2026)
 
 Buscador de etiquetas en Tag Assistant y lápiz para editar variables en GTM, sin permisos nuevos en el manifiesto. Los dos permisos de web (tagassistant.google.com y tagmanager.google.com) salen de `optional_host_permissions`, que ya existía, y se piden desde Ajustes dentro del clic del usuario.
