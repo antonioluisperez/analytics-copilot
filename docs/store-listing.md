@@ -198,7 +198,7 @@ El Tag Scanner dice desde dónde se sirven las etiquetas de Google, sin permisos
 
 ---
 
-## Actualización v1.13.0 (diciembre 2026)
+## Actualización v1.14.0 (diciembre 2026)
 
 Un aviso nuevo en la auditoría de Consent, sin permisos nuevos. Solo usa lo que la extensión ya leía de la página: el estado de consentimiento y la fecha de creación que llevan dentro las cookies _ga, _gcl_au y _fbp.
 
@@ -210,6 +210,25 @@ Un aviso nuevo en la auditoría de Consent, sin permisos nuevos. Solo usa lo que
 
 **Texto para "Qué hay de nuevo" (EN)**:
 > Consent now warns when measurement cookies (_ga, _gcl_au, _fbp) are created with consent denied: some tag is bypassing Consent Mode. Before, you had to look for them by hand in the browser's cookies.
+
+---
+
+## Actualización v1.13.0 (diciembre 2026)
+
+El icono de la barra dice si el consentimiento de la web está aceptado, rechazado, a medias o sin elegir, sin abrir la extensión. Sin permisos nuevos.
+
+- Un sello en el icono de cada pestaña. Verde aceptado, rojo rechazado, mitad y mitad si es parcial y ámbar si nadie ha elegido. Cambia en el momento al pulsar el banner. Las webs sin Consent Mode dejan el icono como siempre.
+- Al pasar el ratón dice cómo están la analítica y los anuncios, qué señales faltan si es parcial, y avisa si el usuario ya eligió pero a Google no le ha llegado el update.
+- Funciona donde el usuario ya dio el permiso general sobre las webs (`optional_host_permissions`, que ya existía). Se desactiva en Ajustes.
+- Consent ya no da por elegido el consentimiento cuando la CMP manda un update al cargar, antes de que nadie pulse el banner.
+
+**Qué contestar si preguntan por el script que corre en todas las webs**: lee el estado de Consent Mode que la página ya tiene (google_tag_data, dataLayer y la API de la CMP) para pintar el icono de esa pestaña. Solo lee, no cambia la página, no guarda nada y no envía ningún dato fuera del navegador. El usuario lo puede apagar en Ajustes.
+
+**Texto para "Qué hay de nuevo" (ES)**:
+> El icono ahora te dice si el consentimiento está aceptado, rechazado, a medias o sin elegir. Pulsa el banner y míralo cambiar sin abrir la extensión.
+
+**Texto para "Qué hay de nuevo" (EN)**:
+> The icon now tells you whether consent is accepted, rejected, partial or still pending. Click the banner and watch it change without opening the extension.
 
 ---
 

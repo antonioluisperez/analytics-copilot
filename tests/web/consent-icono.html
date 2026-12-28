@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Banner de prueba</title>
+<script>
+  // Como OneTrust: al cargar manda un update con todo denegado aunque nadie haya elegido
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+  function senales(ad, an) { return { ad_storage: ad, analytics_storage: an, ad_user_data: ad, ad_personalization: ad }; }
+  gtag('consent', 'default', senales('denied', 'denied'));
+  // Con ?callada la web nunca avisa a Google de lo que se elige
+  var callada = location.search === '?callada';
+  if (!callada) gtag('consent', 'update', senales('denied', 'denied'));
+  var elegido = false;
+  window.OneTrust = { IsAlertBoxClosed: function () { return elegido; } };
+  function elegir(ad, an) { elegido = true; if (!callada) gtag('consent', 'update', senales(ad, an)); }
+</script></head>
+<body>
+<button id="aceptar" onclick="elegir('granted', 'granted')">Aceptar</button>
+<button id="rechazar" onclick="elegir('denied', 'denied')">Rechazar</button>
+<button id="parte" onclick="elegir('denied', 'granted')">Solo analítica</button>
+</body></html>

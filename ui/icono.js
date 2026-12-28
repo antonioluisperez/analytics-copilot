@@ -37,7 +37,38 @@ function iconoDataUrl(id) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconoSvg(id));
 }
 
-function iconoImageData(id, size) {
+// Sello del consentimiento en la esquina. Cada estado lleva color y marca, para que no
+// dependa solo de distinguir el verde del rojo. "parcial" va mitad y mitad.
+const ICONO_SELLOS = {
+  si:      { color: "#1FA855", marca: "M-13 1L-4 11L14-10" },
+  no:      { color: "#E5484D", marca: "M-10-10L10 10M10-10L-10 10" },
+  espera:  { color: "#F0A020", marca: "M-11 0H11" },
+  parcial: { color: "#1FA855", mitad: "#E5484D" },
+};
+
+function iconoSello(g, estado) {
+  const s = ICONO_SELLOS[estado];
+  if (!s) return;
+  const x = 73, y = 73, r = 27;
+  // Hueco alrededor: el sello se separa del logo sobre cualquier color de barra
+  g.globalCompositeOperation = "destination-out";
+  g.beginPath(); g.arc(x, y, r + 8, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = s.color;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  if (s.mitad) {
+    g.fillStyle = s.mitad;
+    g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); g.fill();
+    return;
+  }
+  g.save();
+  g.translate(x, y); g.scale(1.05, 1.05);
+  g.strokeStyle = "#FFFFFF"; g.lineWidth = 9; g.lineCap = "round"; g.lineJoin = "round";
+  g.stroke(new Path2D(s.marca));
+  g.restore();
+}
+
+function iconoImageData(id, size, estado) {
   const c = iconoColor(id);
   const cv = new OffscreenCanvas(size, size);
   const g = cv.getContext("2d");
@@ -54,6 +85,7 @@ function iconoImageData(id, size) {
   g.beginPath();
   g.arc(50, 70, 7, 0, Math.PI * 2);
   g.fill();
+  iconoSello(g, estado);
   return g.getImageData(0, 0, size, size);
 }
 
@@ -64,4 +96,12 @@ async function aplicarIcono(id) {
     return;
   }
   await chrome.action.setIcon({ imageData: { 16: iconoImageData(id, 16), 32: iconoImageData(id, 32) } });
+}
+
+// Icono de una pestaña con el sello de su consentimiento. Sin estado, el de siempre.
+// 24 y 48 son los tamaños que pide Chrome con la pantalla al 150 %.
+async function aplicarIconoPestana(tabId, id, estado) {
+  const imageData = {};
+  for (const px of [16, 24, 32, 48]) imageData[px] = iconoImageData(id, px, estado);
+  await chrome.action.setIcon({ tabId, imageData });
 }
