@@ -21,8 +21,10 @@ esa semana no hay PR.
 
 | Idea | De dónde sale | Impacto | Encaje | Prueba | Riesgo | Total |
 |---|---|---|---|---|---|---|
+| Tags: avisar si la web carga el código de un entorno de GTM que no es el publicado (gtm.js con gtm_auth y gtm_preview=env-…). Google dice que los entornos son para webs que no son producción: si sale en la web real, lo que se mide es la versión de pruebas o de staging, no la publicada. Hoy se ve a mano en el código fuente. Se lee de la URL del cargador, que el Tag Scanner ya mira. Sin permisos | Investigación 28-12 (GTM y server-side) + support.google.com/tagmanager/answer/6311518 | 2 | 3 | 3 | 3 | 11 |
+| Debug: avisar (y más adelante grabar) cuando la web usa un dataLayer con otro nombre (gtm.js?…&l=miDataLayer o gtag/js?…&l=). Debug solo graba window.dataLayer, así que en esas webs sale vacío sin decir por qué. Google documenta cómo renombrarlo. Primer paso: solo el aviso con el nombre que se usa | Investigación 28-12 (GTM y server-side) + developers.google.com/tag-platform/tag-manager/datalayer (Rename the data layer) | 2 | 3 | 3 | 3 | 11 |
 | Recorrido de compra: avisar si los productos de una compra no llevan ni item_id ni item_name. Google dice que uno de los dos es obligatorio: sin ellos el producto no sale en los informes de comercio electrónico. En el hit va en pr1, pr2… (id… ~nm…), que el Recorrido ya recibe. Sin permisos | Investigación 21-12 (GA4 y sus parámetros) + developers.google.com/analytics/devguides/collection/ga4/reference/events (purchase: «One of item_id or item_name is required») | 2 | 3 | 3 | 3 | 11 |
-| Tags o Debug: avisar de eventos de GA4 que pasan los límites de recogida: nombre de evento o de parámetro de más de 40 caracteres, valor de más de 100 o más de 25 parámetros por evento. GA4 los recorta o descarta sin avisar y hoy se cuenta a mano. Lo que se lee ya: los hits /g/collect y los pushes de Debug | Investigación 21-12 (GA4 y sus parámetros) + support.google.com/analytics/answer/9267744 | 2 | 3 | 3 | 3 | 11 |
+| Tags o Debug: avisar de eventos de GA4 que pasan los límites de recogida (propuesta 12: va en cuanto se fusione la mejora de cookies; 28-12 sin «no 12») : nombre de evento o de parámetro de más de 40 caracteres, valor de más de 100 o más de 25 parámetros por evento. GA4 los recorta o descarta sin avisar y hoy se cuenta a mano. Lo que se lee ya: los hits /g/collect y los pushes de Debug | Investigación 21-12 (GA4 y sus parámetros) + support.google.com/analytics/answer/9267744 | 2 | 3 | 3 | 3 | 11 |
 | Debug: marcar los pushes de una página restaurada desde la caché de atrás/adelante (pageshow con persisted), porque desde el 9-11 GTM cuenta ahí un page_view nuevo en las etiquetas con «page view on history change». Así el analista no confunde ese page_view con uno duplicado | Investigación 14-12 + support.google.com/tagmanager/answer/4620708 (nota del 9-11) + noticia [Ext] 08-12 | 2 | 3 | 3 | 2 | 10 |
 | Datos personales guardados en localStorage o sessionStorage por etiquetas de GTM (p. ej. gtm_user_data con email y teléfono para conversiones mejoradas): enseñarlo en el Recorrido de compra | Noticia [Ext] 04-12 (etiqueta de recogida de datos de usuario de un proveedor de sGTM) | 1 | 2 | 2 | 2 | 7 |
 | «Desde dónde se sirven» (v1.7.0): cubrir también los hits de Google Ads (/pagead/conversion, /ccm/collect) además de los de GA4, para ver si la conversión de Ads pasa por el gateway | Investigación 23-11, sigue a v1.7.0 | 2 | 3 | 2 | 3 | 10 |
@@ -31,7 +33,7 @@ esa semana no hay PR.
 | GA4: avisar si los hits de producción llevan `_dbg=1` o `ep.debug_mode` (debug_mode olvidado: ensucia DebugView y lo quita el filtro de tráfico de desarrolladores) | Investigación 09-11 (GA4) | 2 | 3 | 2 | 3 | 10 |
 | Consent + Tag Scanner: avisar si Clarity o Hotjar (session replay) cargan con analytics_storage denegado; la CNIL pide consentimiento previo y enmascarado | Noticia 09-11 (CNIL, session replay) | 2 | 2 | 3 | 2 | 9 |
 | page_view duplicado: ver también los eventos que van agrupados en el cuerpo de un POST (interceptor), no solo los de la URL | Investigación 09-11 (GA4), sigue a v1.6.0 | 2 | 3 | 2 | 1 | 8 |
-| Cookie Audit: "fuente al aterrizar" (utm_*, gclid, referrer) para ver de un vistazo cómo llega la sesión; útil ahora que Gemini quita utm_source | Noticia 02-11 (Gemini sin UTM) | 2 | 3 | 2 | 2 | 9 |
+| Cookie Audit: "fuente al aterrizar" (utm_*, gclid, referrer) para ver de un vistazo cómo llega la sesión; útil ahora que Gemini quita utm_source. 28-12: un informe dice que casi todas las visitas desde Claude y Gemini llegan como directas (metodología floja, no sube la prueba) | Noticia 02-11 (Gemini sin UTM) + noticia 24-12 | 2 | 3 | 2 | 2 | 9 |
 | El Lab de popup.html y panel.html se han separado (el panel no tiene tarjetas plegables ni aria) | Revisión 29-10 | 1 | 3 | 3 | 2 | 9 |
 | La captura de consola se queda activa en todas las webs y entre reinicios del navegador; avisar más claro o limitarla a la pestaña | Revisión 29-10 | 2 | 3 | 3 | 2 | 10 |
 | Detección de CMP: `window.CookieConsent` no es exclusivo de Cookiebot (lo usa también la librería cookieconsent) | Revisión 29-10 | 1 | 3 | 2 | 3 | 9 |
@@ -41,7 +43,8 @@ esa semana no hay PR.
 
 | Idea | Versión |
 |---|---|
-| Consent avisa de cookies de medición (_ga, _gcl_au, _fbp) creadas en esta carga con su consentimiento denegado y sin ningún update que lo permita — propuesta 10 | v1.13.0 (PR #16, abierta el 21-12) |
+| Consent avisa de cookies de medición (_ga, _gcl_au, _fbp) creadas en esta carga con su consentimiento denegado y sin ningún update que lo permita — propuesta 10 | v1.14.0 (PR #16, abierta el 21-12; pasó de 1.13.0 a 1.14.0 el 28-12) |
+| El icono de la barra dice si el consentimiento está aceptado, rechazado, a medias o sin elegir | v1.13.0 de Antonio (PR #17, fusionada 27-12, publicada el 28-12) |
 | Tag Assistant: buscador de eventos y de etiquetas; GTM: lápiz para editar cada {{variable}} | v1.12.0 y v1.12.1 de Antonio (fusionadas 15-12 y 16-12) |
 | Tag Scanner avisa de las instalaciones que Google dejará de admitir (ID G-/AW-/DC- con gtm.js o gtag config sin gtag.js) — propuesta 6 | v1.11.0 de Antonio (PR #13 abierta a 14-12, espera la aprobación de la Store de la 1.10.0) |
 | Tag Scanner avisa de emails en los hits de GA4 (URL, título, user_id, parámetros), oculto — propuesta 8 | v1.11.0 de Antonio (PR #13) |
@@ -79,6 +82,8 @@ esa semana no hay PR.
 | GTM: variables Visitor Country, Visitor Region y Geographic Match (08-12) | Las resuelve Google; la extensión no puede simular otro país (14-12) |
 | Safari Technology Preview 258 quita unload y añade fetchLater (10-12); Shopify IDs opacos, sesiones solo de servidor y apps sin IP allowlist; dedup multi-fuente de GA4 (beta); SRM en A/B tests; Gemini Agent; Muse Interests (semana 15-21/12) | Safari no es Chrome; el resto no se ve desde el navegador o no cambia una comprobación de QA en la web (21-12) |
 | Informe de páginas en AI Overviews, canal «unassigned imported», ChatGPT Ads, Meta Muse en la UE, Shopify custom apps (semana 08-14/12) | No se ven desde el navegador o no cambian una comprobación de QA en la web (14-12) |
+
+| sGTM pasa la IP completa a las etiquetas de Ads (11-01-2027, otra vez en las noticias del 28-12); Safari 27.3 con GPC; MCP de Search Console; conector GA4 de BigQuery con null; Shopify REST y apps; DV360 sin agentes; IA y empleo (semana 22-28/12) | Ocurre en el servidor, en Safari o fuera de la web; no cambia una comprobación de QA en Chrome (28-12). Los fundamentos del Supremo alemán (I ZR 5/26) respaldan la mejora de cookies ya abierta |
 
 ## Texto original de las ideas pasadas a Hechas el 14-12 (para no perder historial)
 
